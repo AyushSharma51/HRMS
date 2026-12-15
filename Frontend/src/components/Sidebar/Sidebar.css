@@ -1,0 +1,54 @@
+.side {
+  width: 64px;
+  border-radius: 22px;
+  background: #140e0b;
+  padding: 14px 10px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--g);
+  margin-bottom: 10px;
+}
+
+.side nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--mu);
+}
+
+.nav:hover {
+  color: var(--tx);
+}
+
+.nav.on {
+  background: var(--o);
+  color: #fff;
+}
+
+.nav:focus-visible {
+  outline: 2px solid var(--g);
+  outline-offset: 2px;
+}

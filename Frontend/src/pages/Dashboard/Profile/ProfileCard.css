@@ -1,0 +1,113 @@
+.pill {
+  background: #ffffff14;
+  border-radius: 20px;
+  padding: 7px 14px;
+
+  display: flex;
+  gap: 4px;
+  align-items: center;
+
+  color: var(--mu);
+}
+
+.stack {
+  margin-top: 16px;
+  position: relative;
+  height: 26px;
+}
+
+.stack i {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 40px;
+
+  border-radius: 14px 14px 0 0;
+  background: #a4572a;
+}
+
+.stack i + i {
+  left: 6px;
+  right: 6px;
+  top: 10px;
+  background: #c4682e;
+}
+
+.idcard {
+  position: relative;
+  border-radius: 18px;
+  padding: 18px;
+  min-height: 160px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+
+  background: linear-gradient(160deg, #2c2420, #14100e);
+  border: 1px solid #ffffff12;
+}
+
+.idname {
+  font-size: 18px;
+}
+
+.chip {
+  background: #5ee6a81f;
+  border-radius: 10px;
+  padding: 5px 9px;
+}
+
+.btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.btns button {
+  border-radius: 16px;
+  padding: 14px;
+
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+
+  font-weight: 600;
+}
+
+.ghost {
+  background: #4a3a31;
+}
+
+.solid {
+  background: var(--o);
+  color: #fff;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  background: #ffffff08;
+  border-radius: 16px;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+.ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+
+  background: #2a1f19;
+
+  display: grid;
+  place-items: center;
+
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}

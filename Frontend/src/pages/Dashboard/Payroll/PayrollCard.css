@@ -1,0 +1,76 @@
+.pay {
+  grid-column: 2;
+}
+
+.bars {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+
+  height: 150px;
+  margin-top: 16px;
+}
+
+.barcol {
+  flex: 1;
+  height: 100%;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.bl {
+  color: var(--mu);
+  font-size: 11px;
+}
+
+.bl.hot {
+  background: #2f7d5c;
+  color: #fff;
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+
+.bar {
+  width: 100%;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(#3a2a21, #1f1612);
+}
+
+.bar.hot {
+  background: linear-gradient(#5ee6a8, #1c3b2d);
+}
+
+.barcol small {
+  margin-top: 2px;
+}
+
+.slips {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.slip {
+  flex: 1;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  background: #ffffff08;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.slip span {
+  color: var(--mu);
+  flex: 1;
+}
+
+.slip button {
+  color: var(--o);
+}
