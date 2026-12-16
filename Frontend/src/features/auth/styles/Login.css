@@ -1,0 +1,120 @@
+
+.auth-page {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 32px 20px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(242, 122, 53, 0.09),
+      transparent 55%
+    ),
+    #0b0706;
+  color: #f5ede6;
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 38px;
+  box-sizing: border-box;
+  background: #140e0b;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 42px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.auth-brand-mark {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: #f27a35;
+  color: #0b0706;
+  border-radius: 9px;
+  font-weight: 900;
+}
+
+.auth-footer {
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: center;
+  color: #81756d;
+  font-size: 11px;
+}
+
+.auth-copyright {
+  margin-top: 22px;
+  color: #75685f;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .auth-page {
+    padding: 20px 14px;
+  }
+
+  .auth-card {
+    padding: 28px 22px;
+    border-radius: 15px;
+  }
+
+  .auth-brand {
+    margin-bottom: 34px;
+  }
+}
+
+.auth-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.auth-brand img {
+  width: 190px;
+  height: 65px;
+  object-fit: contain;
+  display: block;
+}
+
+
+.auth-page {
+  min-height: 100vh;
+  width: 100%;
+  box-sizing: border-box;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  padding: 40px 20px;
+
+  background:
+    linear-gradient(
+      rgba(11, 7, 6, 0.35),
+      rgba(11, 7, 6, 0.55)
+    ),
+    url("../../../assets/images/l.jpg")
+      center / cover no-repeat;
+}
