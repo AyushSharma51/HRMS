@@ -31,6 +31,8 @@ import "./Attendance/AttendanceCard.css";
 import "./Profile/ProfileCard.css";
 import "./Notices/NoticesCard.css";
 import "./Payroll/PayrollCard.css";
+// Notices page, opened from the sidebar
+import NoticesPage from "../Notices/NoticesPage";
 
 // ==================================================
 // 1. STATIC DASHBOARD DATA
@@ -639,8 +641,10 @@ export default function HRMSDashboard() {
             All four main dashboard cards are placed here.
         ======================================== */}
 
-        <div className="grid">
+               {/* Show the Notices page when its sidebar button is selected */}
+        {active === "notices" && <NoticesPage />}
 
+        <div className="grid" style={{ display: active === "notices" ? "none" : undefined }}>
           {/* ======================================
               8.1 ATTENDANCE OVERVIEW
               Shows attendance percentage and chart.
