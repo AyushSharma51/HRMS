@@ -24,3 +24,658 @@ a {
 .grow {
   flex: 1;
 }
+/* Shared light-theme surfaces and readable text across all HRMS modules. */
+:root[data-theme="light"] body {
+  background: var(--background);
+  color: var(--tx);
+}
+
+:root[data-theme="light"] a {
+  color: var(--tx);
+}
+
+:root[data-theme="light"] .app {
+  background: radial-gradient(1200px 600px at 50% -10%, #ffffff, #f3f6fa 72%);
+}
+
+:root[data-theme="light"] .side,
+:root[data-theme="light"] .user,
+:root[data-theme="light"] .round,
+:root[data-theme="light"] .seg {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .sidebar-calendar-section,
+:root[data-theme="light"] .sidebar-attendance-section,
+:root[data-theme="light"] .holiday-calendar-popup {
+  color: var(--tx);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+
+:root[data-theme="light"] .sidebar-calendar-section,
+:root[data-theme="light"] .sidebar-attendance-section {
+  --tx: #202832;
+  --mu: #697581;
+}
+
+:root[data-theme="light"] .calendar-controls button,
+:root[data-theme="light"] .seg button.on,
+:root[data-theme="light"] .sidebar-upcoming-date,
+:root[data-theme="light"] .pill,
+:root[data-theme="light"] .item,
+:root[data-theme="light"] .slip,
+:root[data-theme="light"] .sidebar-attendance-leave {
+  color: var(--tx);
+  background: #eef2f6;
+}
+
+:root[data-theme="light"] .calendar-day:hover,
+:root[data-theme="light"] .calendar-controls button:hover,
+:root[data-theme="light"] .nav:hover {
+  background: #e9eef4;
+}
+
+:root[data-theme="light"] .calendar-holiday-details,
+:root[data-theme="light"] .sidebar-upcoming-holidays {
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .calendar-day {
+  color: var(--tx);
+}
+
+:root[data-theme="light"] .calendar-day.selected,
+:root[data-theme="light"] .nav.on {
+  color: #ffffff;
+  background: var(--o);
+}
+
+:root[data-theme="light"] .calendar-day.has-holiday {
+  color: var(--o);
+}
+
+:root[data-theme="light"] .seg button {
+  color: var(--mu);
+  background: transparent;
+}
+
+:root[data-theme="light"] .chart .tip {
+  color: #202832;
+  background: #ffffff;
+  box-shadow: 0 4px 16px #23364a20;
+}
+
+:root[data-theme="light"] .chart .tip small {
+  color: #697581;
+}
+
+:root[data-theme="light"] .chart .dot {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px #d9652530;
+}
+
+:root[data-theme="light"] .chart svg line {
+  stroke: #8090a0;
+  stroke-opacity: .28;
+}
+
+:root[data-theme="light"] .yaxis,
+:root[data-theme="light"] .months,
+:root[data-theme="light"] .legend,
+:root[data-theme="light"] .sidebar-calendar-status,
+:root[data-theme="light"] .sidebar-upcoming-info small {
+  color: var(--mu);
+}
+
+:root[data-theme="light"] .idcard {
+  color: #202832;
+  background: linear-gradient(160deg, #ffffff, #edf2f7);
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .idcard small,
+:root[data-theme="light"] .idcard .big {
+  color: #202832;
+}
+
+:root[data-theme="light"] .ghost {
+  color: #344252;
+  background: #e9eef4;
+}
+
+:root[data-theme="light"] .bar {
+  background: linear-gradient(#d9e1e9, #b8c5d2);
+}
+
+:root[data-theme="light"] .bar.hot {
+  background: linear-gradient(#54bd91, #16845b);
+}
+
+:root[data-theme="light"] .bl.hot {
+  background: #16845b;
+}
+
+:root[data-theme="light"] .promo {
+  color: #23364a;
+  background: linear-gradient(145deg, #eaf1f8 0%, #d8e4f0 58%, #c8d8e8 100%);
+  border-color: #c5d4e3;
+  box-shadow: 0 12px 28px #23364a14;
+}
+
+:root[data-theme="light"] .promo h2,
+:root[data-theme="light"] .promo p,
+:root[data-theme="light"] .promo .pin {
+  color: #23364a;
+}
+
+:root[data-theme="light"] .promo .white {
+  color: #ffffff;
+  background: #355875;
+  border-color: #355875;
+}
+
+:root[data-theme="light"] .promo .white:hover {
+  background: #29465f;
+}
+
+:root[data-theme="light"] .idcard .chip {
+  color: #176747;
+  background: #16845b1f;
+}
+
+:root[data-theme="light"] .sidebar-upcoming-date {
+  background: #fff0e7;
+  color: var(--o);
+}
+
+:root[data-theme="light"] .sidebar-upcoming-date span {
+  color: var(--mu);
+}
+
+:root[data-theme="light"] .sidebar-attendance-section .seg {
+  background: #eef2f6;
+}
+
+:root[data-theme="light"] .sidebar-attendance-section .seg button.on {
+  color: #202832;
+  background: #dfe6ee;
+}
+
+:root[data-theme="light"] .side {
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px #23364a0d;
+}
+
+:root[data-theme="light"] .stack i {
+  background: #d98a5b;
+}
+
+:root[data-theme="light"] .stack i + i {
+  background: #e7a77f;
+}
+
+:root[data-theme="light"] .sidebar-attendance-summary > div {
+  background: #f6f8fb;
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .ico {
+  color: #344252;
+  background: #e8eef4;
+}
+
+:root[data-theme="light"] .search kbd {
+  color: var(--tx);
+  background: #eef2f6;
+}
+
+:root[data-theme="light"] .nav {
+  color: #697581;
+}
+
+:root[data-theme="light"] .nav:hover {
+  color: #202832;
+}
+
+:root[data-theme="light"] .legend b {
+  color: var(--tx);
+}
+
+:root[data-theme="light"] .slip b,
+:root[data-theme="light"] .barcol small {
+  color: var(--tx);
+}
+
+
+/* Shared cool-blue notice card palette for both themes. */
+:root:not([data-theme="light"]) .promo {
+  color: #edf4fb;
+  background: linear-gradient(145deg, #304a63 0%, #24394f 58%, #192b3d 100%);
+  border-color: #405a73;
+  box-shadow: inset 0 1px 0 #ffffff14, 0 14px 30px #0003;
+}
+
+:root:not([data-theme="light"]) .promo h2,
+:root:not([data-theme="light"]) .promo p,
+:root:not([data-theme="light"]) .promo .pin {
+  color: #edf4fb;
+}
+
+:root:not([data-theme="light"]) .promo .white {
+  color: #24394f;
+  background: #edf4fb;
+  border-color: #edf4fb;
+}
+
+:root:not([data-theme="light"]) .stack i {
+  background: #6687a7;
+}
+
+:root:not([data-theme="light"]) .stack i + i {
+  background: #89a6c1;
+}
+
+:root[data-theme="light"] .stack i {
+  background: #9bb4cc;
+}
+
+:root[data-theme="light"] .stack i + i {
+  background: #bfd0e0;
+}
+
+
+/* Notice card refinements: consistent blue accents and stronger date contrast. */
+.promo h2 span {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: #dce9f5 !important;
+  background: #ffffff18;
+  font-size: 0.62em;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+.promo .faces i {
+  color: #263f56;
+  background: #d8e5f0;
+  border: 1px solid #9eb5ca;
+  box-shadow: 0 2px 5px #172b4318;
+}
+
+.promo .faces i.plus {
+  color: #ffffff;
+  background: #527b9d;
+  border-color: #527b9d;
+}
+
+.promo .white {
+  color: #ffffff;
+  background: #355875;
+  border: 1px solid #527b9d;
+  box-shadow: inset 0 1px 0 #ffffff30;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.promo .white:hover {
+  background: #29465f;
+  transform: translateY(-1px);
+}
+
+:root[data-theme="light"] .promo h2 span {
+  color: #29465f !important;
+  background: #35587518;
+}
+
+:root[data-theme="light"] .promo .faces i {
+  color: #29465f;
+  background: #e5edf5;
+  border-color: #b3c5d6;
+}
+
+:root[data-theme="light"] .promo .faces i.plus {
+  color: #ffffff;
+  background: #527b9d;
+  border-color: #527b9d;
+}
+
+:root[data-theme="light"] .promo .white {
+  color: #ffffff;
+  background: #355875;
+  border: 1px solid #527b9d;
+}
+
+:root[data-theme="light"] .promo .white:hover {
+  background: #29465f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo .white {
+    transition: none;
+  }
+
+  .promo .white:hover {
+    transform: none;
+  }
+}
+
+/* =========================================================
+   UNIFIED BLUE HRMS DESIGN SYSTEM
+   Shared blue accents and coordinated surfaces across every
+   dashboard module, navigation item, popup and control.
+========================================================= */
+:root {
+  --o: #7faed1;
+  --g: #8fc9c2;
+  --tx: #eaf2f8;
+  --mu: #9fb1c1;
+  --background: #101c2a;
+  --sidebar-background: #17283a;
+  --surface: #1c3044;
+  --surface-raised: #263f57;
+  --surface-muted: #dceaf608;
+  --border: #a9c4dc24;
+  --cd: linear-gradient(155deg, #243c53, #192b3d);
+  --shadow: 0 16px 40px #07132170;
+}
+
+:root[data-theme="light"] {
+  --o: #355875;
+  --g: #438b83;
+  --tx: #23364a;
+  --mu: #687d90;
+  --background: #edf3f8;
+  --sidebar-background: #f8fbfe;
+  --surface: #ffffff;
+  --surface-raised: #e6eef5;
+  --surface-muted: #3558750a;
+  --border: #cbd9e5;
+  --cd: linear-gradient(155deg, #ffffff, #eaf1f7);
+  --shadow: 0 14px 34px #29445e14;
+}
+
+/* Main canvas, sidebar and floating navigation panels */
+.app { background: var(--background); color: var(--tx); }
+.side {
+  background: var(--sidebar-background) !important;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.sidebar-calendar-section,
+.sidebar-attendance-section,
+.holiday-calendar-popup {
+  color: var(--tx);
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow);
+}
+.sidebar-calendar-heading svg,
+.sidebar-upcoming-date,
+.sidebar-attendance-summary > div:first-child strong { color: var(--o); }
+.sidebar-upcoming-date { background: var(--surface-raised); }
+.sidebar-upcoming-holidays,
+.sidebar-attendance-summary > div { border-color: var(--border); }
+.sidebar-attendance-summary > div { background: var(--surface-muted); }
+
+/* Header, profile chip and theme switch */
+.user, .round, .search kbd, .theme-toggle {
+  color: var(--tx);
+  background: var(--surface) !important;
+  border: 1px solid var(--border);
+}
+.av { color: #fff; background: var(--o) !important; }
+.theme-toggle:hover { background: var(--surface-raised) !important; border-color: var(--o); }
+
+/* All dashboard cards and common interactive surfaces */
+.card {
+  color: var(--tx);
+  background: var(--cd);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+.nav { color: var(--mu); }
+.nav:hover, .nav.on { color: #fff; background: var(--o) !important; }
+.nav:focus-visible, .theme-toggle:focus-visible { outline-color: var(--o); }
+.pill, .item, .slip, .ghost, .seg, .calendar-controls button,
+.sidebar-attendance-leave, .ico {
+  color: var(--tx);
+  background: var(--surface-raised);
+  border-color: var(--border);
+}
+.solid, .white, .calendar-day.selected, .seg button.on {
+  color: #fff;
+  background: var(--o) !important;
+  border-color: var(--o);
+}
+button:hover { border-color: var(--o); }
+
+/* Consistent cool-blue employee and notice cards in both modes */
+.promo {
+  color: var(--tx) !important;
+  background: linear-gradient(145deg, #304a63 0%, #24394f 58%, #192b3d 100%) !important;
+  border-color: #7895b1 !important;
+}
+.promo h2, .promo p, .promo .pin { color: #edf4fb !important; }
+.promo .white {
+  color: #24394f !important;
+  background: #edf4fb !important;
+  border-color: #edf4fb !important;
+}
+.idcard {
+  color: var(--tx);
+  background: linear-gradient(150deg, #2b455e, #1b3045);
+  border-color: var(--border);
+}
+.idcard small, .idcard .big { color: var(--tx); }
+.stack i { background: #6687a7 !important; }
+.stack i + i { background: #89a6c1 !important; }
+
+/* Charts, indicators and selected states */
+.bar { background: linear-gradient(#7895b1, #496985); }
+.bar.hot, .bl.hot { background: linear-gradient(#70b5ad, #438b83); }
+.chart .dot { box-shadow: 0 0 0 3px #7faed133; }
+.calendar-day.has-holiday { color: var(--o); }
+.calendar-day:hover, .calendar-controls button:hover { background: var(--surface-raised); }
+
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .sidebar-calendar-section,
+:root[data-theme="light"] .sidebar-attendance-section {
+  color: var(--tx);
+  background: var(--surface);
+}
+:root[data-theme="light"] .promo {
+  color: #23364a !important;
+  background: linear-gradient(145deg, #eaf1f8 0%, #d8e4f0 58%, #c8d8e8 100%) !important;
+  border-color: #c5d4e3 !important;
+}
+:root[data-theme="light"] .promo h2,
+:root[data-theme="light"] .promo p,
+:root[data-theme="light"] .promo .pin { color: #23364a !important; }
+:root[data-theme="light"] .promo .white {
+  color: #fff !important;
+  background: #355875 !important;
+  border-color: #355875 !important;
+}
+:root[data-theme="light"] .idcard {
+  color: #23364a;
+  background: linear-gradient(150deg, #eaf1f8, #d8e4f0);
+}
+:root[data-theme="light"] .idcard small,
+:root[data-theme="light"] .idcard .big { color: #23364a; }
+:root[data-theme="light"] .solid,
+:root[data-theme="light"] .nav.on,
+:root[data-theme="light"] .calendar-day.selected,
+:root[data-theme="light"] .seg button.on {
+  color: #fff;
+  background: #355875 !important;
+}
+
+/* =========================================================
+   FINAL SKY-BLUE PALETTE — applied consistently site-wide
+   Primary #38A8DC | Hover #2696CA
+   Light surfaces #FAFBF8 / #EAF6FC | Border #DCE8EF
+========================================================= */
+:root {
+  --o: #38A8DC;
+  --primary: #38A8DC;
+  --primary-hover: #2696CA;
+  --g: #8fd3ee;
+}
+:root[data-theme="light"] {
+  --o: #38A8DC;
+  --primary: #38A8DC;
+  --primary-hover: #2696CA;
+  --g: #2696CA;
+  --tx: #000000;
+  --mu: #525B65;
+  --background: #FAFBF8;
+  --sidebar-background: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-raised: #EAF6FC;
+  --surface-muted: #EAF6FC;
+  --border: #DCE8EF;
+  --cd: linear-gradient(155deg, #FFFFFF 0%, #EAF6FC 100%);
+}
+
+/* Canvas, page shells, sidebar and all module surfaces */
+.app, .main, .module-page { background: var(--background); color: var(--tx); }
+.side, .top, .user, .theme-toggle, .card, .module-panel, .metric-card,
+.sidebar-calendar-section, .sidebar-attendance-section, .holiday-calendar-popup {
+  border-color: var(--border);
+}
+.side { background: var(--sidebar-background); }
+.card, .module-panel, .metric-card { background: var(--cd); color: var(--tx); }
+
+/* Primary actions and active navigation states */
+.solid, .nav.on, .calendar-day.selected, .seg button.on,
+.module-page .page-slip button, .module-page button.primary {
+  color: #fff !important;
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+}
+.solid:hover, .nav.on:hover, .calendar-day.selected:hover,
+.seg button.on:hover, .module-page .page-slip button:hover {
+  background: var(--primary-hover) !important;
+  border-color: var(--primary-hover) !important;
+}
+.nav:hover, .theme-toggle:hover, .ghost:hover, .pill:hover,
+.calendar-controls button:hover, .page-slip button:hover {
+  border-color: var(--primary) !important;
+}
+.nav:focus-visible, button:focus-visible, .theme-toggle:focus-visible {
+  outline-color: var(--primary) !important;
+}
+.logo, .eyebrow, .module-heading-meta svg, .panel-tag,
+.sidebar-calendar-heading svg, .sidebar-upcoming-date,
+.sidebar-attendance-summary strong, .calendar-day.has-holiday {
+  color: var(--primary);
+}
+
+/* Light mode uses the exact supplied neutral and blue surfaces. */
+:root[data-theme="light"] body,
+:root[data-theme="light"] .app,
+:root[data-theme="light"] .main,
+:root[data-theme="light"] .module-page { background: #FAFBF8 !important; color: #000000; }
+:root[data-theme="light"] .side,
+:root[data-theme="light"] .top,
+:root[data-theme="light"] .user,
+:root[data-theme="light"] .theme-toggle,
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .module-panel,
+:root[data-theme="light"] .metric-card,
+:root[data-theme="light"] .sidebar-calendar-section,
+:root[data-theme="light"] .sidebar-attendance-section,
+:root[data-theme="light"] .holiday-calendar-popup {
+  color: #000000;
+  background: #FFFFFF;
+  border-color: #DCE8EF;
+}
+:root[data-theme="light"] .module-heading p,
+:root[data-theme="light"] .panel-heading p,
+:root[data-theme="light"] .module-heading-meta,
+:root[data-theme="light"] .metric-card span,
+:root[data-theme="light"] .metric-card small,
+:root[data-theme="light"] .empty-copy,
+:root[data-theme="light"] .page-holiday-list small,
+:root[data-theme="light"] .sidebar-calendar-status,
+:root[data-theme="light"] .sidebar-upcoming-info small,
+:root[data-theme="light"] .months,
+:root[data-theme="light"] .legend { color: #525B65; }
+:root[data-theme="light"] .pill,
+:root[data-theme="light"] .item,
+:root[data-theme="light"] .slip,
+:root[data-theme="light"] .ghost,
+:root[data-theme="light"] .seg,
+:root[data-theme="light"] .calendar-controls button,
+:root[data-theme="light"] .sidebar-upcoming-date,
+:root[data-theme="light"] .sidebar-attendance-leave,
+:root[data-theme="light"] .ico,
+:root[data-theme="light"] .page-holiday-list li,
+:root[data-theme="light"] .page-slip {
+  color: #000000;
+  background: #EAF6FC;
+  border-color: #DCE8EF;
+}
+:root[data-theme="light"] .nav { color: #525B65; }
+:root[data-theme="light"] .nav:hover { color: #000000; background: #EAF6FC; }
+:root[data-theme="light"] .nav.on { color: #FFFFFF !important; background: #38A8DC !important; }
+:root[data-theme="light"] .calendar-day { color: #000000; }
+:root[data-theme="light"] .calendar-day.selected,
+:root[data-theme="light"] .seg button.on { color: #FFFFFF !important; background: #38A8DC !important; }
+:root[data-theme="light"] .calendar-day.has-holiday { color: #2696CA; }
+:root[data-theme="light"] .idcard { color: #000000; background: linear-gradient(145deg, #FFFFFF, #EAF6FC); border-color: #DCE8EF; }
+:root[data-theme="light"] .idcard small,
+:root[data-theme="light"] .idcard .big { color: #000000; }
+:root[data-theme="light"] .promo,
+:root[data-theme="light"] .notice-page-card {
+  color: #000000 !important;
+  background: linear-gradient(145deg, #FFFFFF 0%, #EAF6FC 100%) !important;
+  border: 1px solid #DCE8EF !important;
+  box-shadow: 0 12px 30px #18384d0d;
+}
+:root[data-theme="light"] .promo h2,
+:root[data-theme="light"] .promo p,
+:root[data-theme="light"] .promo .pin,
+:root[data-theme="light"] .notice-page-card h2,
+:root[data-theme="light"] .notice-page-card p { color: #000000 !important; }
+:root[data-theme="light"] .promo h2 span,
+:root[data-theme="light"] .notice-date-range { color: #2696CA !important; background: #EAF6FC; }
+:root[data-theme="light"] .promo .white { color: #FFFFFF !important; background: #38A8DC !important; border-color: #38A8DC !important; }
+:root[data-theme="light"] .promo .white:hover { background: #2696CA !important; }
+:root[data-theme="light"] .notice-page-card .panel-tag { color: #2696CA; background: #EAF6FC; border-color: #DCE8EF; }
+:root[data-theme="light"] .notice-date-label,
+:root[data-theme="light"] .notice-page-footer > span { color: #525B65; }
+:root[data-theme="light"] .notice-page-footer { border-color: #DCE8EF; }
+:root[data-theme="light"] .faces i { color: #000000; background: #EAF6FC; border-color: #DCE8EF; }
+:root[data-theme="light"] .faces i.plus { color: #FFFFFF; background: #38A8DC; border-color: #38A8DC; }
+:root[data-theme="light"] .stack i { background: #8CCDEB !important; }
+:root[data-theme="light"] .stack i + i { background: #C6E6F5 !important; }
+:root[data-theme="light"] .chart .tip { color: #000000; background: #FFFFFF; border: 1px solid #DCE8EF; }
+:root[data-theme="light"] .chart .tip small { color: #525B65; }
+:root[data-theme="light"] .chart .dot { box-shadow: 0 0 0 3px #38A8DC30; }
+:root[data-theme="light"] .chart svg line { stroke: #DCE8EF; }
+:root[data-theme="light"] .bar { background: linear-gradient(#B8DFF1, #70BCE2); }
+:root[data-theme="light"] .bar.hot, :root[data-theme="light"] .bl.hot { background: linear-gradient(#38A8DC, #2696CA); }
+:root[data-theme="light"] .leave-track { background: #EAF6FC; }
+:root[data-theme="light"] .leave-track i { background: linear-gradient(90deg, #38A8DC, #2696CA); }
+
+/* Dark mode also uses the same primary blue, with dark surfaces for contrast. */
+:root:not([data-theme="light"]) .promo,
+:root:not([data-theme="light"]) .notice-page-card {
+  color: #F4F8FB !important;
+  background: linear-gradient(145deg, #243C53 0%, #1C3044 100%) !important;
+  border-color: #38566D !important;
+}
+:root:not([data-theme="light"]) .notice-page-card h2,
+:root:not([data-theme="light"]) .notice-page-card p { color: #F4F8FB; }
+:root:not([data-theme="light"]) .notice-date-range { color: #8FD3EE; }
+:root:not([data-theme="light"]) .promo .white { color: #FFFFFF !important; background: #38A8DC !important; border-color: #38A8DC !important; }
+:root:not([data-theme="light"]) .promo .white:hover { background: #2696CA !important; }
+:root:not([data-theme="light"]) .bar.hot,
+:root:not([data-theme="light"]) .bl.hot { background: linear-gradient(#38A8DC, #2696CA); }
