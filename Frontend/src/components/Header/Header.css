@@ -73,3 +73,27 @@
 .user b {
   display: block;
 }
+/* Dashboard theme switch */
+.theme-toggle {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--tx);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-raised);
+  border-color: var(--o);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--o);
+  outline-offset: 3px;
+}
