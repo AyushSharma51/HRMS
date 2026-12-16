@@ -1,12 +1,37 @@
+/* HRMS colour system: requested sky-blue palette with accessible dark mode. */
 :root {
-  --o: #f27a35;
-  --g: #5ee6a8;
-  --tx: #f5ede6;
-  --mu: #9a8d84;
-  --cd: linear-gradient(160deg, #1d1511, #0f0a08);
-
-  --background: #0b0706;
-  --sidebar-background: #140e0b;
-
+  color-scheme: dark;
+  --o: #38A8DC;
+  --primary: #38A8DC;
+  --primary-hover: #2696CA;
+  --g: #8fd3ee;
+  --tx: #F4F8FB;
+  --mu: #B7C5D0;
+  --cd: linear-gradient(155deg, #243c53, #192b3d);
+  --background: #101c2a;
+  --sidebar-background: #17283a;
+  --surface: #1c3044;
+  --surface-raised: #263f57;
+  --surface-muted: #dceaf610;
+  --border: #a9c4dc30;
+  --shadow: 0 16px 40px #07132170;
   --font-primary: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --o: #38A8DC;
+  --primary: #38A8DC;
+  --primary-hover: #2696CA;
+  --g: #2696CA;
+  --tx: #000000;
+  --mu: #525B65;
+  --cd: linear-gradient(155deg, #FFFFFF 0%, #EAF6FC 100%);
+  --background: #FAFBF8;
+  --sidebar-background: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-raised: #EAF6FC;
+  --surface-muted: #EAF6FC;
+  --border: #DCE8EF;
+  --shadow: 0 12px 30px #18384d0d;
 }
