@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING
+from app.models.payroll import Payroll
 
 from sqlalchemy import (
     Date,
@@ -148,4 +149,10 @@ class Employee(Base):
         "EmployeeDocument",
         back_populates="employee",
         cascade="all, delete-orphan",
+    )
+    
+    payrolls: Mapped[list["Payroll"]] = relationship(
+    "Payroll",
+    back_populates="employee",
+    cascade="all, delete-orphan",
     )
