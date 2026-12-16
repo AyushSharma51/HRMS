@@ -33,6 +33,8 @@ import "./Attendance/AttendanceCard.css";
 import "./Profile/ProfileCard.css";
 import "./Notices/NoticesCard.css";
 import "./Payroll/PayrollCard.css";
+// Notices page, opened from the sidebar
+import NoticesPage from "../Notices/NoticesPage";
 import "../../styles/global.css";
 import "./ModulePages.css";
 
@@ -653,6 +655,16 @@ export default function HRMSDashboard() {
             8. DASHBOARD GRID
             All four main dashboard cards are placed here.
         ======================================== */}
+
+
+               {/* Show the Notices page when its sidebar button is selected */}
+        {active === "notices" && <NoticesPage />}
+
+        <div className="grid" style={{ display: active === "notices" ? "none" : undefined }}>
+          {/* ======================================
+              8.1 ATTENDANCE OVERVIEW
+              Shows attendance percentage and chart.
+          ====================================== */}
 
         {active === "dashboard" && (
           <div className="grid">

@@ -1,0 +1,63 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.schemas.notice import NoticeCreate, NoticeResponse, NoticeUpdate
+from app.services import notice_service
+from app.services.notice_service import NoticeNotFoundError
+
+
+# TODO: protect these routes once JWT auth is merged
+# (create/update/delete should be Admin/HR only).
+router = APIRouter(prefix="/notices", tags=["Notices"])
+
+
+@router.post("/", response_model=NoticeResponse, status_code=status.HTTP_201_CREATED)
+def create_notice(notice_data: NoticeCreate, db: Session = Depends(get_db)):
+    # Create a new notice.
+    try:
+        return notice_service.create_notice(db, notice_data)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.get("/", response_model=list[NoticeResponse])
+def get_notices(
+    company_id: int | None = None,
+    employee_id: int | None = None,
+    include_scheduled: bool = False,
+    db: Session = Depends(get_db),
+):
+    # List notices, optionally filtered by company or viewing employee.
+    return notice_service.get_notices(db, company_id, employee_id, include_scheduled)
+
+
+@router.get("/{notice_id}", response_model=NoticeResponse)
+def get_notice(notice_id: int, db: Session = Depends(get_db)):
+    # Fetch a single notice.
+    try:
+        return notice_service.get_notice(db, notice_id)
+    except NoticeNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.patch("/{notice_id}", response_model=NoticeResponse)
+def update_notice(
+    notice_id: int, notice_data: NoticeUpdate, db: Session = Depends(get_db)
+):
+    # Partially update a notice: missing notice is 404, invalid data is 400.
+    try:
+        return notice_service.update_notice(db, notice_id, notice_data)
+    except NoticeNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.delete("/{notice_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_notice(notice_id: int, db: Session = Depends(get_db)):
+    # Soft delete a notice.
+    try:
+        notice_service.delete_notice(db, notice_id)
+    except NoticeNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error))
