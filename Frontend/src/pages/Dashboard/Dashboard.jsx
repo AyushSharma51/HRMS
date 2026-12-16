@@ -20,6 +20,10 @@ import {
   Sprout,
 } from "lucide-react";
 
+// Employee management module and role data
+import EmployeeManagement from "../../components/Employees/EmployeeManagement";
+import { INITIAL_EMPLOYEES, ROLES } from "../../data/employeesData";
+
 // Import all dashboard stylesheets
 import "./Dashboard.css";
 import "./HolidayCalendar.css";
@@ -106,7 +110,6 @@ function AreaChart({ data }) {
   return (
     <div className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-
         {/* Gradient used to fill the area below the chart line */}
         <defs>
           <linearGradient id="ar" x1="0" y1="0" x2="0" y2="1">
@@ -130,10 +133,7 @@ function AreaChart({ data }) {
         ))}
 
         {/* Filled area below the attendance line */}
-        <path
-          d={`${line} L${W} ${H} L0 ${H} Z`}
-          fill="url(#ar)"
-        />
+        <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="url(#ar)" />
 
         {/* Attendance trend line */}
         <path
@@ -191,11 +191,8 @@ function Bars() {
     <div className="bars">
       {PAYROLL.map((v, i) => (
         <div key={i} className="barcol">
-
           {/* Payroll amount above each bar */}
-          <span className={i === 4 ? "bl hot" : "bl"}>
-            ₹{v}k
-          </span>
+          <span className={i === 4 ? "bl hot" : "bl"}>₹{v}k</span>
 
           {/* Bar height is calculated relative to the maximum value */}
           <div
@@ -210,7 +207,6 @@ function Bars() {
     </div>
   );
 }
-
 
 // ==================================================
 // 4. HOLIDAY CALENDAR
@@ -293,7 +289,9 @@ function HolidayCalendar({ holidays, onClose }) {
 
       <div className="calendar-grid">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-          <span className="calendar-weekday" key={day}>{day}</span>
+          <span className="calendar-weekday" key={day}>
+            {day}
+          </span>
         ))}
 
         {Array.from({ length: firstWeekday }, (_, index) => (
@@ -313,9 +311,15 @@ function HolidayCalendar({ holidays, onClose }) {
                 "calendar-day",
                 hasHoliday ? "has-holiday" : "",
                 selectedDate === date ? "selected" : "",
-              ].filter(Boolean).join(" ")}
+              ]
+                .filter(Boolean)
+                .join(" ")}
               onClick={() => setSelectedDate(date)}
-              aria-label={`${date}${hasHoliday ? `, ${holidaysByDate[date].map((item) => item.name).join(", ")}` : ""}`}
+              aria-label={`${date}${
+                hasHoliday
+                  ? `, ${holidaysByDate[date].map((item) => item.name).join(", ")}`
+                  : ""
+              }`}
             >
               <span>{day}</span>
               {hasHoliday && <i />}
@@ -327,7 +331,10 @@ function HolidayCalendar({ holidays, onClose }) {
       <div className="calendar-holiday-details">
         {selectedHolidays.length ? (
           selectedHolidays.map((holiday, index) => (
-            <div className="calendar-holiday-name" key={`${holiday.date}-${holiday.name}-${index}`}>
+            <div
+              className="calendar-holiday-name"
+              key={`${holiday.date}-${holiday.name}-${index}`}
+            >
               <i />
               <span>{holiday.name}</span>
             </div>
@@ -342,16 +349,13 @@ function HolidayCalendar({ holidays, onClose }) {
 
 // ==================================================
 // 5. MAIN HRMS DASHBOARD COMPONENT
-// Combines all dashboard sections.
-// useState manages interactive UI elements.
+// Combines all dashboard sections and employee views.
 // ==================================================
 
 export default function HRMSDashboard() {
-
   // Stores the currently selected sidebar navigation item
   const [active, setActive] = useState("dashboard");
 
-  // Stores the selected attendance chart time range
   // Stores the selected attendance chart time range
   const [range, setRange] = useState("6 month");
 
@@ -365,9 +369,14 @@ export default function HRMSDashboard() {
   // Controls whether the holiday calendar popup is visible
   const [showHolidayCalendar, setShowHolidayCalendar] = useState(false);
 
+  // Employee master state & active role switcher (defaults to HR)
+  const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
+  const [currentRole, setCurrentRole] = useState("HR");
+
+  const activeUser =
+    employees.find((emp) => emp.role === currentRole) || employees[0];
+
   // Fetch Indian holidays for this year and next year when the dashboard loads
-
-
   useEffect(() => {
     let isMounted = true;
 
@@ -378,7 +387,6 @@ export default function HRMSDashboard() {
 
         const states = ["Punjab", "Haryana", "Chandigarh"];
 
-        // Fetch nationwide and regional festivals.
         const requests = [
           fetch("https://indian-festival-api.vercel.app/api/festivals"),
           ...states.map((state) =>
@@ -390,10 +398,7 @@ export default function HRMSDashboard() {
 
         const responses = await Promise.all(requests);
 
-        const failedResponse = responses.find(
-          (response) => !response.ok
-        );
-
+        const failedResponse = responses.find((response) => !response.ok);
         if (failedResponse) {
           throw new Error(`API error: ${failedResponse.status}`);
         }
@@ -402,22 +407,14 @@ export default function HRMSDashboard() {
           responses.map((response) => response.json())
         );
 
-        // Combine all results.
         const allRecords = results.flatMap((result) =>
           Array.isArray(result.data) ? result.data : []
         );
 
         const currentYear = new Date().getFullYear();
         const targetYears = [currentYear, currentYear + 1];
-
-        // Keep only holidays that apply nationwide or to the selected regions.
-        // Create separate records for this year and next year so the calendar
-        // can display both years when the API provides their dates.
         const uniqueHolidays = new Map();
 
-        // Official Punjab Government 2027 gazetted public holidays only.
-        // Source: Punjab Government Gazette, Notification No. 06/03/2026-2PP3/551,
-        // dated 15 October 2026.
         const verifiedPunjab2027 = [
           ["Birthday of Sri Guru Gobind Singh Ji", "2027-01-15"],
           ["Republic Day", "2027-01-26"],
@@ -479,12 +476,8 @@ export default function HRMSDashboard() {
           if (!isApplicable) return;
 
           targetYears.forEach((year) => {
-            // Prefer the API's date for the requested year.
             let date = holiday[`date_${year}`];
 
-            // This API currently documents date_2026. For fixed-date
-            // holidays only, safely carry the same month/day into next year.
-            // Do not guess dates for lunar or moveable festivals.
             if (!date && holiday.fixed_date && holiday.month && holiday.day) {
               date = `${year}-${String(holiday.month).padStart(2, "0")}-${String(holiday.day).padStart(2, "0")}`;
             }
@@ -520,8 +513,6 @@ export default function HRMSDashboard() {
         if (isMounted) {
           setHolidays(upcoming);
         }
-
-        console.log("Regional holidays:", upcoming);
       } catch (error) {
         console.error("Holiday API error:", error);
 
@@ -542,37 +533,26 @@ export default function HRMSDashboard() {
     };
   }, []);
 
-
-
-  // Today's date in local YYYY-MM-DD format (avoids UTC date shifts)
+  // Today's date in local YYYY-MM-DD format
   const today = [
     new Date().getFullYear(),
     String(new Date().getMonth() + 1).padStart(2, "0"),
     String(new Date().getDate()).padStart(2, "0"),
   ].join("-");
 
-  // Keep only upcoming holidays for the dashboard preview
   const upcomingHolidays = holidays.filter((holiday) => holiday.date >= today);
-
-  // Select attendance data based on the chosen time range
   const data = BASE.slice(-RANGES[range]);
 
   return (
     <div className="app">
-
       {/* ==========================================
           5. SIDEBAR NAVIGATION
-          Contains the logo, navigation and settings.
       ========================================== */}
-
       <aside className="side">
-
-        {/* Company logo */}
         <div className="logo">
           <Sprout size={22} />
         </div>
 
-        {/* Navigation buttons generated from NAV data */}
         <nav>
           {NAV.map(({ id, icon: Icon, label }) => (
             <button
@@ -587,15 +567,12 @@ export default function HRMSDashboard() {
           ))}
         </nav>
 
-        {/* Push settings and logout buttons to the bottom */}
         <div className="grow" />
 
-        {/* Settings button */}
         <button className="nav" title="Settings" aria-label="Settings">
           <Settings size={18} />
         </button>
 
-        {/* Logout button */}
         <button className="nav" title="Log out" aria-label="Log out">
           <LogOut size={18} />
         </button>
@@ -603,31 +580,63 @@ export default function HRMSDashboard() {
 
       {/* ==========================================
           6. MAIN CONTENT AREA
-          Contains the top header and dashboard cards.
       ========================================== */}
-
       <main className="main">
-
         {/* ========================================
             7. TOP HEADER
-            Search, notifications, theme and profile.
         ======================================== */}
-
-        {/* ========================================
-    7. TOP HEADER
-    Displays the logged-in employee profile.
-======================================== */}
-
         <header className="top">
           <div className="grow" />
 
+          {/* Role switcher to test HR, Admin, Manager, and Employee permissions */}
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              background: "#1a120e",
+              padding: "6px 12px",
+              borderRadius: 20,
+              fontSize: 12,
+              color: "var(--mu)",
+            }}
+          >
+            <span>Role:</span>
+            <select
+              value={currentRole}
+              onChange={(e) => setCurrentRole(e.target.value)}
+              style={{
+                background: "transparent",
+                border: 0,
+                color: "var(--o)",
+                fontWeight: 700,
+                font: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              {ROLES.map((role) => (
+                <option key={role} value={role} style={{ background: "#1a120e" }}>
+                  {role}
+                </option>
+              ))}
+            </select>
+          </label>
+
           {/* Logged-in employee information */}
           <div className="user">
-            <div className="av">PS</div>
+            <div className="av">
+              {activeUser.fullName
+                .split(" ")
+                .map((n) => n[0])
+                .join("")
+                .slice(0, 2)}
+            </div>
 
             <div>
-              <b>Priya Sharma</b>
-              <small>EMP-0142</small>
+              <b>{activeUser.fullName}</b>
+              <small>
+                {activeUser.id} · {currentRole}
+              </small>
             </div>
 
             <ChevronDown size={14} />
@@ -635,236 +644,204 @@ export default function HRMSDashboard() {
         </header>
 
         {/* ========================================
-            8. DASHBOARD GRID
-            All four main dashboard cards are placed here.
+            8. EMPLOYEE VIEW OR DASHBOARD GRID
         ======================================== */}
-
-        <div className="grid">
-
-          {/* ======================================
-              8.1 ATTENDANCE OVERVIEW
-              Shows attendance percentage and chart.
-          ====================================== */}
-
-          <section className="card chartcard">
-            <div className="row">
-
-              {/* Attendance summary */}
-              <div>
-                <h3>Attendance</h3>
-                <div className="big">
-                  94.2% <span className="up">↑ 2.1%</span>
-                </div>
-              </div>
-
-              {/* Time-range filters for the attendance chart */}
-              <div className="seg">
-                {Object.keys(RANGES).map((r) => (
-                  <button
-                    key={r}
-                    className={r === range ? "on" : ""}
-                    onClick={() => setRange(r)}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Attendance graph */}
-            <AreaChart data={data} />
-
-            {/* Month labels below the graph */}
-            <div className="months">
-              {["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"].map((m) => (
-                <span key={m}>{m}</span>
-              ))}
-            </div>
-
-            {/* Attendance chart legend */}
-            <div className="legend">
-              <span>
-                Working days this month <b>22</b>
-              </span>
-              <span>
-                <i className="sq w" />Present
-              </span>
-              <span>
-                <i className="sq g" />Approved leave
-              </span>
-            </div>
-          </section>
-
-          {/* ======================================
-              8.2 EMPLOYEE PROFILE AND LEAVE
-              Shows employee details and leave balance.
-          ====================================== */}
-
-          <section className="card side-card">
-
-            {/* Profile heading and apply leave button */}
-            <div className="row">
-              <h3>My profile</h3>
-              <button className="pill">
-                <Plus size={12} /> Apply leave
-              </button>
-            </div>
-
-            {/* Decorative employee card background */}
-            <div className="stack">
-              <i />
-              <i />
-            </div>
-
-            {/* Employee information card */}
-            <div className="idcard">
-              <small>Engineering · Reports to A. Mehta</small>
-              <b className="idname">Priya Sharma</b>
-
-              {/* Employee leave balance */}
+        {active === "employees" ? (
+          <EmployeeManagement
+            employees={employees}
+            setEmployees={setEmployees}
+            currentRole={currentRole}
+            currentUserId={activeUser.id}
+          />
+        ) : (
+          <div className="grid">
+            {/* 8.1 ATTENDANCE OVERVIEW */}
+            <section className="card chartcard">
               <div className="row">
                 <div>
-                  <small>Leave balance</small>
-                  <div className="big sm">12 days</div>
-                </div>
-                <span className="up chip">CL 6 · SL 4 · EL 2</span>
-              </div>
-            </div>
-
-            {/* Employee attendance actions */}
-            <div className="btns">
-              <button className="ghost">
-                <ArrowDownLeft size={14} /> Regularize
-              </button>
-              <button className="solid">
-                <ArrowUpRight size={14} /> Check in
-              </button>
-            </div>
-
-            {/* Upcoming holidays heading and calendar popup */}
-            <div className="row mt holiday-heading">
-              <h3>Upcoming holidays</h3>
-
-              <button
-                type="button"
-                className="calendar-trigger"
-                onClick={() => setShowHolidayCalendar((visible) => !visible)}
-                title="Open holiday calendar"
-                aria-label="Open holiday calendar"
-                aria-expanded={showHolidayCalendar}
-              >
-                <CalendarDays size={18} />
-              </button>
-
-              {showHolidayCalendar && (
-                <HolidayCalendar
-                  holidays={holidays}
-                  onClose={() => setShowHolidayCalendar(false)}
-                />
-              )}
-            </div>
-
-            {loadingHolidays ? (
-              <p>Loading holidays...</p>
-            ) : holidayError ? (
-              <p role="status">{holidayError}</p>
-            ) : upcomingHolidays.length === 0 ? (
-              <p>No upcoming holidays found for the selected period.</p>
-            ) : (
-              upcomingHolidays.slice(0, 3).map((holiday) => (
-                <div className="item" key={`${holiday.date}-${holiday.name}`}>
-                  <div className="ico date">
-                    {new Date(`${holiday.date}T00:00:00`).toLocaleDateString(
-                      "en-IN",
-                      { day: "2-digit", month: "short" }
-                    )}
-                  </div>
-
-                  <div className="grow">
-                    <b>{holiday.name}</b>
+                  <h3>Attendance</h3>
+                  <div className="big">
+                    94.2% <span className="up">↑ 2.1%</span>
                   </div>
                 </div>
-              ))
-            )}
 
-          </section>
-
-          {/* ======================================
-              8.3 COMPANY NOTICES
-              Displays the highlighted company notice.
-          ====================================== */}
-
-          <section className="card promo">
-            <small className="pin">Pinned notice</small>
-
-            {/* Notice title */}
-            <h2>
-              Year-end office closure
-              <span>25 Dec – 1 Jan</span>
-            </h2>
-
-            {/* Notice description */}
-            <p>
-              Please clear pending leave requests and timesheets before 23 Dec.
-            </p>
-
-            {/* Decorative employee avatars */}
-            <div className="faces">
-              <i>A</i>
-              <i>R</i>
-              <i>M</i>
-              <i className="plus">+</i>
-            </div>
-
-            {/* Notice action button */}
-            <button className="white">Read notice</button>
-          </section>
-
-          {/* ======================================
-              8.4 PAYROLL OVERVIEW
-              Shows monthly payroll and recent payslips.
-          ====================================== */}
-
-          <section className="card pay">
-            <div className="row">
-
-              {/* Payroll summary */}
-              <div>
-                <h3>Payroll</h3>
-                <div className="big sm">
-                  ₹46,000 <span className="up">↑ 1.5%</span>
+                <div className="seg">
+                  {Object.keys(RANGES).map((r) => (
+                    <button
+                      key={r}
+                      className={r === range ? "on" : ""}
+                      onClick={() => setRange(r)}
+                    >
+                      {r}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* Payroll sorting controls */}
-              <div className="seg">
-                <button>Sort</button>
-                <button className="on">
-                  Month <ChevronDown size={12} />
+              <AreaChart data={data} />
+
+              <div className="months">
+                {["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"].map((m) => (
+                  <span key={m}>{m}</span>
+                ))}
+              </div>
+
+              <div className="legend">
+                <span>
+                  Working days this month <b>22</b>
+                </span>
+                <span>
+                  <i className="sq w" />Present
+                </span>
+                <span>
+                  <i className="sq g" />Approved leave
+                </span>
+              </div>
+            </section>
+
+            {/* 8.2 EMPLOYEE PROFILE AND LEAVE */}
+            <section className="card side-card">
+              <div className="row">
+                <h3>My profile</h3>
+                <button className="pill">
+                  <Plus size={12} /> Apply leave
                 </button>
               </div>
-            </div>
 
-            {/* Monthly payroll bar chart */}
-            <Bars />
+              <div className="stack">
+                <i />
+                <i />
+              </div>
 
-            {/* Recent employee payslips */}
-            <div className="slips">
-              {SLIPS.map((s) => (
-                <div className="slip" key={s.m}>
-                  <span>{s.m}</span>
-                  <b>{s.net}</b>
+              <div className="idcard">
+                <small>
+                  {activeUser.department} · Reports to{" "}
+                  {activeUser.reportingManager || "—"}
+                </small>
+                <b className="idname">{activeUser.fullName}</b>
 
-                  {/* Payslip download button */}
-                  <button aria-label={`Download ${s.m} payslip`}>
-                    <Download size={14} />
+                <div className="row">
+                  <div>
+                    <small>Leave balance</small>
+                    <div className="big sm">12 days</div>
+                  </div>
+                  <span className="up chip">CL 6 · SL 4 · EL 2</span>
+                </div>
+              </div>
+
+              <div className="btns">
+                <button className="ghost">
+                  <ArrowDownLeft size={14} /> Regularize
+                </button>
+                <button className="solid">
+                  <ArrowUpRight size={14} /> Check in
+                </button>
+              </div>
+
+              <div className="row mt holiday-heading">
+                <h3>Upcoming holidays</h3>
+
+                <button
+                  type="button"
+                  className="calendar-trigger"
+                  onClick={() => setShowHolidayCalendar((visible) => !visible)}
+                  title="Open holiday calendar"
+                  aria-label="Open holiday calendar"
+                  aria-expanded={showHolidayCalendar}
+                >
+                  <CalendarDays size={18} />
+                </button>
+
+                {showHolidayCalendar && (
+                  <HolidayCalendar
+                    holidays={holidays}
+                    onClose={() => setShowHolidayCalendar(false)}
+                  />
+                )}
+              </div>
+
+              {loadingHolidays ? (
+                <p>Loading holidays...</p>
+              ) : holidayError ? (
+                <p role="status">{holidayError}</p>
+              ) : upcomingHolidays.length === 0 ? (
+                <p>No upcoming holidays found for the selected period.</p>
+              ) : (
+                upcomingHolidays.slice(0, 3).map((holiday) => (
+                  <div className="item" key={`${holiday.date}-${holiday.name}`}>
+                    <div className="ico date">
+                      {new Date(`${holiday.date}T00:00:00`).toLocaleDateString(
+                        "en-IN",
+                        { day: "2-digit", month: "short" }
+                      )}
+                    </div>
+
+                    <div className="grow">
+                      <b>{holiday.name}</b>
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+
+            {/* 8.3 COMPANY NOTICES */}
+            <section className="card promo">
+              <small className="pin">Pinned notice</small>
+
+              <h2>
+                Year-end office closure
+                <span>25 Dec – 1 Jan</span>
+              </h2>
+
+              <p>
+                Please clear pending leave requests and timesheets before 23 Dec.
+              </p>
+
+              <div className="faces">
+                <i>A</i>
+                <i>R</i>
+                <i>M</i>
+                <i className="plus">+</i>
+              </div>
+
+              <button className="white">Read notice</button>
+            </section>
+
+            {/* 8.4 PAYROLL OVERVIEW */}
+            <section className="card pay">
+              <div className="row">
+                <div>
+                  <h3>Payroll</h3>
+                  <div className="big sm">
+                    ₹46,000 <span className="up">↑ 1.5%</span>
+                  </div>
+                </div>
+
+                <div className="seg">
+                  <button>Sort</button>
+                  <button className="on">
+                    Month <ChevronDown size={12} />
                   </button>
                 </div>
-              ))}
-            </div>
-          </section>
+              </div>
 
-        </div>
+              <Bars />
+
+              <div className="slips">
+                {SLIPS.map((s) => (
+                  <div className="slip" key={s.m}>
+                    <span>{s.m}</span>
+                    <b>{s.net}</b>
+
+                    <button aria-label={`Download ${s.m} payslip`}>
+                      <Download size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
       </main>
     </div>
   );
