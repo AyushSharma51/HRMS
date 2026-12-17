@@ -660,12 +660,12 @@ export default function HRMSDashboard() {
                {/* Show the Notices page when its sidebar button is selected */}
         {active === "notices" && <NoticesPage />}
 
-        <div className="grid" style={{ display: active === "notices" ? "none" : undefined }}>
+        <div className="grid" style={{ display: active === "notices" ? "none" : undefined }}> 
           {/* ======================================
               8.1 ATTENDANCE OVERVIEW
               Shows attendance percentage and chart.
           ====================================== */}
-
+        </div>
         {active === "dashboard" && (
           <div className="grid">
 
