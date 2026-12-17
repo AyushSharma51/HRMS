@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
 from app.schemas.employee import (
     EmployeeCreate,
@@ -13,14 +14,16 @@ from app.services import employee_service
 
 router = APIRouter(
     prefix="/employees",
-    tags=["Employees"]
+    tags=["Employees"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
 @router.post(
     "/",
     response_model=EmployeeResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
 )
 def create_employee(
     employee_data: EmployeeCreate,
@@ -83,9 +86,12 @@ def get_employee(
         raise HTTPException(status_code=404, detail=str(error))
 
 
+@router.patch(
+    "/{employee_id}",
+    response_model=EmployeeResponse,
+    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+)
 
-
-@router.patch("/{employee_id}", response_model=EmployeeResponse)
 def update_employee(
     employee_id: int,
     employee_data: EmployeeUpdate,

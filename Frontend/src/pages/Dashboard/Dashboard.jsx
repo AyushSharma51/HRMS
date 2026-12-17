@@ -347,7 +347,7 @@ function HolidayCalendar({ holidays }) {
 // useState manages interactive UI elements.
 // ==================================================
 
-export default function HRMSDashboard() {
+export default function HRMSDashboard({ onLogout }) {
 
   // Stores the currently selected sidebar navigation item
   const [active, setActive] = useState("dashboard");
@@ -606,7 +606,7 @@ export default function HRMSDashboard() {
         </button>
 
         {/* Logout button */}
-        <button className="nav" title="Log out" aria-label="Log out">
+        <button className="nav" title="Log out" aria-label="Log out" onClick={onLogout}>
           <LogOut size={18} />
         </button>
       </aside>
@@ -701,6 +701,12 @@ export default function HRMSDashboard() {
         {/* Show the Notices page when its sidebar button is selected */}
         {active === "notices" && <NoticesPage />}
 
+        <div className="grid" style={{ display: active === "notices" ? "none" : undefined }}> 
+          {/* ======================================
+              8.1 ATTENDANCE OVERVIEW
+              Shows attendance percentage and chart.
+          ====================================== */}
+        </div>
         {active === "dashboard" && (
           <div className="grid">
 
