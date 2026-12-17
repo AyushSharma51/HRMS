@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
 from app.schemas.designation import (
     DesignationCreate,
@@ -13,14 +14,16 @@ from app.services import designation_service
 
 router = APIRouter(
     prefix="/designations",
-    tags=["Designations"]
+    tags=["Designations"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
 @router.post(
     "/",
     response_model=DesignationResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
 )
 def create_designation(
     designation_data: DesignationCreate,
@@ -53,7 +56,11 @@ def get_designation(
         raise HTTPException(status_code=404, detail=str(error))
 
 
-@router.patch("/{designation_id}", response_model=DesignationResponse)
+@router.patch(
+    "/{designation_id}",
+    response_model=DesignationResponse,
+    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+)
 def update_designation(
     designation_id: int,
     designation_data: DesignationUpdate,
