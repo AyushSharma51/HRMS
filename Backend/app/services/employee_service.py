@@ -68,23 +68,22 @@ def create_employee(db: Session, employee_data: EmployeeCreate):
     return employee_repository.create_employee(db, data)
 
 
-def get_employee(db: Session, employee_id: int):
-    employee = employee_repository.get_employee_by_id(db, employee_id)
-
-    if not employee:
-        raise ValueError("Employee not found.")
-
-    return employee
-
-
 def get_employees(db: Session, company_id: int | None = None):
     if company_id is not None:
-        return employee_repository.get_employees_by_company(
+        return employee_repository.get_active_employees_by_company(
             db, company_id
         )
 
-    return employee_repository.get_all_employees(db)
+    return employee_repository.get_active_employees(db)
 
+
+def get_employee(db: Session, employee_id: int):
+    employee = employee_repository.get_employee_by_id(db, employee_id)
+
+    if not employee or employee.is_deleted:
+        raise ValueError("Employee not found.")
+
+    return employee
 
 def update_employee(
     db: Session,
@@ -141,3 +140,31 @@ def update_employee(
     return employee_repository.update_employee(
         db, employee, update_data
     )
+
+def delete_employee(db: Session, employee_id: int):
+    employee = get_employee(db, employee_id)
+
+    if employee.is_deleted:
+        raise ValueError("Employee is already deleted.")
+
+    return employee_repository.soft_delete_employee(db, employee)
+
+
+def get_deleted_employees(
+    db: Session,
+    company_id: int | None = None
+):
+    return employee_repository.get_deleted_employees(
+        db, company_id
+    )
+
+
+def restore_employee(db: Session, employee_id: int):
+    employee = employee_repository.get_deleted_employee_by_id(
+        db, employee_id
+    )
+
+    if not employee:
+        raise ValueError("Deleted employee not found.")
+
+    return employee_repository.restore_employee(db, employee)

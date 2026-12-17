@@ -1,7 +1,7 @@
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
 from app.schemas.payroll import (
     PayrollCreate,
@@ -12,14 +12,16 @@ from app.services import payroll_service
 
 router = APIRouter(
     prefix="/payroll",
-    tags=["Payroll"]
+    tags=["Payroll"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
 @router.post(
     "/",
     response_model=PayrollResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
 )
 def create_payroll(
     payroll_data: PayrollCreate,
