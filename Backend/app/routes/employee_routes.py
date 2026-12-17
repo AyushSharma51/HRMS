@@ -42,6 +42,38 @@ def get_employees(
 ):
     return employee_service.get_employees(db, company_id)
 
+@router.get("/deleted", response_model=list[EmployeeResponse])
+def get_deleted_employees(
+    company_id: int | None = None,
+    db: Session = Depends(get_db)
+):
+    return employee_service.get_deleted_employees(db, company_id)
+
+
+@router.delete("/{employee_id}", response_model=EmployeeResponse)
+def delete_employee(
+    employee_id: int,
+    db: Session = Depends(get_db)
+):
+    try:
+        return employee_service.delete_employee(db, employee_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.patch(
+    "/{employee_id}/restore",
+    response_model=EmployeeResponse
+)
+def restore_employee(
+    employee_id: int,
+    db: Session = Depends(get_db)
+):
+    try:
+        return employee_service.restore_employee(db, employee_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
 
 @router.get("/{employee_id}", response_model=EmployeeResponse)
 def get_employee(
@@ -59,6 +91,7 @@ def get_employee(
     response_model=EmployeeResponse,
     dependencies=[Depends(require_roles(Role.ADMIN_HR))],
 )
+
 def update_employee(
     employee_id: int,
     employee_data: EmployeeUpdate,
