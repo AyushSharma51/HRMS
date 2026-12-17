@@ -1,25 +1,25 @@
-
+/* Forms inside the auth card. Colors come from Login.css. */
 .auth-content {
   width: 100%;
 }
 
 .auth-heading {
-  margin-bottom: 30px;
+  margin-bottom: 26px;
 }
 
 .auth-eyebrow {
   display: block;
-  margin-bottom: 12px;
-  color: #f27a35;
+  margin-bottom: 8px;
+  color: var(--link);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.8px;
 }
 
-.auth-heading h1,
-.auth-success h1 {
+.auth-page .auth-heading h1,
+.auth-page .auth-success h1 {
   margin: 0;
-  color: #f5ede6;
+  color: var(--text);
   font-size: 25px;
   line-height: 1.35;
   font-weight: 700;
@@ -28,14 +28,14 @@
 
 .auth-heading p,
 .auth-success p {
-  margin: 10px 0 0;
-  color: #9a8d84;
+  margin: 8px 0 0;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
 }
 
 .auth-heading strong {
-  color: #f5ede6;
+  color: var(--text);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -43,45 +43,51 @@
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 21px;
+  gap: 20px;
 }
 
 .form-field {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
-.form-field label {
-  color: #e7dcd3;
+.auth-page .form-field label {
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
 }
 
-.form-field input,
-.otp-inputs input {
+.auth-page .form-field input,
+.auth-page .otp-inputs input {
   width: 100%;
   height: 47px;
   box-sizing: border-box;
   padding: 0 14px;
   outline: none;
-  border: 1px solid #30231c;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0e0907;
-  color: #f5ede6;
+  background: var(--field);
+  color: var(--text);
   font-family: inherit;
   font-size: 13px;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.form-field input::placeholder {
-  color: #675b53;
+.auth-page input::placeholder {
+  color: #6478a0;
 }
 
-.form-field input:focus,
-.otp-inputs input:focus {
-  border-color: #f27a35;
-  box-shadow: 0 0 0 3px rgba(242, 122, 53, 0.1);
+.auth-page .form-field input:focus,
+.auth-page .otp-inputs input:focus {
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px rgba(29, 85, 184, 0.2);
+}
+
+/* Stops browser autofill turning fields white */
+.auth-page input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100px var(--field) inset;
 }
 
 .password-label-row {
@@ -90,48 +96,56 @@
   justify-content: space-between;
 }
 
-.auth-text-button,
-.auth-back-button {
+.password-input-wrap {
+  position: relative;
+}
+
+.auth-page .password-input-wrap input {
+  padding-right: 45px;
+}
+
+/* Text-style buttons */
+.auth-page .auth-text-button,
+.auth-page .auth-back-button,
+.auth-page .password-toggle {
+  padding: 0;
   border: none;
   background: transparent;
-  color: #f27a35;
+  box-shadow: none;
+  color: var(--link);
   font-family: inherit;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.auth-text-button:hover,
-.auth-back-button:hover {
-  color: #ff9a5d;
+.auth-page .auth-text-button:hover,
+.auth-page .auth-back-button:hover,
+.auth-page .password-toggle:hover {
+  background: transparent;
+  color: #0f347d;
 }
 
-.password-input-wrap {
-  position: relative;
-}
-
-.password-input-wrap input {
-  padding-right: 45px;
-}
-
-.password-toggle {
+.auth-page .password-toggle {
   position: absolute;
   top: 50%;
   right: 12px;
   display: grid;
   place-items: center;
+  padding: 4px;
   transform: translateY(-50%);
-  border: none;
-  background: transparent;
-  color: #887a70;
-  cursor: pointer;
+  color: var(--muted);
 }
 
-.password-toggle:hover {
-  color: #f27a35;
+.auth-page .auth-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 24px;
 }
 
-.auth-submit {
+/* Main button */
+.auth-page .auth-submit {
   width: 100%;
   min-height: 48px;
   display: flex;
@@ -139,10 +153,10 @@
   justify-content: center;
   gap: 10px;
   padding: 0 18px;
-  border: none;
+  border: 1px solid var(--accent);
   border-radius: 8px;
-  background: #f27a35;
-  color: #170c06;
+  background: var(--accent);
+  color: #fff;
   font-family: inherit;
   font-size: 13px;
   font-weight: 800;
@@ -150,64 +164,60 @@
   transition: background 0.2s, transform 0.2s;
 }
 
-.auth-submit:hover {
-  background: #ff9250;
+.auth-page .auth-submit:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
   transform: translateY(-1px);
 }
 
-.auth-submit:active {
+.auth-page .auth-submit:active:not(:disabled) {
   transform: translateY(0);
 }
 
-.auth-access-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 25px;
-  color: #8f8177;
-  font-size: 11px;
+.auth-page .auth-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.auth-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #5ee6a8;
-  box-shadow: 0 0 10px rgba(94, 230, 168, 0.35);
+.auth-page button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* Notes and messages */
+.auth-access-note {
+  display: none;
 }
 
 .auth-error {
   margin: -8px 0 0;
-  color: #ff817c;
+  color: #b3261e;
   font-size: 11px;
   line-height: 1.5;
 }
 
-.auth-message {
-  margin: 18px 0 0;
-  color: #ffb17e;
-  font-size: 12px;
-  line-height: 1.5;
+.auth-message,
+.auth-helper {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
   text-align: center;
 }
 
-.auth-back-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 27px;
-  padding: 0;
-  color: #a99a90;
+.auth-message {
+  color: var(--link);
+  font-size: 12px;
 }
 
+/* OTP */
 .otp-inputs {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 9px;
 }
 
-.otp-inputs input {
+.auth-page .otp-inputs input {
   min-width: 0;
   height: 49px;
   padding: 0;
@@ -216,14 +226,7 @@
   font-weight: 700;
 }
 
-.auth-helper {
-  margin: 22px 0 0;
-  color: #8f8177;
-  font-size: 11px;
-  line-height: 1.7;
-  text-align: center;
-}
-
+/* Success screen */
 .auth-success {
   text-align: center;
 }
@@ -235,11 +238,11 @@
   height: 62px;
   margin: 0 auto 24px;
   border-radius: 50%;
-  background: rgba(94, 230, 168, 0.1);
-  color: #5ee6a8;
+  background: #cdeee0;
+  color: #146c4a;
 }
 
-.auth-success .auth-submit {
+.auth-page .auth-success .auth-submit {
   margin-top: 26px;
 }
 
@@ -248,11 +251,11 @@
     gap: 5px;
   }
 
-  .otp-inputs input {
+  .auth-page .otp-inputs input {
     height: 43px;
   }
 
-  .auth-heading h1 {
+  .auth-page .auth-heading h1 {
     font-size: 22px;
   }
 }

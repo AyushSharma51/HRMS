@@ -1,71 +1,68 @@
-
+/* Dark page, soft light card. */
 .auth-page {
+  --card: #dde6f5;
+  --field: #edf2fb;
+  --line: #b7c6e2;
+  --text: #0f1f3d;
+  --muted: #475779;
+  --accent: #1f4fb0;
+  --accent-hover: #2a61cc;
+  --link: #1d55b8;
+
   min-height: 100vh;
-  width: 100%;
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  padding: 32px 20px;
-  box-sizing: border-box;
+  padding: 40px 20px;
   background:
-    radial-gradient(
-      ellipse at 50% 0%,
-      rgba(242, 122, 53, 0.09),
-      transparent 55%
-    ),
-    #0b0706;
-  color: #f5ede6;
-  font-family: "Plus Jakarta Sans", sans-serif;
+    linear-gradient(rgba(3, 8, 22, 0.25), rgba(3, 8, 22, 0.5)),
+    url("../../../assets/images/l.jpg") center / cover no-repeat;
+  color: var(--text);
+  font-family: var(--font-primary);
+  color-scheme: light;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 430px;
-  padding: 38px;
+  max-width: 420px;
   box-sizing: border-box;
-  background: #140e0b;
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  padding: 34px 38px;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 25px 70px rgba(1, 5, 16, 0.6);
 }
 
 .auth-brand {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 10px;
-  margin-bottom: 42px;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 1.2px;
+  margin-bottom: 26px;
 }
 
-.auth-brand-mark {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  background: #f27a35;
-  color: #0b0706;
-  border-radius: 9px;
-  font-weight: 900;
+.auth-brand img {
+  width: 180px;
+  height: 58px;
+  object-fit: contain;
 }
 
 .auth-footer {
-  margin-top: 34px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  text-align: center;
-  color: #81756d;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.auth-footer,
+.auth-copyright {
+  color: var(--muted);
   font-size: 11px;
+  text-align: center;
 }
 
 .auth-copyright {
-  margin-top: 22px;
-  color: #75685f;
-  font-size: 11px;
-  text-align: center;
+  margin-top: 20px;
+  color: #b4c3e6;
 }
 
 @media (max-width: 520px) {
@@ -74,47 +71,7 @@
   }
 
   .auth-card {
-    padding: 28px 22px;
+    padding: 26px 20px;
     border-radius: 15px;
   }
-
-  .auth-brand {
-    margin-bottom: 34px;
-  }
-}
-
-.auth-brand {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-bottom: 32px;
-}
-
-.auth-brand img {
-  width: 190px;
-  height: 65px;
-  object-fit: contain;
-  display: block;
-}
-
-
-.auth-page {
-  min-height: 100vh;
-  width: 100%;
-  box-sizing: border-box;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  padding: 40px 20px;
-
-  background:
-    linear-gradient(
-      rgba(11, 7, 6, 0.35),
-      rgba(11, 7, 6, 0.55)
-    ),
-    url("../../../assets/images/l.jpg")
-      center / cover no-repeat;
 }

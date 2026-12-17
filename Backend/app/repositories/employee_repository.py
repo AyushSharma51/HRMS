@@ -1,6 +1,5 @@
-
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import Employee
 
@@ -29,16 +28,28 @@ def get_employee_by_code(
     employee_code: str
 ) -> Employee | None:
     # Retrieve an employee using the company-specific employee code.
-    statement = select(Employee).where(
-        Employee.employee_code == employee_code
+    statement = (
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(Employee.employee_code == employee_code)
     )
 
     return db.scalar(statement)
 
 
 def get_all_employees(db: Session) -> list[Employee]:
-    # Retrieve all employees, ordered by their first name.
-    statement = select(Employee).order_by(Employee.first_name)
+    # Retrieve all employees along with their company and designation.
+    statement = (
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .order_by(Employee.first_name)
+    )
 
     return list(db.scalars(statement).all())
 
@@ -47,9 +58,13 @@ def get_employees_by_company(
     db: Session,
     company_id: int
 ) -> list[Employee]:
-    # Retrieve employees belonging to a particular company.
+    # Retrieve employees belonging to a company,
+    # along with their designation details.
     statement = (
         select(Employee)
+        .options(
+            selectinload(Employee.designation),
+        )
         .where(Employee.company_id == company_id)
         .order_by(Employee.first_name)
     )
