@@ -15,7 +15,7 @@ import {
   ROLES,
   generateNextEmployeeId,
   generateLoginId,
-} from "../../data/employeesData";
+} from "../../../data/employeesData";
 import "./EmployeeManagement.css";
 
 const AVAILABLE_DOCS = [

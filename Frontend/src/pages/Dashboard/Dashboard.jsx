@@ -35,6 +35,9 @@ import "./Notices/NoticesCard.css";
 import "./Payroll/PayrollCard.css";
 // Notices page, opened from the sidebar
 import NoticesPage from "../Notices/NoticesPage";
+// Employee management module and role data
+import EmployeeManagement from "./Employees/EmployeeManagement";
+import { INITIAL_EMPLOYEES, ROLES } from "../../data/employeesData";
 import "../../styles/global.css";
 import "./ModulePages.css";
 
@@ -359,7 +362,6 @@ export default function HRMSDashboard() {
   // Show the sidebar calendar or attendance panel only when its icon is clicked.
 
   // Stores the selected attendance chart time range
-  // Stores the selected attendance chart time range
   const [range, setRange] = useState("6 month");
 
   // Stores holidays fetched from the India holiday API
@@ -369,9 +371,14 @@ export default function HRMSDashboard() {
   const [loadingHolidays, setLoadingHolidays] = useState(true);
   const [holidayError, setHolidayError] = useState("");
 
+  // Employee master state & active role switcher (defaults to HR)
+  const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
+  const [currentRole, setCurrentRole] = useState("HR");
+
+  const activeUser =
+    employees.find((emp) => emp.role === currentRole) || employees[0];
+
   // Fetch Indian holidays for this year and next year when the dashboard loads
-
-
   useEffect(() => {
     let isMounted = true;
 
@@ -546,8 +553,6 @@ export default function HRMSDashboard() {
     };
   }, []);
 
-
-
   // Today's date in local YYYY-MM-DD format (avoids UTC date shifts)
   const today = [
     new Date().getFullYear(),
@@ -615,28 +620,66 @@ export default function HRMSDashboard() {
 
         {/* ========================================
             7. TOP HEADER
-            Search, notifications, theme and profile.
+            Role selector, theme toggle and profile.
         ======================================== */}
-
-        {/* ========================================
-    7. TOP HEADER
-    Displays the logged-in employee profile.
-======================================== */}
 
         <header className="top">
           {/* Keep the employee profile on the left, beside the sidebar logo. */}
           <div className="user">
-            <div className="av">PS</div>
+            <div className="av">
+              {activeUser.fullName
+                .split(" ")
+                .map((n) => n[0])
+                .join("")
+                .slice(0, 2)}
+            </div>
 
             <div>
-              <b>Priya Sharma</b>
-              <small>EMP-0142</small>
+              <b>{activeUser.fullName}</b>
+              <small>
+                {activeUser.id} · {currentRole}
+              </small>
             </div>
 
             <ChevronDown size={14} />
           </div>
 
           <div className="grow" />
+
+          {/* Role switcher to test HR, Admin, Manager, and Employee permissions */}
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              background: "var(--card, transparent)",
+              padding: "6px 12px",
+              borderRadius: 20,
+              fontSize: 12,
+              color: "var(--mu)",
+              marginRight: 10,
+            }}
+          >
+            <span>Role:</span>
+            <select
+              value={currentRole}
+              onChange={(e) => setCurrentRole(e.target.value)}
+              style={{
+                background: "transparent",
+                border: 0,
+                color: "var(--o)",
+                fontWeight: 700,
+                font: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              {ROLES.map((role) => (
+                <option key={role} value={role} style={{ background: "#1a120e" }}>
+                  {role}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {/* Switches the complete HRMS interface between dark and light mode. */}
           <button
@@ -652,20 +695,21 @@ export default function HRMSDashboard() {
         </header>
 
         {/* ========================================
-            8. DASHBOARD GRID
-            All four main dashboard cards are placed here.
+            8. DASHBOARD GRID & MODULE PAGES
         ======================================== */}
 
-
-               {/* Show the Notices page when its sidebar button is selected */}
+        {/* Show the Notices page when its sidebar button is selected */}
         {active === "notices" && <NoticesPage />}
 
+<<<<<<< HEAD
         <div className="grid" style={{ display: active === "notices" ? "none" : undefined }}> 
           {/* ======================================
               8.1 ATTENDANCE OVERVIEW
               Shows attendance percentage and chart.
           ====================================== */}
         </div>
+=======
+>>>>>>> 036e17ec1a36195659b7cc1a2a9d1f0161dc73c5
         {active === "dashboard" && (
           <div className="grid">
 
@@ -673,7 +717,6 @@ export default function HRMSDashboard() {
                 8.1 EMPLOYEE PROFILE AND LEAVE
                 Shows employee details and leave balance.
             ====================================== */}
-
 
             <section className="card side-card">
 
@@ -693,8 +736,10 @@ export default function HRMSDashboard() {
 
               {/* Employee information card */}
               <div className="idcard">
-                <small>Engineering · Reports to A. Mehta</small>
-                <b className="idname">Priya Sharma</b>
+                <small>
+                  {activeUser.department} · Reports to {activeUser.reportingManager || "—"}
+                </small>
+                <b className="idname">{activeUser.fullName}</b>
 
                 {/* Employee leave balance */}
                 <div className="row">
@@ -715,7 +760,6 @@ export default function HRMSDashboard() {
                   <ArrowUpRight size={14} /> Check in
                 </button>
               </div>
-
 
             </section>
 
@@ -824,15 +868,18 @@ export default function HRMSDashboard() {
         )}
 
         {active === "employees" && (
-          <section className="module-page"><div className="module-heading"><div><span className="eyebrow">PEOPLE DIRECTORY</span><h1>Employees</h1><p>Employee directory and workforce information.</p></div><span className="module-heading-meta"><Users size={18} />Directory</span></div><section className="module-panel empty-module"><div className="empty-icon"><Users size={24} /></div><h2>Employee directory</h2><p>No employee records are connected to this screen yet. Existing employee profile information remains available on the dashboard.</p></section></section>
+          <section className="module-page">
+            <EmployeeManagement
+              employees={employees}
+              setEmployees={setEmployees}
+              currentRole={currentRole}
+              currentUserId={activeUser.id}
+            />
+          </section>
         )}
 
         {active === "payroll" && (
           <section className="module-page"><div className="module-heading"><div><span className="eyebrow">COMPENSATION</span><h1>Payroll</h1><p>Review monthly payroll figures and recent payslips.</p></div><span className="module-heading-meta"><Wallet size={18} />Payroll overview</span></div><div className="metric-grid"><article className="metric-card"><span>Latest net pay</span><strong>₹46,000</strong><small className="metric-positive">↑ 1.5% from previous month</small></article><article className="metric-card"><span>Latest payslip</span><strong>Nov 2026</strong><small>Available in recent payslips</small></article><article className="metric-card"><span>Previous net pay</span><strong>₹45,000</strong><small>Oct 2026</small></article></div><section className="module-panel payroll-page-panel"><div className="panel-heading"><div><h2>Monthly payroll</h2><p>Recent monthly payroll figures.</p></div></div><Bars /></section><section className="module-panel"><div className="panel-heading"><div><h2>Recent payslips</h2><p>Your latest available statements.</p></div></div><div className="page-slip-list">{SLIPS.map((slip) => <div className="page-slip" key={slip.m}><div><b>{slip.m}</b><small>Net salary statement</small></div><strong>{slip.net}</strong><button type="button" aria-label={`Download ${slip.m} payslip`}><Download size={16} /></button></div>)}</div></section></section>
-        )}
-
-        {active === "notices" && (
-          <section className="module-page"><div className="module-heading"><div><span className="eyebrow">COMPANY UPDATES</span><h1>Notices</h1><p>Important announcements and workplace updates.</p></div><span className="module-heading-meta"><Megaphone size={18} />Company notices</span></div><section className="notice-page-card"><div className="notice-page-top"><span className="panel-tag">Pinned notice</span><span className="notice-date-label">December 2026</span></div><h2>Year-end office closure</h2><div className="notice-date-range">25 Dec – 1 Jan</div><p>Please clear pending leave requests and timesheets before 23 Dec.</p><div className="notice-page-footer"><div className="faces"><i>A</i><i>R</i><i>M</i><i className="plus">+</i></div><span>Company-wide announcement</span></div></section></section>
         )}
 
       </main>
