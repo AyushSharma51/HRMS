@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // Forward /api requests to FastAPI on port 8001, which avoids CORS errors in development
-    proxy: { "/api": "http://127.0.0.1:8001" },
+    proxy: { "/api": "http://127.0.0.1:8000" },
   },
 });

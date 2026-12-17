@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.routes.auth_routes import router as auth_router
 from app.routes.company_routes import router as company_router
 from app.routes.designation_routes import router as designation_router
 from app.routes.employee_routes import router as employee_router
@@ -30,6 +31,7 @@ app.add_middleware(
 
 
 # Register API routers.
+app.include_router(auth_router, prefix="/api")
 app.include_router(company_router, prefix="/api")
 app.include_router(designation_router, prefix="/api")
 app.include_router(employee_router, prefix="/api")

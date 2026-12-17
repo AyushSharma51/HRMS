@@ -1,23 +1,30 @@
-import axios from "axios";
+import { API_BASE } from "./base";
 
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+// The JWT is kept in localStorage so a page reload stays logged in.
+const TOKEN_KEY = "hrms_token";
 
-export const loginUser = (credentials) =>
-  api.post("/auth/login", credentials);
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
 
-export const requestPasswordReset = (email) =>
-  api.post("/auth/forgot-password", { email });
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
 
-export const verifyResetOTP = (email, otp) =>
-  api.post("/auth/verify-otp", { email, otp });
-
-export const resetPassword = (resetToken, newPassword) =>
-  api.post("/auth/reset-password", {
-    reset_token: resetToken,
-    new_password: newPassword,
+// OAuth2 password flow: form-encoded username (= email) + password.
+export async function login(email, password) {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ username: email, password }),
   });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.detail || `Request failed (${res.status}).`);
+  }
+
+  const data = await res.json();
+  localStorage.setItem(TOKEN_KEY, data.access_token);
+  return data.access_token;
+}
