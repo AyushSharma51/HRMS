@@ -665,7 +665,7 @@ export default function HRMSDashboard() {
               8.1 ATTENDANCE OVERVIEW
               Shows attendance percentage and chart.
           ====================================== */}
-
+        </div>
         {active === "dashboard" && (
           <div className="grid">
 
