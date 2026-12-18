@@ -103,29 +103,6 @@ a {
   background: transparent;
 }
 
-:root[data-theme="light"] .chart .tip {
-  color: #202832;
-  background: #ffffff;
-  box-shadow: 0 4px 16px #23364a20;
-}
-
-:root[data-theme="light"] .chart .tip small {
-  color: #697581;
-}
-
-:root[data-theme="light"] .chart .dot {
-  background: #ffffff;
-  box-shadow: 0 0 0 3px #d9652530;
-}
-
-:root[data-theme="light"] .chart svg line {
-  stroke: #8090a0;
-  stroke-opacity: .28;
-}
-
-:root[data-theme="light"] .yaxis,
-:root[data-theme="light"] .months,
-:root[data-theme="light"] .legend,
 :root[data-theme="light"] .sidebar-calendar-status,
 :root[data-theme="light"] .sidebar-upcoming-info small {
   color: var(--mu);
@@ -145,18 +122,6 @@ a {
 :root[data-theme="light"] .ghost {
   color: #344252;
   background: #e9eef4;
-}
-
-:root[data-theme="light"] .bar {
-  background: linear-gradient(#d9e1e9, #b8c5d2);
-}
-
-:root[data-theme="light"] .bar.hot {
-  background: linear-gradient(#54bd91, #16845b);
-}
-
-:root[data-theme="light"] .bl.hot {
-  background: #16845b;
 }
 
 :root[data-theme="light"] .promo {
@@ -240,16 +205,6 @@ a {
 :root[data-theme="light"] .nav:hover {
   color: #202832;
 }
-
-:root[data-theme="light"] .legend b {
-  color: var(--tx);
-}
-
-:root[data-theme="light"] .slip b,
-:root[data-theme="light"] .barcol small {
-  color: var(--tx);
-}
-
 
 /* Shared cool-blue notice card palette for both themes. */
 :root:not([data-theme="light"]) .promo {
@@ -476,10 +431,6 @@ button:hover { border-color: var(--o); }
 .stack i { background: #6687a7 !important; }
 .stack i + i { background: #89a6c1 !important; }
 
-/* Charts, indicators and selected states */
-.bar { background: linear-gradient(#7895b1, #496985); }
-.bar.hot, .bl.hot { background: linear-gradient(#70b5ad, #438b83); }
-.chart .dot { box-shadow: 0 0 0 3px #7faed133; }
 .calendar-day.has-holiday { color: var(--o); }
 .calendar-day:hover, .calendar-controls button:hover { background: var(--surface-raised); }
 
@@ -605,8 +556,6 @@ button:hover { border-color: var(--o); }
 :root[data-theme="light"] .page-holiday-list small,
 :root[data-theme="light"] .sidebar-calendar-status,
 :root[data-theme="light"] .sidebar-upcoming-info small,
-:root[data-theme="light"] .months,
-:root[data-theme="light"] .legend { color: #525B65; }
 :root[data-theme="light"] .pill,
 :root[data-theme="light"] .item,
 :root[data-theme="light"] .slip,
@@ -656,12 +605,6 @@ button:hover { border-color: var(--o); }
 :root[data-theme="light"] .faces i.plus { color: #FFFFFF; background: #38A8DC; border-color: #38A8DC; }
 :root[data-theme="light"] .stack i { background: #8CCDEB !important; }
 :root[data-theme="light"] .stack i + i { background: #C6E6F5 !important; }
-:root[data-theme="light"] .chart .tip { color: #000000; background: #FFFFFF; border: 1px solid #DCE8EF; }
-:root[data-theme="light"] .chart .tip small { color: #525B65; }
-:root[data-theme="light"] .chart .dot { box-shadow: 0 0 0 3px #38A8DC30; }
-:root[data-theme="light"] .chart svg line { stroke: #DCE8EF; }
-:root[data-theme="light"] .bar { background: linear-gradient(#B8DFF1, #70BCE2); }
-:root[data-theme="light"] .bar.hot, :root[data-theme="light"] .bl.hot { background: linear-gradient(#38A8DC, #2696CA); }
 :root[data-theme="light"] .leave-track { background: #EAF6FC; }
 :root[data-theme="light"] .leave-track i { background: linear-gradient(90deg, #38A8DC, #2696CA); }
 
@@ -677,5 +620,3 @@ button:hover { border-color: var(--o); }
 :root:not([data-theme="light"]) .notice-date-range { color: #8FD3EE; }
 :root:not([data-theme="light"]) .promo .white { color: #FFFFFF !important; background: #38A8DC !important; border-color: #38A8DC !important; }
 :root:not([data-theme="light"]) .promo .white:hover { background: #2696CA !important; }
-:root:not([data-theme="light"]) .bar.hot,
-:root:not([data-theme="light"]) .bl.hot { background: linear-gradient(#38A8DC, #2696CA); }
