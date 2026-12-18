@@ -4,8 +4,6 @@ from app.models.employee import Employee
 from app.models.employee_document import EmployeeDocument
 from app.models.payroll import Payroll
 from app.models.notice import Notice
-from app.models.user import User
-
 
 __all__ = [
     "Company",
@@ -15,6 +13,5 @@ __all__ = [
     "Payroll",
     "Notice",
 ]
-    "User",
-]
+
 

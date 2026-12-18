@@ -1,8 +1,8 @@
+
 from datetime import datetime, timezone
 
-
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app.models import Employee
 
@@ -34,39 +34,16 @@ def get_employee_by_code(
     db: Session,
     employee_code: str
 ) -> Employee | None:
-
     statement = select(Employee).where(
         Employee.employee_code == employee_code
-
-    # Retrieve an employee using the company-specific employee code.
-    statement = (
-        select(Employee)
-        .options(
-            selectinload(Employee.company),
-            selectinload(Employee.designation),
-        )
-        .where(Employee.employee_code == employee_code)
-
     )
 
     return db.scalar(statement)
 
 
 def get_all_employees(db: Session) -> list[Employee]:
-
     # Include deleted employees to prevent employee-code reuse.
     statement = select(Employee).order_by(Employee.first_name)
-
-    # Retrieve all employees along with their company and designation.
-    statement = (
-        select(Employee)
-        .options(
-            selectinload(Employee.company),
-            selectinload(Employee.designation),
-        )
-        .order_by(Employee.first_name)
-    )
-
 
     return list(db.scalars(statement).all())
 
@@ -75,15 +52,8 @@ def get_employees_by_company(
     db: Session,
     company_id: int
 ) -> list[Employee]:
-
-
-    # Retrieve employees belonging to a company,
-    # along with their designation details.
     statement = (
         select(Employee)
-        .options(
-            selectinload(Employee.designation),
-        )
         .where(Employee.company_id == company_id)
         .order_by(Employee.first_name)
     )
