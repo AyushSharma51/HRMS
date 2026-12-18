@@ -8,7 +8,7 @@ import "./RootLayout.css";
 
 export default function RootLayout() {
   const { user } = useAuth();
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
   const [currentRole, setCurrentRole] = useState("HR");
   const [holidays, setHolidays] = useState([]);
