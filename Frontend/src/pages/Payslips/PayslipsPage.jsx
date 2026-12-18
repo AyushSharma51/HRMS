@@ -1,8 +1,8 @@
+import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, FileText, Receipt, Search, Wallet, WalletCards } from "lucide-react";
 
-import { getEmployees } from "../../api/notices";
-import { getDesignations, getPayrolls } from "../../api/records";
+import { getDesignations, getEmployees, getPayrolls } from "../../api/records";
 import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Metric, PageHead, Person } from "../../components/UI/UI";
 import { formatINR, monthName } from "../../utils/format";
@@ -13,7 +13,9 @@ const periodKey = (r) => `${r.year}-${String(r.month).padStart(2, "0")}`;
 const sum = (rows, pick) => rows.reduce((total, r) => total + Number(pick(r) || 0), 0);
 
 // Payslips backed by GET /api/payroll/ joined with the employee directory.
-export default function PayslipsPage({ onHome }) {
+export default function PayslipsPage() {
+  const navigate = useNavigate();
+  const onHome = () => navigate("/");
   const [records, setRecords] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [designations, setDesignations] = useState([]);

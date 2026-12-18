@@ -1,0 +1,202 @@
+/* Desktop navigation rail; becomes an off-canvas drawer at <= 1023px. */
+
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  padding: 0 15px 14px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.rail .logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--header);
+  padding: 0 14px;
+}
+
+.rail .wordmark {
+  font: 800 29px/1 var(--font-head);
+  letter-spacing: -1.5px;
+  color: var(--ink);
+}
+
+.rail .logo small {
+  padding: 4px 0 4px 12px;
+  border-left: 1px solid var(--line);
+  font: 600 11px var(--font-body);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.rail-close {
+  display: none;
+  margin-left: auto;
+}
+
+.rail .label {
+  margin: 15px 14px 8px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.railbtn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 2px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--rail-ink);
+  font-size: 13.5px;
+  font-weight: 550;
+  text-align: left;
+  text-decoration: none;
+}
+
+.railbtn:hover {
+  background: var(--hover);
+  color: var(--action);
+}
+
+.railbtn.current {
+  background: var(--current);
+  color: var(--current-ink);
+  font-weight: 700;
+  box-shadow: inset 3px 0 var(--blue);
+}
+
+.railbtn.group .chev {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+
+.railbtn.group[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+
+.railbtn.group.in-group,
+.railbtn.group[aria-expanded="true"] {
+  color: var(--action);
+  font-weight: 700;
+}
+
+.subgroup {
+  margin: 4px 0 7px 22px;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+}
+
+.railbtn.subnav {
+  min-height: 36px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.railbtn.subnav.current {
+  box-shadow: none;
+}
+
+.spacer {
+  flex: 1;
+  min-height: 12px;
+}
+
+.rail-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* Lamp theme switch */
+.light-switch > svg {
+  color: #a2600b;
+  fill: #ffdb7e;
+}
+
+.light-switch i {
+  margin-left: auto;
+  width: 29px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #dce3ed;
+}
+
+.light-switch i::after {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #13274729;
+  transition: transform 0.23s;
+}
+
+.light-switch[aria-pressed="true"] > svg {
+  color: #b2c6e6;
+  fill: none;
+}
+
+.light-switch[aria-pressed="true"] i {
+  background: #358aed;
+}
+
+.light-switch[aria-pressed="true"] i::after {
+  transform: translateX(11px);
+}
+
+/* Role simulation switch */
+.role-switch {
+  margin-top: 8px;
+  padding: 8px 10px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.role-switch select {
+  min-height: 32px;
+  padding: 5px 8px;
+  border-color: var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--field);
+}
+
+@media (max-width: 1023px) {
+  .rail {
+    display: none;
+    box-shadow: var(--shadow-pop);
+  }
+
+  .shell.nav-open .rail {
+    display: flex;
+  }
+
+  .rail-close {
+    display: inline-grid;
+  }
+}
+
+@media (max-width: 767px) {
+  .railbtn {
+    min-height: 42px;
+  }
+}

@@ -1,0 +1,26 @@
+.settings-panel {
+  max-width: 760px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-row:first-child {
+  padding-top: 0;
+}
+
+.settings-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.settings-row p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}

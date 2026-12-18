@@ -1,38 +1,24 @@
-import { clearToken, getToken } from "./auth";
-import { API_BASE } from "./base";
-import { COMPANY_ID } from "./notices";
+import api from "./client";
+import { getApiError } from "./auth";
 
-// Read-only calls for the Profile and Payslips screens.
-// Same conventions as notices.js: bearer token, 401 -> clear token and reload,
-// readable error messages. Only GET requests live here.
+// Read-only backend calls for the Profile and Payslips screens.
+// Uses the shared axios client, which attaches the JWT bearer token.
+// TODO: take the company id from the logged-in user once the backend exposes it.
+export const COMPANY_ID = 1;
+
 async function get(path) {
-  const token = getToken();
-
-  const res = await fetch(`${API_BASE}/api${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-
-  if (res.status === 401) {
-    clearToken();
-    window.location.reload();
-    throw new Error("Session expired. Please log in again.");
+  try {
+    const { data } = await api.get(`/api${path}`);
+    return data;
+  } catch (error) {
+    throw new Error(getApiError(error), { cause: error });
   }
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    const detail = data?.detail;
-    if (Array.isArray(detail)) throw new Error(detail.map((e) => e.msg).join(", "));
-    throw new Error(detail || `Request failed (${res.status}).`);
-  }
-
-  return res.json();
 }
 
 // The signed-in account: { id, email, role, employee_id, is_active }
 export const getMe = () => get("/auth/me");
+
+export const getEmployees = () => get(`/employees/?company_id=${COMPANY_ID}`);
 
 export const getEmployee = (id) => get(`/employees/${id}`);
 

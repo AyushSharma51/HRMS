@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Briefcase, Eye, KeyRound, Phone, ShieldAlert, Wallet } from "lucide-react";
 
@@ -41,7 +42,9 @@ function Fields({ rows }) {
 
 // "My profile": the signed-in account (GET /api/auth/me) and, when the account
 // is linked to an employee, that employee record and its payroll history.
-export default function ProfilePage({ onHome }) {
+export default function ProfilePage() {
+  const navigate = useNavigate();
+  const onHome = () => navigate("/");
   const [me, setMe] = useState(null);
   const [employee, setEmployee] = useState(null);
   const [manager, setManager] = useState(null);

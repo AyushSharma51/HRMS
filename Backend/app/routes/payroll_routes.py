@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -22,7 +21,7 @@ router = APIRouter(
     "/",
     response_model=PayrollResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def create_payroll(
     payroll_data: PayrollCreate,

@@ -23,7 +23,7 @@ router = APIRouter(
     "/",
     response_model=DesignationResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def create_designation(
     designation_data: DesignationCreate,
@@ -59,7 +59,7 @@ def get_designation(
 @router.patch(
     "/{designation_id}",
     response_model=DesignationResponse,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def update_designation(
     designation_id: int,
