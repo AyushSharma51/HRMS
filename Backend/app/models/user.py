@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -15,10 +16,11 @@ if TYPE_CHECKING:
 class User(Base):
     __tablename__ = "users"
 
-    # Primary identification
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(
+        primary_key=True,
+        index=True,
+    )
 
-    # Login credentials
     email: Mapped[str] = mapped_column(
         String(255),
         unique=True,
@@ -30,18 +32,16 @@ class User(Base):
         nullable=False,
     )
 
-    # One of: admin_hr, manager, employee
     role: Mapped[str] = mapped_column(
         String(30),
         default="employee",
         nullable=False,
     )
 
-    # One user per employee; optional for accounts without an employee record.
-    employee_id: Mapped[int | None] = mapped_column(
+    employee_id: Mapped[int] = mapped_column(
         ForeignKey("employees.id"),
         unique=True,
-        nullable=True,
+        nullable=False,
     )
 
     is_active: Mapped[bool] = mapped_column(
@@ -50,7 +50,6 @@ class User(Base):
         nullable=False,
     )
 
-    # Record timestamps
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -64,5 +63,4 @@ class User(Base):
         nullable=False,
     )
 
-    # Relationships
-    employee: Mapped["Employee | None"] = relationship("Employee")
+    employee: Mapped["Employee"] = relationship("Employee")

@@ -23,7 +23,7 @@ router = APIRouter(
     "/",
     response_model=EmployeeResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def create_employee(
     employee_data: EmployeeCreate,
@@ -89,7 +89,7 @@ def get_employee(
 @router.patch(
     "/{employee_id}",
     response_model=EmployeeResponse,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 
 def update_employee(

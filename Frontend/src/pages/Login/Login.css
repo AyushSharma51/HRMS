@@ -1,64 +1,100 @@
-.login-page {
+/* Dark page, soft light card. */
+.auth-page {
+  --card: #dde6f5;
+  --field: #edf2fb;
+  --line: #b7c6e2;
+  --text: #0f1f3d;
+  --muted: #475779;
+  --accent: #1f4fb0;
+  --accent-hover: #2a61cc;
+  --link: #1d55b8;
+
   min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  background:
+    linear-gradient(rgba(3, 8, 22, 0.25), rgba(3, 8, 22, 0.5)),
+    url("../../assets/images/l.jpg") center / cover no-repeat;
+  color: var(--text);
+  font-family: var(--font-primary, system-ui, sans-serif);
+  color-scheme: light;
+}
+
+.auth-loading {
+  margin: 0;
+  color: #dbe5fb;
+  font-size: 13px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 34px 38px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 25px 70px rgba(1, 5, 16, 0.6);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 26px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.auth-brand small {
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.auth-brand-mark {
   display: grid;
   place-items: center;
-  padding: 24px;
-  background: var(--background);
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #fff;
 }
 
-.login-card {
-  width: min(360px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 32px;
-  border-radius: 16px;
-  background: var(--cd);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.auth-footer {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
-.login-card h1 {
-  margin: 0;
-  font-size: 28px;
+.auth-footer,
+.auth-copyright {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
 }
 
-.login-card p {
-  margin: 0;
-  color: var(--mu);
+.auth-copyright {
+  margin-top: 20px;
+  color: #b4c3e6;
 }
 
-.login-card label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--mu);
-  font-size: 13px;
-}
+@media (max-width: 520px) {
+  .auth-page {
+    padding: 20px 14px;
+  }
 
-.login-card input {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--tx);
-  font: inherit;
-}
-
-.login-card button[type="submit"] {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: none;
-  border-radius: 8px;
-  background: var(--o);
-  color: #1a0f08;
-  font-weight: 600;
-}
-
-.login-card button[type="submit"]:disabled {
-  opacity: 0.6;
-}
-
-.login-error {
-  color: #ff8a80;
-  font-size: 13px;
+  .auth-card {
+    padding: 26px 20px;
+    border-radius: 15px;
+  }
 }

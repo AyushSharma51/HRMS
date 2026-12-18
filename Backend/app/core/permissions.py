@@ -10,10 +10,12 @@ from app.models.user import User
 from app.repositories import user_repository
 
 
+
 class Role(str, Enum):
-    ADMIN_HR = "admin_hr"
-    MANAGER = "manager"
+    ADMIN = "admin"
+    HR = "hr"
     EMPLOYEE = "employee"
+
 
 
 # tokenUrl lets Swagger's Authorize button call the login endpoint.

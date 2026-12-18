@@ -19,7 +19,7 @@ router = APIRouter(
     "/",
     response_model=NoticeResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def create_notice(notice_data: NoticeCreate, db: Session = Depends(get_db)):
     # Create a new notice.
@@ -52,7 +52,7 @@ def get_notice(notice_id: int, db: Session = Depends(get_db)):
 @router.patch(
     "/{notice_id}",
     response_model=NoticeResponse,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def update_notice(
     notice_id: int, notice_data: NoticeUpdate, db: Session = Depends(get_db)
@@ -69,7 +69,7 @@ def update_notice(
 @router.delete(
     "/{notice_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def delete_notice(notice_id: int, db: Session = Depends(get_db)):
     # Soft delete a notice.

@@ -22,7 +22,7 @@ router = APIRouter(
     "/",
     response_model=CompanyResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def create_company(
     company_data: CompanyCreate,
@@ -53,7 +53,7 @@ def get_company(
 @router.patch(
     "/{company_id}",
     response_model=CompanyResponse,
-    dependencies=[Depends(require_roles(Role.ADMIN_HR))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
 def update_company(
     company_id: int,
