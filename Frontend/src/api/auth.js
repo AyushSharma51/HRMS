@@ -3,6 +3,7 @@ import api from "./client";
 // Temporary frontend-only authentication for UI testing.
 // Set VITE_USE_MOCK_AUTH=false when the FastAPI auth endpoints are ready.
 const USE_MOCK_AUTH = import.meta.env.VITE_USE_MOCK_AUTH !== "false";
+const TOKEN_KEY = "sofsure_hrms_token";
 const SESSION_KEY = "sofsure_hrms_demo_session";
 const PASSWORD_KEY = "sofsure_hrms_demo_password";
 const DEFAULT_EMAIL = "admin@hrms.com";
@@ -32,6 +33,23 @@ function getStoredSession() {
   }
 }
 
+export function getToken() {
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  if (!token) {
+    clearToken();
+    return;
+  }
+  window.localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(SESSION_KEY);
+}
+
 export const authApi = {
   async login(credentials) {
     if (USE_MOCK_AUTH) {
@@ -41,6 +59,7 @@ export const authApi = {
         throw new Error("Invalid demo email or password. Use the credentials shown below.");
       }
       const data = {
+        token: "demo-hrms-token",
         user: {
           id: "EMP-001",
           email: DEFAULT_EMAIL,
@@ -49,10 +68,15 @@ export const authApi = {
           role: "HR",
         },
       };
+      setToken(data.token);
       window.localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
       return data;
     }
     const { data } = await api.post(endpoints.login, credentials);
+    const token = data?.access_token || data?.token;
+    if (token) {
+      setToken(token);
+    }
     return data;
   },
   async getSession() {
@@ -65,10 +89,14 @@ export const authApi = {
   },
   async logout() {
     if (USE_MOCK_AUTH) {
-      window.localStorage.removeItem(SESSION_KEY);
+      clearToken();
       return { success: true };
     }
-    return api.post(endpoints.logout);
+    try {
+      return await api.post(endpoints.logout);
+    } finally {
+      clearToken();
+    }
   },
   async forgotPassword(email) {
     if (USE_MOCK_AUTH) {
