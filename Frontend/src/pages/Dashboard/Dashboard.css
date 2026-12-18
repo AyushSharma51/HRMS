@@ -1,125 +1,147 @@
-/* ========================================
-   DASHBOARD GRID LAYOUT
-======================================== */
+/* Overview (dashboard) screen */
 
-.grid {
-  display: grid;
-  gap: 14px;
-  flex: 1;
-
-  grid-template-columns: 300px 1fr 330px;
-  grid-template-rows: auto auto;
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 132px;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: var(--hero);
+  color: var(--hero-ink);
 }
 
-/* ========================================
-   COMMON DASHBOARD CARD STYLING
-======================================== */
-
-.card {
-  background: var(--cd);
-  border: 1px solid #ffffff0d;
-  border-radius: 22px;
-  padding: 20px;
-
-  box-shadow: inset 0 1px 0 #ffffff0a;
+.hero h2 {
+  margin-bottom: 9px;
+  font: 800 28px/1.23 var(--font-head);
+  letter-spacing: -0.04em;
+  color: inherit;
 }
 
-/* ========================================
-   DESKTOP CARD POSITIONS
-======================================== */
-
-/* Attendance card occupies the first two columns */
-.chartcard {
-  grid-column: 1 / 3;
+.hero .btn-primary {
+  flex: none;
 }
 
-/* Profile card occupies the third column and both rows */
-.side-card {
-  grid-column: 3;
-  grid-row: 1 / 3;
+.hero .waves {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 61%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.52;
+  stroke-width: 1.2;
 }
 
-/* ========================================
-   TABLET RESPONSIVE LAYOUT
-   Applies to screens up to 1100px.
-======================================== */
-
-@media (max-width: 1100px) {
-  .grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .chartcard {
-    grid-column: 1 / 3;
-  }
-
-  .side-card {
-    grid-column: 1 / 3;
-    grid-row: auto;
-  }
+:root[data-theme="dark"] .hero .waves {
+  opacity: 0.23;
 }
 
-/* ========================================
-   MOBILE RESPONSIVE LAYOUT
-   Applies to screens up to 700px.
-======================================== */
+/* Lower cards */
+.rules {
+  margin-top: 8px;
+}
 
-@media (max-width: 700px) {
+.rules .rule {
+  padding: 10px 0;
+  font-size: 13px;
+}
 
-  /* Stack the sidebar above the main content */
-  .app {
+.overview-profile .person {
+  margin: 4px 0 6px;
+}
+
+.overview-profile .person .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+}
+
+.notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(160deg, var(--surface) 55%, var(--soft));
+}
+
+.notice-card .card-head {
+  margin-bottom: 4px;
+}
+
+.notice-card p {
+  color: var(--muted);
+}
+
+.notice-card .btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.pay-figure {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.trend-up {
+  font-weight: 650;
+  color: var(--ok-ink);
+}
+
+/* Next holiday strip */
+.next-holiday {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.next-holiday:hover {
+  background: var(--hover);
+}
+
+.next-holiday b,
+.next-holiday small {
+  display: block;
+}
+
+.next-holiday b {
+  margin-top: 3px;
+}
+
+.next-holiday .chev {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .hero {
     flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
   }
 
-  /* Convert sidebar into a horizontal navigation bar */
-  .side {
-    width: 100%;
-    flex-direction: row;
-    border-radius: 18px;
+  .hero h2 {
+    font-size: 24px;
   }
 
-  .side nav {
-    flex-direction: row;
+  .hero .waves {
+    opacity: 0.4;
   }
 
-  /* Hide flexible spacing on smaller screens */
-  .grow {
-    display: none;
-  }
 
-  /* Display dashboard cards in a single column */
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .chartcard,
-  .side-card,
-  .promo,
-  .pay {
-    grid-column: 1;
-  }
-
-  /* Allow attendance filters to wrap */
-  .seg {
-    flex-wrap: wrap;
-  }
-
-  /* Hide keyboard shortcut on mobile */
-  .search kbd {
-    display: none;
-  }
-}
-@media (max-width: 700px) {
-  .app {
-    flex-direction: column;
-  }
-
-  .side {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .side nav {
-    flex-direction: row;
+  .next-holiday {
+    padding: 13px;
   }
 }

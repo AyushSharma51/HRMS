@@ -1,64 +1,187 @@
-.login-page {
-  min-height: 100vh;
+/* Sign-in screen */
+
+.entry {
   display: grid;
   place-items: center;
-  padding: 24px;
-  background: var(--background);
-}
-
-.login-card {
-  width: min(360px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  min-height: 100vh;
+  min-height: 100svh;
   padding: 32px;
-  border-radius: 16px;
-  background: var(--cd);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(ellipse at top left, #d6edff, transparent 58%),
+    radial-gradient(ellipse at bottom right, #ddfaef, transparent 52%),
+    #f7faff;
 }
 
-.login-card h1 {
-  margin: 0;
-  font-size: 28px;
+.entry-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 1040px;
+  overflow: hidden;
+  border: 1px solid #ffffff80;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 26px 80px #1c477619;
 }
 
-.login-card p {
-  margin: 0;
-  color: var(--mu);
+.welcome-art {
+  position: relative;
+  isolation: isolate;
+  padding: 52px;
+  background: linear-gradient(145deg, #c3e7ff, #91d5ff 50%, #97fdca);
+  color: #0c307a;
 }
 
-.login-card label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--mu);
+.welcome-art svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.74;
+}
+
+.welcome-art strong {
+  font: 800 32px var(--font-head);
+  letter-spacing: -1.5px;
+}
+
+.welcome-art div {
+  margin-top: 88px;
+}
+
+.welcome-art small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: inherit;
+}
+
+.welcome-art h2 {
+  margin-top: 14px;
+  font: 800 clamp(35px, 4vw, 54px) / 1.12 var(--font-head);
+  letter-spacing: -0.045em;
+  color: inherit;
+}
+
+.signin {
+  display: grid;
+  gap: 20px;
+  align-content: center;
+  padding: 64px clamp(36px, 5vw, 72px);
+}
+
+.signin h1 {
+  font: 800 32px var(--font-head);
+  letter-spacing: -1px;
+}
+
+.signin p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.signin label {
+  gap: 7px;
   font-size: 13px;
-}
-
-.login-card input {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--tx);
-  font: inherit;
-}
-
-.login-card button[type="submit"] {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: none;
-  border-radius: 8px;
-  background: var(--o);
-  color: #1a0f08;
   font-weight: 600;
 }
 
-.login-card button[type="submit"]:disabled {
-  opacity: 0.6;
+.signin input,
+.signin .btn-primary {
+  width: 100%;
+  height: 46px;
+  font-size: 14px;
+}
+
+.passwrap {
+  position: relative;
+  display: block;
+}
+
+.passwrap input {
+  padding-right: 64px;
+}
+
+.passwrap button {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--action);
+  font-size: 13px;
+  font-weight: 600;
+  transform: translateY(-50%);
+}
+
+.passwrap button:hover {
+  background: var(--hover);
 }
 
 .login-error {
-  color: #ff8a80;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad-ink);
   font-size: 13px;
+}
+
+/* Dark mode (applies if the theme attribute is still set from a previous session view) */
+:root[data-theme="dark"] .entry {
+  background: #101b30;
+}
+
+:root[data-theme="dark"] .entry-panel {
+  background: #1b293f;
+  border-color: #33445b;
+}
+
+:root[data-theme="dark"] .welcome-art {
+  background: linear-gradient(110deg, #163a6b, #184c58 90%);
+  color: #f2f8ff;
+}
+
+:root[data-theme="dark"] .welcome-art svg {
+  stroke-opacity: 0.23;
+}
+
+@media (max-width: 760px) {
+  .entry {
+    padding: 16px;
+  }
+
+  .entry-panel {
+    display: block;
+    max-width: 460px;
+    min-width: 0;
+  }
+
+  .welcome-art {
+    padding: 22px 26px;
+  }
+
+  .welcome-art div {
+    display: none;
+  }
+
+  .welcome-art strong {
+    font-size: 26px;
+  }
+
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 30px 22px;
+  }
+
+  .signin h1 {
+    font-size: 26px;
+  }
 }

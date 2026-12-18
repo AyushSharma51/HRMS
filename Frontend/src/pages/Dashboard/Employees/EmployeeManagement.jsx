@@ -1,11 +1,13 @@
 import { useState } from "react";
 import {
-  UserPlus,
+  Check,
+  Lock,
   Pencil,
+  Plus,
   Search,
   ShieldCheck,
-  Lock,
-  Check,
+  UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -16,6 +18,8 @@ import {
   generateNextEmployeeId,
   generateLoginId,
 } from "../../../data/employeesData";
+import { Modal, PageHead, Person, Pill } from "../../../components/UI/UI";
+import { ICON } from "../../../utils/icons";
 import "./EmployeeManagement.css";
 
 const AVAILABLE_DOCS = [
@@ -52,6 +56,7 @@ export default function EmployeeManagement({
   setEmployees,
   currentRole,
   currentUserId,
+  onHome,
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [modalMode, setModalMode] = useState(null); // "create" | "edit" | null
@@ -263,416 +268,304 @@ export default function EmployeeManagement({
     });
   }
 
+  const activeCount = employees.filter((emp) => emp.status === "Active").length;
+  const inactiveCount = employees.length - activeCount;
+  const pendingCount = employees.filter((emp) => emp.pendingApproval).length;
+
   return (
-    <div className="emp-wrap">
-      {/* Top Header & Actions */}
-      <div className="card emp-header">
-        <div>
-          <h2>Employee Directory</h2>
-          <p>
-            Manage employee master records, role assignments, and profile
-            updates.
-          </p>
-        </div>
-
-        <div className="emp-actions">
-          <div className="emp-search">
-            <Search size={15} />
-            <input
-              type="text"
-              placeholder="Search name, ID, department..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-
-          {canCreate ? (
-            <button
-              type="button"
-              className="emp-btn-primary"
-              onClick={openCreateModal}
-            >
-              <UserPlus size={16} /> Add Employee
+    <>
+      <PageHead
+        title="Manage employees"
+        crumb="Employees"
+        onHome={onHome}
+        actions={
+          canCreate ? (
+            <button type="button" className="btn-primary" onClick={openCreateModal}>
+              <UserPlus {...ICON} size={17} /> Add employee
             </button>
           ) : (
-            <span className="emp-badge role" title="HR or Admin role required">
-              <Lock size={12} /> Add Employee (HR / Admin only)
+            <span className="pill off locked" title="HR or Admin role required">
+              <Lock {...ICON} size={13} /> Add employee (HR / Admin only)
             </span>
-          )}
+          )
+        }
+      />
+
+      {/* Directory summary */}
+      <div className="ribbon">
+        <div className="row">
+          <span className="ribbon-icon">
+            <Users {...ICON} />
+          </span>
+          <b>{employees.length} employees</b>
+        </div>
+        <div className="row wrap">
+          <span className="pill">{activeCount} Active</span>
+          <span className="pill">{inactiveCount} Inactive</span>
+          {pendingCount > 0 && <span className="pill">{pendingCount} Pending approval</span>}
         </div>
       </div>
 
-      {/* Role Permission Status Bar */}
-      <div className="emp-role-banner">
+      {/* Role permission status */}
+      <div className="role-banner">
+        <ShieldCheck {...ICON} size={18} />
         <span>
-          Active Role: <strong>{currentRole}</strong> —{" "}
+          Active role: <strong>{currentRole}</strong> —{" "}
           {canCreate
             ? "You can create new employees, update any record, and approve sensitive changes."
             : "Employee creation is restricted to HR & Admin. You can update your own profile."}
         </span>
-        <span>Total Employees: {employees.length}</span>
       </div>
 
-      {/* Feedback Banner */}
+      {/* Feedback banner */}
       {banner && (
-        <div className={`emp-alert ${banner.type === "warn" ? "warn" : ""}`}>
+        <div className={`alert ${banner.type === "warn" ? "warn" : ""}`} role="status">
           <span>{banner.text}</span>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            style={{ background: "transparent", border: 0, color: "inherit" }}
-            aria-label="Dismiss"
-          >
-            <X size={15} />
+          <button type="button" className="icon-btn" onClick={() => setBanner(null)} aria-label="Dismiss">
+            <X {...ICON} size={16} />
           </button>
         </div>
       )}
 
-      {/* Employee Master Table */}
-      <div className="card emp-table-wrap">
-        <table className="emp-table">
-          <thead>
-            <tr>
-              <th>Employee ID</th>
-              <th>Name & Login</th>
-              <th>Job Title & Dept</th>
-              <th>Reporting Manager</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredEmployees.map((emp) => {
-              const canEditRow = canEditAny || emp.id === currentUserId;
-              return (
-                <tr key={emp.id}>
-                  <td>
-                    <b>{emp.id}</b>
-                  </td>
-                  <td>
-                    <div>
-                      <b>{emp.fullName}</b>
-                    </div>
-                    <small style={{ color: "var(--mu)" }}>
-                      {emp.email} · @{emp.loginId}
-                    </small>
-                  </td>
-                  <td>
-                    <div>{emp.jobTitle}</div>
-                    <small style={{ color: "var(--mu)" }}>{emp.department}</small>
-                  </td>
-                  <td>{emp.reportingManager || "—"}</td>
-                  <td>
-                    <span className="emp-badge role">
-                      <ShieldCheck size={12} /> {emp.role}
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      className={`emp-badge ${
-                        emp.status === "Active" ? "active" : "inactive"
-                      }`}
-                    >
-                      {emp.status}
-                    </span>
-                    {emp.pendingApproval && (
-                      <div style={{ marginTop: 4 }}>
-                        <span className="emp-badge pending">
-                          HR Approval Pending
-                        </span>
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    {canEditRow ? (
-                      <button
-                        type="button"
-                        className="emp-btn-secondary"
-                        onClick={() => openEditModal(emp)}
-                      >
-                        <Pencil size={13} />{" "}
-                        {canEditAny ? "Edit" : "Update Profile"}
-                      </button>
-                    ) : (
-                      <span style={{ color: "var(--mu)", fontSize: 12 }}>
-                        View only
+      <div className="card toolbar">
+        <div className="search-field">
+          <Search {...ICON} size={16} />
+          <input
+            type="text"
+            aria-label="Search employees"
+            placeholder="Search name, ID, department..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+        <small className="toolbar-count">
+          Showing {filteredEmployees.length} of {employees.length}
+        </small>
+      </div>
+
+      {/* Employee master table */}
+      <div className="card data-box">
+        <div className="table-scroll">
+          <table className="emp-table">
+            <thead>
+              <tr>
+                <th>Employee ID</th>
+                <th>Employee</th>
+                <th>Job title &amp; department</th>
+                <th>Reporting manager</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredEmployees.map((emp) => {
+                const canEditRow = canEditAny || emp.id === currentUserId;
+                return (
+                  <tr key={emp.id}>
+                    <td>
+                      <b>{emp.id}</b>
+                    </td>
+                    <td>
+                      <Person name={emp.fullName} detail={`${emp.email} · @${emp.loginId}`} seed={emp.id} />
+                    </td>
+                    <td>
+                      <div>{emp.jobTitle}</div>
+                      <small>{emp.department}</small>
+                    </td>
+                    <td>{emp.reportingManager || "—"}</td>
+                    <td>
+                      <span className="mode-tag">
+                        <ShieldCheck {...ICON} size={13} /> {emp.role}
                       </span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </td>
+                    <td>
+                      <div className="status-cell">
+                        <Pill>{emp.status}</Pill>
+                        {emp.pendingApproval && <Pill tone="warn">HR approval pending</Pill>}
+                      </div>
+                    </td>
+                    <td>
+                      {canEditRow ? (
+                        <button type="button" className="btn row-btn" onClick={() => openEditModal(emp)}>
+                          <Pencil {...ICON} size={14} /> {canEditAny ? "Edit" : "Update profile"}
+                        </button>
+                      ) : (
+                        <small>View only</small>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {filteredEmployees.length === 0 && <p className="empty">No matching employees.</p>}
       </div>
 
       {/* Create / Update Employee Modal */}
       {modalMode && (
-        <div className="emp-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="emp-modal">
-            <div className="emp-modal-top">
-              <h3>
-                {modalMode === "create"
-                  ? "Create New Employee (HR / Admin)"
-                  : `Update Employee · ${editingEmployee.id}`}
-              </h3>
-              <button
-                type="button"
-                className="emp-btn-secondary"
-                onClick={() => setModalMode(null)}
-              >
-                <X size={15} />
-              </button>
+        <Modal
+          wide
+          title={modalMode === "create" ? "Create new employee" : `Update employee · ${editingEmployee.id}`}
+          onClose={() => setModalMode(null)}
+        >
+          {/* HR/Admin Pending Approval Review Box */}
+          {modalMode === "edit" && canEditAny && editingEmployee?.pendingApproval && (
+            <div className="pending-box">
+              <strong>
+                Pending sensitive profile changes (requested {editingEmployee.pendingApproval.requestedAt})
+              </strong>
+              <ul>
+                {Object.entries(editingEmployee.pendingApproval.changes).map(([k, v]) => (
+                  <li key={k}>
+                    <b>{k}:</b> {String(editingEmployee[k] || "—")} → <b>{String(v)}</b>
+                  </li>
+                ))}
+              </ul>
+              <div className="row">
+                <button type="button" className="btn-primary" onClick={() => handleApprovalDecision(editingEmployee.id, true)}>
+                  <Check {...ICON} size={16} /> Approve changes
+                </button>
+                <button type="button" className="btn" onClick={() => handleApprovalDecision(editingEmployee.id, false)}>
+                  Reject
+                </button>
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <div className="form-section">Personal information</div>
+            <div className="form-grid">
+              <label>
+                Full name *
+                <input required value={form.fullName} onChange={(e) => handleChange("fullName", e.target.value)} />
+              </label>
+              <label>
+                Work email *
+                <input type="email" required value={form.email} onChange={(e) => handleChange("email", e.target.value)} />
+              </label>
+              <label>
+                Phone number *
+                <input required value={form.phone} onChange={(e) => handleChange("phone", e.target.value)} />
+              </label>
+              <label>
+                Emergency contact
+                <input value={form.emergencyContact} onChange={(e) => handleChange("emergencyContact", e.target.value)} />
+              </label>
+              <label className="full">
+                Current address
+                <input value={form.address} onChange={(e) => handleChange("address", e.target.value)} />
+              </label>
             </div>
 
-            {/* HR/Admin Pending Approval Review Box */}
-            {modalMode === "edit" &&
-              canEditAny &&
-              editingEmployee?.pendingApproval && (
-                <div className="emp-pending-box">
-                  <strong>
-                    Pending Sensitive Profile Changes (Requested{" "}
-                    {editingEmployee.pendingApproval.requestedAt}):
-                  </strong>
-                  <ul>
-                    {Object.entries(
-                      editingEmployee.pendingApproval.changes
-                    ).map(([k, v]) => (
-                      <li key={k}>
-                        <b>{k}:</b> {String(editingEmployee[k] || "—")} →{" "}
-                        <b>{String(v)}</b>
-                      </li>
-                    ))}
-                  </ul>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button
-                      type="button"
-                      className="emp-btn-primary"
-                      onClick={() =>
-                        handleApprovalDecision(editingEmployee.id, true)
-                      }
-                    >
-                      <Check size={14} /> Approve Changes
-                    </button>
-                    <button
-                      type="button"
-                      className="emp-btn-secondary"
-                      onClick={() =>
-                        handleApprovalDecision(editingEmployee.id, false)
-                      }
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              )}
+            <div className="form-section">Role, department &amp; reporting</div>
+            <div className="form-grid">
+              <label>
+                Job title *
+                <input required value={form.jobTitle} onChange={(e) => handleChange("jobTitle", e.target.value)} />
+              </label>
+              <label>
+                Department *
+                <input required value={form.department} onChange={(e) => handleChange("department", e.target.value)} />
+              </label>
+              <label>
+                Joining date *
+                <input type="date" required value={form.joiningDate} onChange={(e) => handleChange("joiningDate", e.target.value)} />
+              </label>
+              <label>
+                Reporting manager
+                <input value={form.reportingManager} onChange={(e) => handleChange("reportingManager", e.target.value)} />
+              </label>
+              <label>
+                System role *
+                <select value={form.role} disabled={!canEditAny} onChange={(e) => handleChange("role", e.target.value)}>
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-            <form onSubmit={handleSubmit}>
-              <div className="emp-section-title">Personal Information</div>
-              <div className="emp-form-grid">
-                <div className="emp-field">
-                  <label>Full Name *</label>
-                  <input
-                    required
-                    value={form.fullName}
-                    onChange={(e) => handleChange("fullName", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>Work Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={form.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>Phone Number *</label>
-                  <input
-                    required
-                    value={form.phone}
-                    onChange={(e) => handleChange("phone", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>Emergency Contact</label>
-                  <input
-                    value={form.emergencyContact}
-                    onChange={(e) =>
-                      handleChange("emergencyContact", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="emp-field full">
-                  <label>Current Address</label>
-                  <input
-                    value={form.address}
-                    onChange={(e) => handleChange("address", e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="emp-section-title">
-                Role, Department & Reporting
-              </div>
-              <div className="emp-form-grid">
-                <div className="emp-field">
-                  <label>Job Title *</label>
-                  <input
-                    required
-                    value={form.jobTitle}
-                    onChange={(e) => handleChange("jobTitle", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>Department *</label>
-                  <input
-                    required
-                    value={form.department}
-                    onChange={(e) => handleChange("department", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>Joining Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={form.joiningDate}
-                    onChange={(e) =>
-                      handleChange("joiningDate", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>Reporting Manager</label>
-                  <input
-                    value={form.reportingManager}
-                    onChange={(e) =>
-                      handleChange("reportingManager", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>System Role *</label>
-                  <select
-                    value={form.role}
-                    disabled={!canEditAny}
-                    onChange={(e) => handleChange("role", e.target.value)}
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {modalMode === "edit" && (
-                  <>
-                    <div className="emp-field">
-                      <label>Employment Status</label>
-                      <select
-                        value={form.status}
+              {modalMode === "edit" && (
+                <>
+                  <label>
+                    Employment status
+                    <select value={form.status} disabled={!canEditAny} onChange={(e) => handleChange("status", e.target.value)}>
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive (Exit)</option>
+                    </select>
+                  </label>
+                  {form.status === "Inactive" && (
+                    <label>
+                      Last working day *
+                      <input
+                        type="date"
+                        required
                         disabled={!canEditAny}
-                        onChange={(e) => handleChange("status", e.target.value)}
-                      >
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive (Exit)</option>
-                      </select>
-                    </div>
-                    {form.status === "Inactive" && (
-                      <div className="emp-field">
-                        <label>Last Working Day *</label>
-                        <input
-                          type="date"
-                          required
-                          disabled={!canEditAny}
-                          value={form.lastWorkingDay}
-                          onChange={(e) =>
-                            handleChange("lastWorkingDay", e.target.value)
-                          }
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+                        value={form.lastWorkingDay}
+                        onChange={(e) => handleChange("lastWorkingDay", e.target.value)}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+            </div>
 
-              <div className="emp-section-title">
-                Bank & Statutory Details
-              </div>
-              <div className="emp-form-grid">
-                <div className="emp-field">
-                  <label>Bank Account Number</label>
-                  <input
-                    value={form.bankAccountNumber}
-                    onChange={(e) =>
-                      handleChange("bankAccountNumber", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>IFSC Code</label>
-                  <input
-                    value={form.ifscCode}
-                    onChange={(e) => handleChange("ifscCode", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>PAN Number</label>
-                  <input
-                    value={form.panNumber}
-                    onChange={(e) => handleChange("panNumber", e.target.value)}
-                  />
-                </div>
-                <div className="emp-field">
-                  <label>UAN (PF) Number</label>
-                  <input
-                    value={form.uanNumber}
-                    onChange={(e) => handleChange("uanNumber", e.target.value)}
-                  />
-                </div>
-              </div>
+            <div className="form-section">Bank &amp; statutory details</div>
+            <div className="form-grid">
+              <label>
+                Bank account number
+                <input value={form.bankAccountNumber} onChange={(e) => handleChange("bankAccountNumber", e.target.value)} />
+              </label>
+              <label>
+                IFSC code
+                <input value={form.ifscCode} onChange={(e) => handleChange("ifscCode", e.target.value)} />
+              </label>
+              <label>
+                PAN number
+                <input value={form.panNumber} onChange={(e) => handleChange("panNumber", e.target.value)} />
+              </label>
+              <label>
+                UAN (PF) number
+                <input value={form.uanNumber} onChange={(e) => handleChange("uanNumber", e.target.value)} />
+              </label>
+            </div>
 
-              <div className="emp-section-title">Submitted Documents</div>
-              <div className="emp-docs-row">
-                {AVAILABLE_DOCS.map((doc) => {
-                  const checked = form.documents.includes(doc);
-                  return (
-                    <button
-                      type="button"
-                      key={doc}
-                      className={`emp-doc-chip ${checked ? "checked" : ""}`}
-                      onClick={() => toggleDocument(doc)}
-                    >
-                      {checked ? "✓" : "+"} {doc}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="form-section">Submitted documents</div>
+            <div className="doc-chips">
+              {AVAILABLE_DOCS.map((doc) => {
+                const checked = form.documents.includes(doc);
+                return (
+                  <button
+                    type="button"
+                    key={doc}
+                    className={`doc-chip${checked ? " checked" : ""}`}
+                    aria-pressed={checked}
+                    onClick={() => toggleDocument(doc)}
+                  >
+                    {checked ? <Check {...ICON} size={14} /> : <Plus {...ICON} size={14} />} {doc}
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="emp-modal-footer">
-                <button
-                  type="button"
-                  className="emp-btn-secondary"
-                  onClick={() => setModalMode(null)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="emp-btn-primary">
-                  {modalMode === "create"
-                    ? "Create Employee & Generate ID"
-                    : canEditAny
-                    ? "Save Employee Changes"
-                    : "Submit Profile Update"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="modal-foot">
+              <button type="button" className="btn" onClick={() => setModalMode(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary">
+                {modalMode === "create"
+                  ? "Create employee & generate ID"
+                  : canEditAny
+                  ? "Save employee changes"
+                  : "Submit profile update"}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

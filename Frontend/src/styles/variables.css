@@ -1,37 +1,148 @@
-/* HRMS colour system: requested sky-blue palette with accessible dark mode. */
+/* Sofsure HRMS design tokens.
+   Light theme is the default; dark theme is applied with <html data-theme="dark">.
+   Values follow the approved reference (final palette + dark override block). */
+
 :root {
-  color-scheme: dark;
-  --o: #38A8DC;
-  --primary: #38A8DC;
-  --primary-hover: #2696CA;
-  --g: #8fd3ee;
-  --tx: #F4F8FB;
-  --mu: #B7C5D0;
-  --cd: linear-gradient(155deg, #243c53, #192b3d);
-  --background: #101c2a;
-  --sidebar-background: #17283a;
-  --surface: #1c3044;
-  --surface-raised: #263f57;
-  --surface-muted: #dceaf610;
-  --border: #a9c4dc30;
-  --shadow: 0 16px 40px #07132170;
-  --font-primary: "Plus Jakarta Sans", system-ui, sans-serif;
+  color-scheme: light;
+
+  /* Palette */
+  --bg: #f6f8fc;
+  --surface: #ffffff;
+  --ink: #112f78;
+  --action: #0565b3;
+  --action-hover: #064e91;
+  --primary: #0565b3;
+  --primary-hover: #064e91;
+  --on-action: #ffffff;
+  --blue: #1f88e6;
+  --muted: #596579;
+  --line: #dfe6f0;
+  --text: #101828;
+  --tint: #e6f2ff;
+  --deep: #055ca1;
+  --soft: #f0f6fc;
+
+  /* Derived surfaces */
+  --field: #ffffff;
+  --field-line: #cbd4e0;
+  --field-line-strong: #8b97ab;
+  --head-cell: #f1f4fa;
+  --head-ink: #485574;
+  --row-line: #edf0f5;
+  --hover: #edf5ff;
+  --current: #e8f4ff;
+  --current-ink: #055ca1;
+  --rail-ink: #414e63;
+  --label: #677287;
+  --overlay: #17284966;
+  --shadow-card: 0 2px 5px #23366503;
+  --shadow-pop: 0 18px 80px #14274b22;
+
+  /* Brand gradients */
+  --hero: linear-gradient(110deg, #abdbff, #a9e8ec 50%, #a0f6cf);
+  --hero-ink: #103578;
+  --soft-gradient: linear-gradient(115deg, #d5eaff, #dafaf0);
+  --accent-gradient: linear-gradient(120deg, #eeeaff, #fff5e9);
+
+  /* Status pills */
+  --ok-bg: #e5f8ec;      --ok-ink: #08773d;
+  --bad-bg: #fff0f1;     --bad-ink: #e00012;
+  --warn-bg: #fff4d9;    --warn-ink: #905200;
+  --info-bg: #e8f4ff;    --info-ink: #065396;
+  --off-bg: #edf0f5;     --off-ink: #475267;
+
+  /* Icon tile tones */
+  --tone0-bg: #e0efff;   --tone0-ink: #144c92;
+  --tone1-bg: #ddf8ee;   --tone1-ink: #127354;
+  --tone2-bg: #f0edff;   --tone2-ink: #6345aa;
+  --tone3-bg: #fff1da;   --tone3-ink: #95510a;
+
+  /* Calendar */
+  --day: #f6f9fe;
+  --weekend: #f4f0fc;
+  --holiday-bg: #ffeedc;
+  --holiday-ink: #8c4013;
+  --holiday-dot: #d47729;
+  --bar-muted: #b9c8dd;
+
+  /* Layout */
+  --rail: 248px;
+  --header: 72px;
+  --pad: 24px;
+  --gap: 16px;
+  --radius: 13px;
+  --control: 40px;
+  --input: 44px;
+  --row: 52px;
+  --content-max: 1600px;
+
+  /* Typography */
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: Manrope, Inter, system-ui, sans-serif;
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-  --o: #38A8DC;
-  --primary: #38A8DC;
-  --primary-hover: #2696CA;
-  --g: #2696CA;
-  --tx: #000000;
-  --mu: #525B65;
-  --cd: linear-gradient(155deg, #FFFFFF 0%, #EAF6FC 100%);
-  --background: #FAFBF8;
-  --sidebar-background: #FFFFFF;
-  --surface: #FFFFFF;
-  --surface-raised: #EAF6FC;
-  --surface-muted: #EAF6FC;
-  --border: #DCE8EF;
-  --shadow: 0 12px 30px #18384d0d;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0f1728;
+  --surface: #19243a;
+  --line: #304058;
+  --ink: #d0e5ff;
+  --text: #edf4ff;
+  --muted: #b2bfd5;
+  --action: #88caff;
+  --action-hover: #a7d7ff;
+  --primary: #136ac0;
+  --primary-hover: #1a7ad6;
+  --on-action: #ffffff;
+  --blue: #62bdff;
+  --soft: #243653;
+  --tint: #1c3960;
+  --deep: #c9e2ff;
+
+  --field: #132036;
+  --field-line: #394e6a;
+  --field-line-strong: #394e6a;
+  --head-cell: #132036;
+  --head-ink: #b2bfd5;
+  --row-line: #304058;
+  --hover: #243957;
+  --current: #1a395d;
+  --current-ink: #a7d7ff;
+  --rail-ink: #b2bfd5;
+  --label: #b2bfd5;
+  --overlay: #050b1799;
+  --shadow-card: none;
+  --shadow-pop: 0 18px 80px #00000066;
+
+  --hero: linear-gradient(110deg, #163a6b, #184c58 90%);
+  --hero-ink: #f2f8ff;
+  --soft-gradient: linear-gradient(110deg, #163a6b, #184c58 90%);
+  --accent-gradient: linear-gradient(120deg, #322f52, #453548);
+
+  --ok-bg: #134534;      --ok-ink: #91f1bc;
+  --bad-bg: #522638;     --bad-ink: #ff9fa9;
+  --warn-bg: #523718;    --warn-ink: #ffda85;
+  --info-bg: #223f64;    --info-ink: #bbdbff;
+  --off-bg: #223f64;     --off-ink: #bbdbff;
+
+  --tone0-bg: #193d64;   --tone0-ink: #9fd6ff;
+  --tone1-bg: #164440;   --tone1-ink: #94e4cf;
+  --tone2-bg: #352f55;   --tone2-ink: #d6c0ff;
+  --tone3-bg: #4c3626;   --tone3-ink: #ffd19a;
+
+  --day: #132036;
+  --weekend: #2d2d4c;
+  --holiday-bg: #563d29;
+  --holiday-ink: #ffd4ad;
+  --holiday-dot: #ffb070;
+  --bar-muted: #435570;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --pad: 14px;
+    --gap: 12px;
+    --header: 60px;
+  }
 }
