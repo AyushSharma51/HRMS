@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -15,12 +16,13 @@ app = FastAPI(
     debug=settings.DEBUG,
 )
 
-# Configure CORS.
+# Allowed frontend origins.
 origins = [
     "https://hrms-mocha-five.vercel.app",
     "http://localhost:5173",
 ]
 
+# Configure CORS before registering API routes.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -28,7 +30,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # Register API routers.
 app.include_router(auth_router, prefix="/api")
