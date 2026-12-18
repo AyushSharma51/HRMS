@@ -36,7 +36,7 @@ def get_employee_by_code(
 ) -> Employee | None:
 
     statement = select(Employee).where(
-        Employee.employee_code == employee_code
+        Employee.employee_code == employee_code)
 
     # Retrieve an employee using the company-specific employee code.
     statement = (
