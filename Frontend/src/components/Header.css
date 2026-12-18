@@ -97,3 +97,23 @@
   outline: 2px solid var(--o);
   outline-offset: 3px;
 }
+
+.role-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 10px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: var(--card, transparent);
+  color: var(--mu);
+  font-size: 12px;
+}
+.role-switcher select {
+  border: 0;
+  color: var(--o);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

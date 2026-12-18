@@ -7,7 +7,7 @@ import {
   getNotices,
   updateNotice,
 } from "../../api/notices";
-import "./NoticesPage.css";
+import "./Notices.css";
 
 // Starting values for a new notice
 const EMPTY = {

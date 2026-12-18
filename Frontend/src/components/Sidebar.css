@@ -1,0 +1,9 @@
+/* Compact primary navigation pinned to the left of the workspace. */
+.side { width:64px; min-width:64px; flex:0 0 64px; position:relative; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 10px; border:1px solid var(--border); border-radius:22px; background:var(--sidebar-background); box-shadow:var(--shadow); }
+.logo { width:38px; height:38px; display:grid; place-items:center; margin-bottom:10px; border-radius:12px; color:var(--g); }
+.side nav { display:flex; flex-direction:column; gap:8px; }
+.side .nav { width:40px; height:40px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:12px; color:var(--mu); background:transparent; transition:color 160ms ease,background 160ms ease,border-color 160ms ease; }
+.side .nav:hover { color:var(--tx); background:var(--surface-raised); }
+.side .nav.on { color:#fff; background:var(--o); border-color:var(--o); box-shadow:0 5px 14px color-mix(in srgb,var(--o) 28%,transparent); }
+.side .nav:focus-visible { outline:2px solid var(--g); outline-offset:3px; }
+@media(max-width:700px) { .side { width:100%; min-width:0; flex:0 0 auto; flex-direction:row; justify-content:flex-start; align-items:center; padding:8px 10px; border-radius:16px; } .logo { margin:0 8px 0 0; } .side nav { flex-direction:row; flex-wrap:wrap; } .side>.grow { display:none; } .side>.nav[title="Settings"] { margin-left:auto; } }

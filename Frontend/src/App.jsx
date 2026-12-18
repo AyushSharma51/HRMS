@@ -1,21 +1,41 @@
-import { useState } from "react";
-
-import Dashboard from "./pages/Dashboard/Dashboard";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import RootLayout from "./layouts/RootLayout";
 import Login from "./pages/Login/Login";
-import { clearToken, getToken } from "./api/auth";
+import Home from "./pages/Home/Home";
+import Employees from "./pages/Employees/Employees";
+import Attendance from "./pages/Attendance/Attendance";
+import Calendar from "./pages/Calendar/Calendar";
+import Payroll from "./pages/Payroll/Payroll";
+import Notices from "./pages/Notices/Notices";
+import Settings from "./pages/Settings/Settings";
+import Logout from "./pages/Logout/Logout";
+
+function RequireAuth({ children }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <main className="app-loading">Loading your workspace…</main>;
+  return isAuthenticated ? children : <Navigate to="/login" replace />;
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route element={<RequireAuth><RootLayout /></RequireAuth>}>
+        <Route index element={<Home />} />
+        <Route path="employees" element={<Employees />} />
+        <Route path="attendance" element={<Attendance />} />
+        <Route path="calendar" element={<Calendar />} />
+        <Route path="payroll" element={<Payroll />} />
+        <Route path="notices" element={<Notices />} />
+        <Route path="settings" element={<Settings />} />
+        <Route path="logout" element={<Logout />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
 
 export default function App() {
-  // No token means the login screen; a token renders the dashboard.
-  const [token, setToken] = useState(() => getToken());
-
-  function handleLogout() {
-    clearToken();
-    setToken(null);
-  }
-
-  if (!token) {
-    return <Login onLogin={setToken} />;
-  }
-
-  return <Dashboard onLogout={handleLogout} />;
+  return <AuthProvider><BrowserRouter><AppRoutes /></BrowserRouter></AuthProvider>;
 }

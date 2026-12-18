@@ -1,67 +1,34 @@
 import { useState } from "react";
-
-import { login } from "../../api/auth";
+import { Navigate } from "react-router-dom";
+import { Sprout } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import LoginForm from "../../components/auth/LoginForm";
+import ForgotPasswordForm from "../../components/auth/ForgotPasswordForm";
+import VerifyOTPForm from "../../components/auth/VerifyOTPForm";
+import ResetPasswordForm from "../../components/auth/ResetPasswordForm";
+import "../../components/auth/LoginForm.css";
 import "./Login.css";
 
-export default function Login({ onLogin }) {
+export default function Login() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [screen, setScreen] = useState("login");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError("");
-
-    try {
-      const token = await login(email.trim(), password);
-      onLogin(token);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const [resetToken, setResetToken] = useState("");
+  const goToLogin = () => { setScreen("login"); setResetToken(""); };
+  if (isLoading) return <main className="auth-page"><p className="auth-loading">Checking your session…</p></main>;
+  if (isAuthenticated) return <Navigate to="/" replace />;
 
   return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={handleSubmit}>
-        <h1>HRMS</h1>
-        <p>Sign in to continue</p>
-
-        {error && (
-          <p className="login-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        <label>
-          Email
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-
-        <label>
-          Password
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Signing in..." : "Sign in"}
-        </button>
-      </form>
-    </div>
+    <main className="auth-page">
+      <section className="auth-card">
+        <div className="auth-brand"><span className="auth-brand-mark"><Sprout size={25} /></span><span>SOFSURE <small>HRMS</small></span></div>
+        {screen === "login" && <LoginForm onForgotPassword={() => setScreen("forgot-password")} />}
+        {screen === "forgot-password" && <ForgotPasswordForm onSubmitEmail={(value) => { setEmail(value); setScreen("verify-otp"); }} onBack={goToLogin} />}
+        {screen === "verify-otp" && <VerifyOTPForm email={email} onVerify={(token) => { setResetToken(token); setScreen("reset-password"); }} onBack={() => setScreen("forgot-password")} />}
+        {screen === "reset-password" && <ResetPasswordForm resetToken={resetToken} onSuccess={goToLogin} onBack={() => setScreen("verify-otp")} />}
+        <div className="auth-footer"><span>Secure access for authorized personnel</span></div>
+      </section>
+      <div className="auth-copyright">© {new Date().getFullYear()} SOFSURE HRMS. All rights reserved.</div>
+    </main>
   );
 }

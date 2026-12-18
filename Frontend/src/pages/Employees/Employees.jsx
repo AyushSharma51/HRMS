@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import {
   UserPlus,
   Pencil,
@@ -15,8 +16,8 @@ import {
   ROLES,
   generateNextEmployeeId,
   generateLoginId,
-} from "../../../data/employeesData";
-import "./EmployeeManagement.css";
+} from "../../data/employeesData";
+import "./Employees.css";
 
 const AVAILABLE_DOCS = [
   "Aadhaar Card",
@@ -47,12 +48,9 @@ const EMPTY_FORM = {
   documents: ["Offer Letter"],
 };
 
-export default function EmployeeManagement({
-  employees,
-  setEmployees,
-  currentRole,
-  currentUserId,
-}) {
+export default function EmployeesPage() {
+  const { employees, setEmployees, currentRole, activeUser } = useOutletContext();
+  const currentUserId = activeUser.id;
   const [searchQuery, setSearchQuery] = useState("");
   const [modalMode, setModalMode] = useState(null); // "create" | "edit" | null
   const [editingEmployee, setEditingEmployee] = useState(null);

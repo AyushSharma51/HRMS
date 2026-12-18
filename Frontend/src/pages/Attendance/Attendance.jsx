@@ -1,0 +1,7 @@
+import { Clock } from "lucide-react";
+import "../../styles/module-pages.css";
+import "./Attendance.css";
+
+export default function Attendance() {
+ return <section className="module-page"><div className="module-heading"><div><span className="eyebrow">TIME &amp; LEAVE MANAGEMENT</span><h1>Attendance &amp; Leave</h1><p>Review attendance, working days and leave balance.</p></div><span className="module-heading-meta"><Clock size={18} />Attendance overview</span></div><div className="metric-grid"><article className="metric-card"><span>Attendance rate</span><strong>94.2%</strong><small className="metric-positive">↑ 2.1% from last period</small></article><article className="metric-card"><span>Working days this month</span><strong>22</strong><small>Based on current calendar</small></article><article className="metric-card"><span>Leave balance</span><strong>12 days</strong><small>CL 6 · SL 4 · EL 2</small></article></div><section className="module-panel leave-summary-panel"><div className="panel-heading"><div><h2>Leave balance breakdown</h2><p>Your available leave allocation.</p></div></div><div className="leave-balance-row"><span>Casual leave</span><div className="leave-track"><i style={{width:"60%"}} /></div><b>6 days</b></div><div className="leave-balance-row"><span>Sick leave</span><div className="leave-track"><i style={{width:"40%"}} /></div><b>4 days</b></div><div className="leave-balance-row"><span>Earned leave</span><div className="leave-track"><i style={{width:"20%"}} /></div><b>2 days</b></div></section></section>;
+}
