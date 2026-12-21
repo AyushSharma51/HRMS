@@ -13,10 +13,7 @@ import "./RootLayout.css";
 export default function RootLayout() {
   const { user } = useAuth();
   const [theme, setTheme] = useState("light");
-<<<<<<< HEAD
-=======
   const [navOpen, setNavOpen] = useState(false);
->>>>>>> 4b80ffe087ff36c772dd93008a39b5328cbadcc5
   const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
   const [currentRole, setCurrentRole] = useState("HR");
   // Selected attendance chart range (shared by Home and Attendance)
