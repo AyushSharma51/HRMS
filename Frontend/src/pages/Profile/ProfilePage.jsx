@@ -1,17 +1,45 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { Briefcase, Eye, KeyRound, Phone, ShieldAlert, Wallet } from "lucide-react";
+import {
+  Briefcase,
+  Eye,
+  KeyRound,
+  Phone,
+  ShieldAlert,
+  Wallet,
+} from "lucide-react";
 
-import { getDesignations, getEmployee, getEmployeePayroll, getMe } from "../../api/records";
+import { useAuth } from "../../components/auth/AuthContext";
+import {
+  getDesignations,
+  getEmployee,
+  getEmployeePayroll,
+} from "../../api/records";
 import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Avatar, PageHead, Pill } from "../../components/UI/UI";
-import { displayDate, formatINR, monthName } from "../../utils/format";
+import {
+  displayDate,
+  formatINR,
+  monthName,
+} from "../../utils/format";
 import { ICON } from "../../utils/icons";
 import "./ProfilePage.css";
 
-const RIBBONS = Array.from({ length: 24 }, (_, n) => `M0 ${190 + n * 3} Q280 ${160 - n * 9} 460 ${80 + n * 5} T850 ${-90 + n * 7}`);
+const RIBBONS = Array.from(
+  { length: 24 },
+  (_, n) =>
+    `M0 ${190 + n * 3} Q280 ${160 - n * 9} 460 ${80 + n * 5} T850 ${-90 + n * 7}`
+);
 
-const ROLE_LABEL = { admin_hr: "HR admin", admin: "Admin", manager: "Manager", employee: "Employee" };
+const ROLE_LABEL = {
+  admin_hr: "HR admin",
+  admin: "Admin",
+  manager: "Manager",
+  employee: "Employee",
+};
+
+// In-memory cache shared across ProfilePage mounts.
+const profileCache = new Map();
 
 function Section({ icon: Icon, tone = 0, title, children }) {
   return (
@@ -40,16 +68,18 @@ function Fields({ rows }) {
   );
 }
 
-// "My profile": the signed-in account (GET /api/auth/me) and, when the account
-// is linked to an employee, that employee record and its payroll history.
 export default function ProfilePage() {
   const navigate = useNavigate();
   const onHome = () => navigate("/");
-  const [me, setMe] = useState(null);
+
+  // Reuse the authenticated account already loaded by AuthContext.
+  const { user: me } = useAuth();
+
   const [employee, setEmployee] = useState(null);
   const [manager, setManager] = useState(null);
   const [designation, setDesignation] = useState("");
   const [payroll, setPayroll] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
@@ -57,41 +87,114 @@ export default function ProfilePage() {
   useEffect(() => {
     let alive = true;
 
-    async function load() {
-      try {
-        const account = await getMe();
-        if (!alive) return;
-        setMe(account);
-        if (account.employee_id == null) return;
+    async function loadProfile() {
+      setError("");
 
-        const [emp, desigs, pay] = await Promise.all([
-          getEmployee(account.employee_id),
+      if (!me) {
+        setError("Unable to load your account details. Please log in again.");
+        setLoading(false);
+        return;
+      }
+
+      if (me.employee_id == null) {
+        setEmployee(null);
+        setManager(null);
+        setDesignation("");
+        setPayroll([]);
+        setLoading(false);
+        return;
+      }
+
+      // Each authenticated employee gets a separate cache entry.
+      const cacheKey = `${me.id}:${me.employee_id}`;
+
+      // Return immediately when profile data is already cached.
+      const cachedProfile = profileCache.get(cacheKey);
+
+      if (cachedProfile) {
+        setEmployee(cachedProfile.employee);
+        setManager(cachedProfile.manager);
+        setDesignation(cachedProfile.designation);
+        setPayroll(cachedProfile.payroll);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        // Fetch independent resources concurrently.
+        const [emp, designations, payslips] = await Promise.all([
+          getEmployee(me.employee_id),
           getDesignations(),
-          getEmployeePayroll(account.employee_id),
+          getEmployeePayroll(me.employee_id),
         ]);
+
         if (!alive) return;
-        setEmployee(emp);
-        setDesignation(desigs.find((d) => d.id === emp.designation_id)?.title || "");
-        setPayroll([...pay].sort((a, b) => b.year - a.year || b.month - a.month));
+
+        const designationTitle =
+          designations.find(
+            (item) => item.id === emp.designation_id
+          )?.title || "";
+
+        // Fetch reporting manager only when one is assigned.
+        let reportingManager = null;
 
         if (emp.reporting_manager_id) {
-          const boss = await getEmployee(emp.reporting_manager_id).catch(() => null);
-          if (alive) setManager(boss);
+          reportingManager = await getEmployee(
+            emp.reporting_manager_id
+          ).catch(() => null);
         }
-      } catch (e) {
-        if (alive) setError(e.message);
+
+        if (!alive) return;
+
+        const sortedPayroll = [...payslips].sort(
+          (a, b) => b.year - a.year || b.month - a.month
+        );
+
+        const profileData = {
+          employee: emp,
+          manager: reportingManager,
+          designation: designationTitle,
+          payroll: sortedPayroll,
+        };
+
+        // Cache the completed profile for subsequent visits.
+        profileCache.set(cacheKey, profileData);
+
+        setEmployee(emp);
+        setManager(reportingManager);
+        setDesignation(designationTitle);
+        setPayroll(sortedPayroll);
+      } catch (err) {
+        if (alive) {
+          setError(
+            err?.response?.data?.detail ||
+              err.message ||
+              "Unable to load your profile."
+          );
+        }
       } finally {
-        if (alive) setLoading(false);
+        if (alive) {
+          setLoading(false);
+        }
       }
     }
 
-    load();
+    loadProfile();
+
     return () => {
       alive = false;
     };
-  }, []);
+  }, [me]);
 
-  const heading = <PageHead title="My profile" crumb="My profile" onHome={onHome} />;
+  const heading = (
+    <PageHead
+      title="My profile"
+      crumb="My profile"
+      onHome={onHome}
+    />
+  );
 
   if (loading) {
     return (
@@ -113,28 +216,69 @@ export default function ProfilePage() {
     );
   }
 
-  const fullName = employee ? `${employee.first_name} ${employee.last_name}` : me.email;
-  const location = employee ? [employee.city, employee.state].filter(Boolean).join(", ") : "";
-  const address = employee ? [employee.address, employee.city, employee.state, employee.postal_code].filter(Boolean).join(", ") : "";
+  const fullName = employee
+    ? `${employee.first_name} ${employee.last_name}`
+    : me.email;
+
+  const location = employee
+    ? [employee.city, employee.state].filter(Boolean).join(", ")
+    : "";
+
+  const address = employee
+    ? [
+        employee.address,
+        employee.city,
+        employee.state,
+        employee.postal_code,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   return (
     <>
       {heading}
 
       <div className="identity">
-        <svg className="ribbons" viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          className="ribbons"
+          viewBox="0 0 800 160"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           {RIBBONS.map((d) => (
             <path key={d} d={d} />
           ))}
         </svg>
-        <Avatar name={fullName} seed={employee?.id ?? me.id} className="avatar-xl" />
+
+        <Avatar
+          name={fullName}
+          seed={employee?.id ?? me.id}
+          className="avatar-xl"
+        />
+
         <div className="bio">
           <div className="row wrap">
             <h2>{fullName}</h2>
             {employee && <Pill>{employee.employment_status}</Pill>}
           </div>
-          <p>{[designation, employee?.employment_type].filter(Boolean).join("  ·  ") || ROLE_LABEL[me.role] || me.role}</p>
-          <span>{[employee?.employee_code, location && `${location}, India`].filter(Boolean).join("  /  ") || me.email}</span>
+
+          <p>
+            {[designation, employee?.employment_type]
+              .filter(Boolean)
+              .join("  ·  ") ||
+              ROLE_LABEL[me.role] ||
+              me.role}
+          </p>
+
+          <span>
+            {[
+              employee?.employee_code,
+              location && `${location}, India`,
+            ]
+              .filter(Boolean)
+              .join("  /  ") || me.email}
+          </span>
         </div>
       </div>
 
@@ -149,13 +293,22 @@ export default function ProfilePage() {
                     ["Employment type", employee.employment_type],
                     ["Status", employee.employment_status],
                     ["Joining date", displayDate(employee.joining_date)],
-                    ["Reporting manager", manager ? `${manager.first_name} ${manager.last_name}` : ""],
+                    [
+                      "Reporting manager",
+                      manager
+                        ? `${manager.first_name} ${manager.last_name}`
+                        : "",
+                    ],
                     ["Employee code", employee.employee_code],
                   ]}
                 />
               </Section>
 
-              <Section icon={Phone} tone={1} title="Contact details">
+              <Section
+                icon={Phone}
+                tone={1}
+                title="Contact details"
+              >
                 <Fields
                   rows={[
                     ["Work email", employee.email],
@@ -166,7 +319,11 @@ export default function ProfilePage() {
                 />
               </Section>
 
-              <Section icon={ShieldAlert} tone={3} title="Emergency contact">
+              <Section
+                icon={ShieldAlert}
+                tone={3}
+                title="Emergency contact"
+              >
                 <Fields
                   rows={[
                     ["Contact name", employee.emergency_contact_name],
@@ -176,7 +333,9 @@ export default function ProfilePage() {
               </Section>
             </>
           ) : (
-            <p className="note">This account is not linked to an employee record.</p>
+            <p className="note">
+              This account is not linked to an employee record.
+            </p>
           )}
         </div>
 
@@ -186,7 +345,10 @@ export default function ProfilePage() {
               rows={[
                 ["Sign-in email", me.email],
                 ["Role", ROLE_LABEL[me.role] || me.role],
-                ["Account status", me.is_active ? "Active" : "Inactive"],
+                [
+                  "Account status",
+                  me.is_active ? "Active" : "Inactive",
+                ],
               ]}
             />
           </Section>
@@ -195,16 +357,24 @@ export default function ProfilePage() {
             <Section icon={Wallet} title="My payslips">
               {payroll.length ? (
                 <div className="paper-list">
-                  {payroll.map((r) => (
-                    <div className="paper" key={r.id}>
+                  {payroll.map((record) => (
+                    <div className="paper" key={record.id}>
                       <div>
                         <b>
-                          {monthName(r.month)} {r.year}
+                          {monthName(record.month)} {record.year}
                         </b>
-                        <small>Net {formatINR(r.net_salary)}</small>
+                        <small>
+                          Net {formatINR(record.net_salary)}
+                        </small>
                       </div>
-                      <button type="button" className="btn-link" onClick={() => setOpen(r)}>
-                        <Eye {...ICON} size={16} /> View
+
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => setOpen(record)}
+                      >
+                        <Eye {...ICON} size={16} />
+                        View
                       </button>
                     </div>
                   ))}
@@ -217,7 +387,14 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {open && <PayslipDialog record={open} employee={employee} designation={designation} onClose={() => setOpen(null)} />}
+      {open && (
+        <PayslipDialog
+          record={open}
+          employee={employee}
+          designation={designation}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </>
   );
 }

@@ -1,44 +1,42 @@
 from datetime import datetime, timezone
 
-
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models import Employee
 
 
-def create_employee(db: Session, employee_data: dict) -> Employee:
+async def create_employee(
+    db: AsyncSession,
+    employee_data: dict,
+) -> Employee:
     employee = Employee(**employee_data)
 
     db.add(employee)
-    db.commit()
-    db.refresh(employee)
+    await db.commit()
+    await db.refresh(employee)
 
     return employee
 
 
-def get_employee_by_id(
-    db: Session,
-    employee_id: int
+async def get_employee_by_id(
+    db: AsyncSession,
+    employee_id: int,
 ) -> Employee | None:
-    # Retrieve only active employees.
     statement = select(Employee).where(
         Employee.id == employee_id,
-        Employee.is_deleted.is_(False)
+        Employee.is_deleted.is_(False),
     )
 
-    return db.scalar(statement)
+    result = await db.execute(statement)
+    return result.scalar_one_or_none()
 
 
-def get_employee_by_code(
-    db: Session,
-    employee_code: str
+async def get_employee_by_code(
+    db: AsyncSession,
+    employee_code: str,
 ) -> Employee | None:
-
-    statement = select(Employee).where(
-        Employee.employee_code == employee_code)
-
-    # Retrieve an employee using the company-specific employee code.
     statement = (
         select(Employee)
         .options(
@@ -46,18 +44,15 @@ def get_employee_by_code(
             selectinload(Employee.designation),
         )
         .where(Employee.employee_code == employee_code)
-
     )
 
-    return db.scalar(statement)
+    result = await db.execute(statement)
+    return result.scalar_one_or_none()
 
 
-def get_all_employees(db: Session) -> list[Employee]:
-
-    # Include deleted employees to prevent employee-code reuse.
-    statement = select(Employee).order_by(Employee.first_name)
-
-    # Retrieve all employees along with their company and designation.
+async def get_all_employees(
+    db: AsyncSession,
+) -> list[Employee]:
     statement = (
         select(Employee)
         .options(
@@ -67,72 +62,71 @@ def get_all_employees(db: Session) -> list[Employee]:
         .order_by(Employee.first_name)
     )
 
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
-    return list(db.scalars(statement).all())
 
-
-def get_employees_by_company(
-    db: Session,
-    company_id: int
+async def get_employees_by_company(
+    db: AsyncSession,
+    company_id: int,
 ) -> list[Employee]:
-
-
-    # Retrieve employees belonging to a company,
-    # along with their designation details.
     statement = (
         select(Employee)
-        .options(
-            selectinload(Employee.designation),
-        )
+        .options(selectinload(Employee.designation))
         .where(Employee.company_id == company_id)
         .order_by(Employee.first_name)
     )
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def get_active_employees(db: Session) -> list[Employee]:
+async def get_active_employees(
+    db: AsyncSession,
+) -> list[Employee]:
     statement = (
         select(Employee)
         .where(Employee.is_deleted.is_(False))
         .order_by(Employee.first_name)
     )
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def get_active_employees_by_company(
-    db: Session,
-    company_id: int
+async def get_active_employees_by_company(
+    db: AsyncSession,
+    company_id: int,
 ) -> list[Employee]:
     statement = (
         select(Employee)
         .where(
             Employee.company_id == company_id,
-            Employee.is_deleted.is_(False)
+            Employee.is_deleted.is_(False),
         )
         .order_by(Employee.first_name)
     )
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def soft_delete_employee(
-    db: Session,
-    employee: Employee
+async def soft_delete_employee(
+    db: AsyncSession,
+    employee: Employee,
 ) -> Employee:
     employee.is_deleted = True
     employee.deleted_at = datetime.now(timezone.utc)
 
-    db.commit()
-    db.refresh(employee)
+    await db.commit()
+    await db.refresh(employee)
 
     return employee
 
 
-def get_deleted_employees(
-    db: Session,
-    company_id: int | None = None
+async def get_deleted_employees(
+    db: AsyncSession,
+    company_id: int | None = None,
 ) -> list[Employee]:
     statement = select(Employee).where(
         Employee.is_deleted.is_(True)
@@ -145,43 +139,45 @@ def get_deleted_employees(
 
     statement = statement.order_by(Employee.first_name)
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def get_deleted_employee_by_id(
-    db: Session,
-    employee_id: int
+async def get_deleted_employee_by_id(
+    db: AsyncSession,
+    employee_id: int,
 ) -> Employee | None:
     statement = select(Employee).where(
         Employee.id == employee_id,
-        Employee.is_deleted.is_(True)
+        Employee.is_deleted.is_(True),
     )
 
-    return db.scalar(statement)
+    result = await db.execute(statement)
+    return result.scalar_one_or_none()
 
 
-def restore_employee(
-    db: Session,
-    employee: Employee
+async def restore_employee(
+    db: AsyncSession,
+    employee: Employee,
 ) -> Employee:
     employee.is_deleted = False
     employee.deleted_at = None
 
-    db.commit()
-    db.refresh(employee)
+    await db.commit()
+    await db.refresh(employee)
 
     return employee
 
 
-def update_employee(
-    db: Session,
+async def update_employee(
+    db: AsyncSession,
     employee: Employee,
-    update_data: dict
+    update_data: dict,
 ) -> Employee:
     for field, value in update_data.items():
         setattr(employee, field, value)
 
-    db.commit()
-    db.refresh(employee)
+    await db.commit()
+    await db.refresh(employee)
 
     return employee

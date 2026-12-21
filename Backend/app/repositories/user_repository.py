@@ -1,64 +1,83 @@
-
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
 
 
-def create_user(db: Session, user_data: dict) -> User:
+async def create_user(
+    db: AsyncSession,
+    user_data: dict,
+) -> User:
     user = User(**user_data)
 
     db.add(user)
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
 
     return user
 
 
-def get_user_by_id(db: Session, user_id: int) -> User | None:
-    return db.get(User, user_id)
+async def get_user_by_id(
+    db: AsyncSession,
+    user_id: int,
+) -> User | None:
+    return await db.get(User, user_id)
 
 
-def get_user_by_email(db: Session, email: str) -> User | None:
+async def get_user_by_email(
+    db: AsyncSession,
+    email: str,
+) -> User | None:
     statement = select(User).where(
         User.email == email.strip().lower()
     )
-    return db.scalar(statement)
+
+    result = await db.execute(statement)
+    return result.scalar_one_or_none()
 
 
-def get_user_by_employee_id(
-    db: Session,
+async def get_user_by_employee_id(
+    db: AsyncSession,
     employee_id: int,
 ) -> User | None:
     statement = select(User).where(
         User.employee_id == employee_id
     )
-    return db.scalar(statement)
+
+    result = await db.execute(statement)
+    return result.scalar_one_or_none()
 
 
-def get_all_users(db: Session) -> list[User]:
+async def get_all_users(
+    db: AsyncSession,
+) -> list[User]:
     statement = select(User).order_by(User.id)
-    return list(db.scalars(statement).all())
+
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def update_user(
-    db: Session,
+async def update_user(
+    db: AsyncSession,
     user: User,
     update_data: dict,
 ) -> User:
     for field, value in update_data.items():
         setattr(user, field, value)
 
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
 
     return user
 
 
-def deactivate_user(db: Session, user: User) -> User:
+async def deactivate_user(
+    db: AsyncSession,
+    user: User,
+) -> User:
     user.is_active = False
 
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
 
     return user

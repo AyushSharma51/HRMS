@@ -1,33 +1,33 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import EmployeeDocument
 
 
-def create_employee_document(
-    db: Session,
+async def create_employee_document(
+    db: AsyncSession,
     document_data: dict
 ) -> EmployeeDocument:
     # Create a document record containing the uploaded file's metadata.
     document = EmployeeDocument(**document_data)
 
     db.add(document)
-    db.commit()
-    db.refresh(document)
+    await db.commit()
+    await db.refresh(document)
 
     return document
 
 
-def get_document_by_id(
-    db: Session,
+async def get_document_by_id(
+    db: AsyncSession,
     document_id: int
 ) -> EmployeeDocument | None:
     # Retrieve a document using its primary key.
-    return db.get(EmployeeDocument, document_id)
+    return await db.get(EmployeeDocument, document_id)
 
 
-def get_documents_by_employee(
-    db: Session,
+async def get_documents_by_employee(
+    db: AsyncSession,
     employee_id: int
 ) -> list[EmployeeDocument]:
     # Retrieve all documents belonging to a particular employee.
@@ -37,13 +37,14 @@ def get_documents_by_employee(
         .order_by(EmployeeDocument.uploaded_at.desc())
     )
 
-    return list(db.scalars(statement).all())
+    result = await db.scalars(statement)
+    return list(result.all())
 
 
-def delete_employee_document(
-    db: Session,
+async def delete_employee_document(
+    db: AsyncSession,
     document: EmployeeDocument
 ) -> None:
     # Remove the document metadata record from the database.
-    db.delete(document)
-    db.commit()
+    await db.delete(document)
+    await db.commit()

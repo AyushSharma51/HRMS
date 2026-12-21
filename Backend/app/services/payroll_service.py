@@ -1,36 +1,36 @@
-
 from decimal import Decimal
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from sqlalchemy.orm import Session
-
-from app.models.employee import Employee
 from app.models.payroll import Payroll
+from app.repositories import payroll_repository
 from app.schemas.payroll import PayrollCreate
 
 
-def create_payroll(db: Session, payroll_data: PayrollCreate):
-
-    # 1. Check whether employee exists
-    employee = db.query(Employee).filter(
-        Employee.id == payroll_data.employee_id
-    ).first()
+async def create_payroll(
+    db: AsyncSession,
+    payroll_data: PayrollCreate
+) -> Payroll:
+    employee = await payroll_repository.get_employee_by_id(
+        db, payroll_data.employee_id
+    )
 
     if not employee:
-        raise ValueError("Employee not found")
+        raise ValueError("Employee not found.")
 
-    # 2. Check for duplicate payroll
-    existing_payroll = db.query(Payroll).filter(
-        Payroll.employee_id == payroll_data.employee_id,
-        Payroll.month == payroll_data.month,
-        Payroll.year == payroll_data.year
-    ).first()
+    existing_payroll = (
+        await payroll_repository.get_existing_employee_payroll(
+            db,
+            payroll_data.employee_id,
+            payroll_data.month,
+            payroll_data.year
+        )
+    )
 
     if existing_payroll:
         raise ValueError(
-            "Payroll already exists for this employee and month"
+            "Payroll already exists for this employee and month."
         )
 
-    # 3. Calculate salary
     basic_salary = Decimal(str(payroll_data.basic_salary))
     pf = Decimal(str(payroll_data.pf or 0))
     esi = Decimal(str(payroll_data.esi or 0))
@@ -40,10 +40,9 @@ def create_payroll(db: Session, payroll_data: PayrollCreate):
 
     if net_salary < 0:
         raise ValueError(
-            "Total deductions cannot exceed gross salary"
+            "Total deductions cannot exceed gross salary."
         )
 
-    # 4. Create payroll record
     payroll = Payroll(
         employee_id=payroll_data.employee_id,
         basic_salary=basic_salary,
@@ -55,44 +54,42 @@ def create_payroll(db: Session, payroll_data: PayrollCreate):
         year=payroll_data.year
     )
 
-    # 5. Save to database
-    try:
-        db.add(payroll)
-        db.commit()
-        db.refresh(payroll)
-
-        return payroll
-
-    except Exception:
-        db.rollback()
-        raise
+    return await payroll_repository.create_payroll(
+        db, payroll
+    )
 
 
-def get_payroll_records(db: Session):
-    return db.query(Payroll).all()
+async def get_payroll_records(
+    db: AsyncSession
+) -> list[Payroll]:
+    return await payroll_repository.get_all_payroll(db)
 
 
-def get_employee_payroll(db: Session, employee_id: int):
-
-    employee = db.query(Employee).filter(
-        Employee.id == employee_id
-    ).first()
+async def get_employee_payroll(
+    db: AsyncSession,
+    employee_id: int
+) -> list[Payroll]:
+    employee = await payroll_repository.get_employee_by_id(
+        db, employee_id
+    )
 
     if not employee:
-        raise ValueError("Employee not found")
+        raise ValueError("Employee not found.")
 
-    return db.query(Payroll).filter(
-        Payroll.employee_id == employee_id
-    ).all()
+    return await payroll_repository.get_employee_payroll(
+        db, employee_id
+    )
 
 
-def get_payroll(db: Session, payroll_id: int):
-
-    payroll = db.query(Payroll).filter(
-        Payroll.id == payroll_id
-    ).first()
+async def get_payroll(
+    db: AsyncSession,
+    payroll_id: int
+) -> Payroll:
+    payroll = await payroll_repository.get_payroll_by_id(
+        db, payroll_id
+    )
 
     if not payroll:
-        raise ValueError("Payroll record not found")
+        raise ValueError("Payroll record not found.")
 
     return payroll

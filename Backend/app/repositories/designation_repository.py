@@ -1,62 +1,61 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Designation
 
 
-def create_designation(
-    db: Session,
-    designation_data: dict
+async def create_designation(
+    db: AsyncSession,
+    designation_data: dict,
 ) -> Designation:
-    # Create a designation object using the provided data.
     designation = Designation(**designation_data)
 
     db.add(designation)
-    db.commit()
-    db.refresh(designation)
+    await db.commit()
+    await db.refresh(designation)
 
     return designation
 
 
-def get_designation_by_id(
-    db: Session,
-    designation_id: int
+async def get_designation_by_id(
+    db: AsyncSession,
+    designation_id: int,
 ) -> Designation | None:
-    # Retrieve a designation using its primary key.
-    return db.get(Designation, designation_id)
+    return await db.get(Designation, designation_id)
 
 
-def get_designations_by_company(
-    db: Session,
-    company_id: int
+async def get_designations_by_company(
+    db: AsyncSession,
+    company_id: int,
 ) -> list[Designation]:
-    # Retrieve all designations belonging to a particular company.
     statement = (
         select(Designation)
         .where(Designation.company_id == company_id)
         .order_by(Designation.title)
     )
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def get_all_designations(db: Session) -> list[Designation]:
-    # Retrieve all designations across both companies.
+async def get_all_designations(
+    db: AsyncSession,
+) -> list[Designation]:
     statement = select(Designation).order_by(Designation.title)
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def update_designation(
-    db: Session,
+async def update_designation(
+    db: AsyncSession,
     designation: Designation,
-    update_data: dict
+    update_data: dict,
 ) -> Designation:
-    # Apply only the fields supplied for updating.
     for field, value in update_data.items():
         setattr(designation, field, value)
 
-    db.commit()
-    db.refresh(designation)
+    await db.commit()
+    await db.refresh(designation)
 
     return designation
