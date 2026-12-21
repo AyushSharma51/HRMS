@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Sprout } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+
+import { useAuth } from "../../components/auth/AuthContext";
 import LoginForm from "../../components/auth/LoginForm";
 import ForgotPasswordForm from "../../components/auth/ForgotPasswordForm";
 import VerifyOTPForm from "../../components/auth/VerifyOTPForm";
@@ -9,26 +9,79 @@ import ResetPasswordForm from "../../components/auth/ResetPasswordForm";
 import "../../components/auth/LoginForm.css";
 import "./Login.css";
 
+// Decorative line art for the welcome panel.
+const LINES = Array.from({ length: 38 }, (_, i) => `M-50 ${340 + i * 7} C185 ${690 + i * 4} 290 ${100 + i * 15} 700 ${340 + i * 2}`);
+
 export default function Login() {
   const { isAuthenticated, isLoading } = useAuth();
   const [screen, setScreen] = useState("login");
   const [email, setEmail] = useState("");
   const [resetToken, setResetToken] = useState("");
-  const goToLogin = () => { setScreen("login"); setResetToken(""); };
-  if (isLoading) return <main className="auth-page"><p className="auth-loading">Checking your session…</p></main>;
+  // Show the loading screen only for the first session check. AuthContext also
+  // toggles isLoading during sign-in; unmounting the form then would drop its error.
+  const [sessionChecked, setSessionChecked] = useState(!isLoading);
+  if (!isLoading && !sessionChecked) setSessionChecked(true);
+  const goToLogin = () => {
+    setScreen("login");
+    setResetToken("");
+  };
+
+  if (!sessionChecked) {
+    return (
+      <main className="entry auth-page">
+        <p className="auth-loading">Checking your session…</p>
+      </main>
+    );
+  }
   if (isAuthenticated) return <Navigate to="/" replace />;
 
   return (
-    <main className="auth-page">
-      <section className="auth-card">
-        <div className="auth-brand"><span className="auth-brand-mark"><Sprout size={25} /></span><span>SOFSURE <small>HRMS</small></span></div>
-        {screen === "login" && <LoginForm onForgotPassword={() => setScreen("forgot-password")} />}
-        {screen === "forgot-password" && <ForgotPasswordForm onSubmitEmail={(value) => { setEmail(value); setScreen("verify-otp"); }} onBack={goToLogin} />}
-        {screen === "verify-otp" && <VerifyOTPForm email={email} onVerify={(token) => { setResetToken(token); setScreen("reset-password"); }} onBack={() => setScreen("forgot-password")} />}
-        {screen === "reset-password" && <ResetPasswordForm resetToken={resetToken} onSuccess={goToLogin} onBack={() => setScreen("verify-otp")} />}
-        <div className="auth-footer"><span>Secure access for authorized personnel</span></div>
-      </section>
-      <div className="auth-copyright">© {new Date().getFullYear()} SOFSURE HRMS. All rights reserved.</div>
+    <main className="entry auth-page">
+      <div className="entry-panel">
+        <div className="welcome-art">
+          <strong>Sofsure</strong>
+          <div>
+            <small>PEOPLE WORKSPACE</small>
+            <h2>
+              Your workday
+              <br />
+              starts here.
+            </h2>
+          </div>
+          <svg viewBox="0 0 620 680" preserveAspectRatio="none" aria-hidden="true">
+            {LINES.map((d) => (
+              <path key={d} d={d} />
+            ))}
+          </svg>
+        </div>
+
+        <section className="signin">
+          {screen === "login" && <LoginForm onForgotPassword={() => setScreen("forgot-password")} />}
+          {screen === "forgot-password" && (
+            <ForgotPasswordForm
+              onSubmitEmail={(value) => {
+                setEmail(value);
+                setScreen("verify-otp");
+              }}
+              onBack={goToLogin}
+            />
+          )}
+          {screen === "verify-otp" && (
+            <VerifyOTPForm
+              email={email}
+              onVerify={(token) => {
+                setResetToken(token);
+                setScreen("reset-password");
+              }}
+              onBack={() => setScreen("forgot-password")}
+            />
+          )}
+          {screen === "reset-password" && (
+            <ResetPasswordForm resetToken={resetToken} onSuccess={goToLogin} onBack={() => setScreen("verify-otp")} />
+          )}
+          <p className="entry-note">Secure access for authorized personnel</p>
+        </section>
+      </div>
     </main>
   );
 }

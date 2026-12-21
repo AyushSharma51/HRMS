@@ -1,0 +1,117 @@
+import { useEffect, useId } from "react";
+import { createPortal } from "react-dom";
+import { CalendarDays, X } from "lucide-react";
+
+import { initials, longDate, statusTone, toneFor } from "../../utils/format";
+import { ICON } from "../../utils/icons";
+
+
+// Page title row with optional breadcrumb and right-side actions.
+export function PageHead({ title, crumb, onHome, actions }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {crumb && (
+          <div className="crumb">
+            <button type="button" onClick={onHome}>Home</button> / {crumb}
+          </div>
+        )}
+      </div>
+      {actions && <div className="page-actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function DateLabel() {
+  return (
+    <span className="date-label">
+      <CalendarDays {...ICON} size={16} />
+      {longDate()}
+    </span>
+  );
+}
+
+export function Avatar({ name, seed, className = "" }) {
+  return (
+    <span className={`avatar tone${toneFor(seed ?? name)} ${className}`.trim()} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+export function Person({ name, detail, seed }) {
+  return (
+    <div className="person">
+      <Avatar name={name} seed={seed} />
+      <div>
+        <b>{name}</b>
+        {detail && <small>{detail}</small>}
+      </div>
+    </div>
+  );
+}
+
+export function Pill({ children, tone }) {
+  return <span className={`pill ${tone || statusTone(children)}`}>{children}</span>;
+}
+
+// Clickable metric tile (renders a plain card when no onClick is given).
+export function Metric({ label, value, note, icon: Icon, tone = 0, onClick }) {
+  const body = (
+    <>
+      {Icon && (
+        <span className={`symbol tone${tone}`}>
+          <Icon {...ICON} size={21} />
+        </span>
+      )}
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        {note && <small>{note}</small>}
+      </div>
+    </>
+  );
+
+  return onClick ? (
+    <button type="button" className="card metric" onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <div className="card metric">{body}</div>
+  );
+}
+
+// Accessible modal: Escape and backdrop click close it.
+export function Modal({ title, onClose, wide, children }) {
+  const titleId = useId();
+
+  useEffect(() => {
+    function onKey(event) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // Rendered into <body> so printing can hide the app shell behind it.
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="modal-head">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="icon-btn no-print" aria-label="Close" onClick={onClose}>
+            <X {...ICON} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body
+  );
+}

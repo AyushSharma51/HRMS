@@ -1,7 +1,81 @@
-import { Clock } from "lucide-react";
+import { CalendarCheck, CalendarDays, UserCheck } from "lucide-react";
+
+import { useNavigate, useOutletContext } from "react-router-dom";
+
+import { BASE, RANGES } from "../../data/dashboardData";
+import { DateLabel, Metric, PageHead } from "../../components/UI/UI";
+import { AreaChart } from "../../components/charts/Charts";
 import "../../styles/module-pages.css";
-import "./Attendance.css";
+
+// Leave allocation shown in the breakdown card (same figures as before).
+const LEAVE = [
+  { label: "Casual leave", days: 6, share: 60 },
+  { label: "Sick leave", days: 4, share: 40 },
+  { label: "Earned leave", days: 2, share: 20 },
+];
 
 export default function Attendance() {
- return <section className="module-page"><div className="module-heading"><div><span className="eyebrow">TIME &amp; LEAVE MANAGEMENT</span><h1>Attendance &amp; Leave</h1><p>Review attendance, working days and leave balance.</p></div><span className="module-heading-meta"><Clock size={18} />Attendance overview</span></div><div className="metric-grid"><article className="metric-card"><span>Attendance rate</span><strong>94.2%</strong><small className="metric-positive">↑ 2.1% from last period</small></article><article className="metric-card"><span>Working days this month</span><strong>22</strong><small>Based on current calendar</small></article><article className="metric-card"><span>Leave balance</span><strong>12 days</strong><small>CL 6 · SL 4 · EL 2</small></article></div><section className="module-panel leave-summary-panel"><div className="panel-heading"><div><h2>Leave balance breakdown</h2><p>Your available leave allocation.</p></div></div><div className="leave-balance-row"><span>Casual leave</span><div className="leave-track"><i style={{width:"60%"}} /></div><b>6 days</b></div><div className="leave-balance-row"><span>Sick leave</span><div className="leave-track"><i style={{width:"40%"}} /></div><b>4 days</b></div><div className="leave-balance-row"><span>Earned leave</span><div className="leave-track"><i style={{width:"20%"}} /></div><b>2 days</b></div></section></section>;
+  const { range, setRange: onRangeChange } = useOutletContext();
+  const navigate = useNavigate();
+  const onHome = () => navigate("/");
+  const data = BASE.slice(-RANGES[range]);
+
+  return (
+    <>
+      <PageHead title="Attendance & Leave" crumb="Attendance & Leave" onHome={onHome} actions={<DateLabel />} />
+
+      <div className="metrics three">
+        <Metric label="Attendance rate" value="94.2%" note={<span className="trend-up">↑ 2.1% from last period</span>} icon={UserCheck} tone={1} />
+        <Metric label="Working days this month" value="22" note="Based on current calendar" icon={CalendarCheck} />
+        <Metric label="Leave balance" value="12 days" note="CL 6 · SL 4 · EL 2" icon={CalendarDays} tone={2} />
+      </div>
+
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2>Attendance trend</h2>
+            <p>Attendance percentage over the selected period.</p>
+          </div>
+          <div className="seg" role="group" aria-label="Chart range">
+            {Object.keys(RANGES).map((r) => (
+              <button type="button" key={r} className={r === range ? "on" : ""} aria-pressed={r === range} onClick={() => onRangeChange(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+        <AreaChart data={data} />
+        <div className="chart-legend">
+          <span>
+            <i />
+            Present
+          </span>
+          <span>
+            <i className="alt" />
+            Approved leave
+          </span>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2>Leave balance breakdown</h2>
+            <p>Your available leave allocation.</p>
+          </div>
+        </div>
+        <div className="leave-rows">
+          {LEAVE.map((row) => (
+            <div className="leave-row" key={row.label}>
+              <span>{row.label}</span>
+              <div className="leave-track">
+                <i style={{ width: `${row.share}%` }} />
+              </div>
+              <b>{row.days} days</b>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
 }

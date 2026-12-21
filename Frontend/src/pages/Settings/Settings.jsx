@@ -1,4 +1,36 @@
-import { Settings as SettingsIcon } from "lucide-react";
-import "../../styles/module-pages.css";
+import { useNavigate } from "react-router-dom";
+import { Lamp, UserRound } from "lucide-react";
+
+import { PageHead } from "../../components/UI/UI";
+import { ICON } from "../../utils/icons";
 import "./Settings.css";
-export default function Settings() { return <section className="module-page"><div className="module-heading"><div><span className="eyebrow">PREFERENCES</span><h1>Settings</h1><p>Manage your workspace preferences.</p></div><span className="module-heading-meta"><SettingsIcon size={18}/>Application settings</span></div><section className="module-panel settings-panel"><h2>Appearance</h2><p>Use the theme switch in the top header to change between dark and light mode.</p><h2>Account</h2><p>Your profile and role are shown in the header. Contact your administrator to change account access.</p></section></section>; }
+
+export default function Settings() {
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <PageHead title="Settings" crumb="Settings" onHome={() => navigate("/")} />
+      <section className="card settings-panel">
+        <div className="settings-row">
+          <span className="symbol">
+            <Lamp {...ICON} size={18} />
+          </span>
+          <div>
+            <h2>Appearance</h2>
+            <p>Use the lamp switch at the bottom of the sidebar to change between light and dark mode.</p>
+          </div>
+        </div>
+        <div className="settings-row">
+          <span className="symbol tone1">
+            <UserRound {...ICON} size={18} />
+          </span>
+          <div>
+            <h2>Account</h2>
+            <p>Your profile and role are shown in the header and on My profile. Contact your administrator to change account access.</p>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

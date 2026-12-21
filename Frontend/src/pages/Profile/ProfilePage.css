@@ -1,0 +1,167 @@
+/* My profile */
+
+.identity {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 28px;
+  border-radius: 14px;
+  background: linear-gradient(108deg, #c2e5ff, #b8f8e1);
+  color: var(--hero-ink);
+}
+
+:root[data-theme="dark"] .identity {
+  background: var(--hero);
+}
+
+.identity .ribbons {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: 72%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  opacity: 0.6;
+}
+
+:root[data-theme="dark"] .identity .ribbons {
+  opacity: 0.23;
+}
+
+.identity .avatar {
+  width: 96px;
+  height: 96px;
+  font-size: 32px;
+  border: 5px solid #ffffffd9;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-weight: 800;
+  box-shadow: 0 4px 18px #17407f10;
+}
+
+:root[data-theme="dark"] .identity .avatar {
+  background: var(--surface);
+  border-color: #ffffff30;
+}
+
+.bio {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bio h2 {
+  font: 800 28px/1.3 var(--font-head);
+  color: inherit;
+}
+
+.bio p {
+  margin: 5px 0;
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.bio > span {
+  font-size: 13px;
+  white-space: pre-wrap;
+  opacity: 0.85;
+}
+
+.file-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(312px, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+
+.dossier h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dossier .symbol {
+  width: 34px;
+  height: 34px;
+}
+
+.dossier dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px 16px;
+  margin: 18px 0 2px;
+}
+
+.dossier dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dossier dd {
+  margin: 4px 0 0;
+  font-weight: 530;
+  overflow-wrap: anywhere;
+}
+
+.paper-list {
+  margin-top: 12px;
+}
+
+.paper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.paper b,
+.paper small {
+  display: block;
+}
+
+.paper b {
+  font-weight: 600;
+}
+
+.paper .btn-link {
+  margin-left: auto;
+}
+
+@media (max-width: 850px) {
+  .file-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .identity {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px;
+  }
+
+  .identity .avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+  }
+
+  .bio {
+    flex: 1;
+  }
+
+  .bio h2 {
+    font-size: 21px;
+  }
+
+  .bio p,
+  .bio > span {
+    font-size: 12px;
+  }
+}

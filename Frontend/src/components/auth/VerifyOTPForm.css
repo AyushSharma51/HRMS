@@ -1,3 +1,24 @@
-.otp-inputs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:9px; }
-.otp-inputs input { width:100%; min-width:0; height:52px; border:1px solid var(--border); border-radius:10px; outline:none; color:var(--tx); background:var(--background); text-align:center; font:inherit; font-size:19px; font-weight:700; }
-@media(max-width:390px) { .otp-inputs { gap:5px; } .otp-inputs input { height:46px; } }
+.otp-inputs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.auth-page .otp-inputs input {
+  min-width: 0;
+  height: 49px;
+  padding: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@media (max-width: 380px) {
+  .otp-inputs {
+    gap: 5px;
+  }
+
+  .auth-page .otp-inputs input {
+    height: 43px;
+  }
+}

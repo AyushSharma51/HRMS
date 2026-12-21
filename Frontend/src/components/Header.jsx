@@ -1,44 +1,29 @@
-import { ChevronDown, Sun, Moon } from "lucide-react";
-import { ROLES } from "../data/employeesData";
+import { Menu } from "lucide-react";
+
+import { Avatar } from "./UI/UI";
+import { ICON } from "../utils/icons";
 import "./Header.css";
 
-export default function Header({
-  activeUser, currentRole, onRoleChange, theme, onThemeToggle,
-}) {
+// Top bar: drawer button (tablet / mobile) and the active user.
+export default function Header({ onOpenMenu, activeUser, currentRole }) {
   return (
-    <header className="top">
-      <div className="user">
-        <div className="av">
-          {activeUser.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2)}
-        </div>
-        <div>
-          <b>{activeUser.fullName}</b>
-          <small>{activeUser.id} · {currentRole}</small>
-        </div>
-        <ChevronDown size={14} />
-      </div>
-
-      <div className="grow" />
-
-      <label className="role-switcher">
-        <span>Role:</span>
-        <select value={currentRole} onChange={(event) => onRoleChange(event.target.value)}>
-          {ROLES.map((role) => (
-            <option key={role} value={role}>{role}</option>
-          ))}
-        </select>
-      </label>
-
-      <button
-        type="button"
-        className="theme-toggle"
-        title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-        aria-pressed={theme === "light"}
-        onClick={onThemeToggle}
-      >
-        {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+    <header className="topbar">
+      <button type="button" className="icon-btn menu-btn" aria-label="Open menu" onClick={onOpenMenu}>
+        <Menu {...ICON} />
       </button>
+      <span className="topbar-logo">Sofsure</span>
+
+      <div className="topbar-tools">
+        <div className="topbar-user">
+          <Avatar name={activeUser.fullName} seed={activeUser.id} />
+          <div>
+            <b>{activeUser.fullName}</b>
+            <small>
+              {activeUser.id} · {currentRole}
+            </small>
+          </div>
+        </div>
+      </div>
     </header>
   );
 }

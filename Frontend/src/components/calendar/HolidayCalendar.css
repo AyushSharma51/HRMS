@@ -1,196 +1,266 @@
-/* UPCOMING HOLIDAYS HEADING AND CALENDAR BUTTON */
-.holiday-heading {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  width: 100%;
-  gap: 10px;
-  margin-top: 14px;
-  margin-bottom: 8px;
-}
+/* Holiday calendar page */
 
-.holiday-heading h3 {
-  margin: 0;
-  flex: 1 1 auto;
-}
-
-.holiday-heading .calendar-trigger {
-  flex: 0 0 auto;
-  margin: 0;
-}
-
-.calendar-trigger {
+.calendar-layout {
   display: grid;
-  place-items: center;
-  padding: 6px;
-  margin-left: auto;
-  color: var(--o);
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  gap: var(--gap);
+  align-items: start;
 }
 
-.calendar-trigger:hover {
-  background: #ffffff0d;
-  color: var(--tx);
-}
-
-.calendar-trigger:focus-visible,
-.calendar-controls button:focus-visible,
-.calendar-day:focus-visible {
-  outline: 2px solid var(--o);
-  outline-offset: 2px;
-}
-
-/* HOLIDAY CALENDAR POPOVER */
-.holiday-calendar-popup {
-  position: absolute;
-  z-index: 100;
-  top: calc(100% + 10px);
-  right: 0;
-  width: min(320px, calc(100vw - 64px));
-  padding: 16px;
-  color: var(--tx);
-  background: #1d1511;
-  border: 1px solid #ffffff18;
-  border-radius: 16px;
-  box-shadow: 0 16px 40px #0009;
-}
-
-.calendar-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 15px;
-}
-
-.calendar-top strong {
-  color: var(--tx);
-  font-size: 14px;
-}
-
-.calendar-controls {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.calendar-controls button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
+.monthbox {
   padding: 0;
-  color: var(--tx);
-  background: #ffffff0c;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
+  overflow: hidden;
+  border-radius: 18px;
 }
 
-.calendar-controls button:hover {
-  background: #ffffff18;
+.month-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 18px;
+  margin-bottom: 14px;
+  background: var(--soft-gradient);
 }
 
-.calendar-controls .calendar-close {
-  font-size: 21px;
-  line-height: 1;
-}
-
-/* CALENDAR DATE GRID */
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
+.month-top h2 {
+  min-width: 150px;
+  font-size: 18px;
   text-align: center;
 }
 
-.calendar-weekday {
-  padding-bottom: 6px;
-  color: var(--mu);
-  font-size: 10px;
+.month-top .icon-btn.outlined {
+  color: var(--action);
+}
+
+.daygrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.daygrid .weekday {
+  padding-bottom: 2px;
   font-weight: 600;
 }
 
-.calendar-empty {
-  aspect-ratio: 1;
-}
-
-.calendar-day {
+.daygrid .day {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-width: 0;
-  aspect-ratio: 1;
-  padding: 2px 0;
-  color: var(--tx);
-  background: transparent;
+  gap: 3px;
+  min-height: 60px;
+  padding: 6px 4px 4px;
   border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
+  border-radius: 12px;
+  background: var(--day);
+  color: var(--text);
+  min-width: 0;
 }
 
-.calendar-day:hover {
-  background: #ffffff12;
+.daygrid .day.weekend {
+  background: var(--weekend);
 }
 
-.calendar-day.has-holiday {
-  color: var(--o);
-  font-weight: 700;
+.daygrid .day.holiday {
+  background: var(--holiday-bg);
+  color: var(--holiday-ink);
 }
 
-.calendar-day.selected {
+.daygrid .day.now {
+  box-shadow: inset 0 0 0 2px #278cec;
+}
+
+.daygrid .day.picked {
+  background: linear-gradient(130deg, #146cca, #064f9d);
   color: #fff;
-  background: var(--o);
 }
 
-.calendar-day i,
-.calendar-holiday-name i {
-  display: block;
+.daygrid .day:hover {
+  outline: 2px solid #8fcafa;
+}
+
+.daygrid .num {
+  font-weight: 600;
+}
+
+.daygrid .day i {
   width: 5px;
   height: 5px;
-  flex: 0 0 5px;
-  background: var(--g);
   border-radius: 50%;
+  background: var(--holiday-dot);
 }
 
-.calendar-holiday-details {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 35px;
+.daygrid .day.picked i {
+  background: #fff;
+}
+
+.daygrid em {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10px;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.selected-day {
   margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid #ffffff12;
-  color: var(--tx);
-  font-size: 12px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--line);
 }
 
-.calendar-holiday-details > small {
-  color: var(--mu);
+.selected-day .slots {
+  margin-top: 4px;
 }
 
-.calendar-holiday-name {
+/* Side cards */
+.next-days {
+  border: none;
+  border-radius: 16px;
+  background: var(--accent-gradient);
+}
+
+.next-days h2 {
+  margin-bottom: 8px;
+}
+
+.fest {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  text-align: left;
 }
 
-
-/* COMPACT UPCOMING HOLIDAY LIST */
-.holiday-heading + p,
-.holiday-heading + .item {
-  margin-top: 0;
+.fest:hover {
+  background: #ffffff80;
 }
 
-.holiday-heading + .item {
-  margin-bottom: 8px;
+:root[data-theme="dark"] .fest:hover {
+  background: #ffffff14;
+}
+
+.fest b,
+.fest small {
+  display: block;
+}
+
+.date-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 52px;
+  border-radius: 10px;
+  background: var(--surface);
+  line-height: 1.1;
+}
+
+.date-tile strong {
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.date-tile small {
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.holiday-box {
+  border-radius: 16px;
+}
+
+.holiday-scroll {
+  max-height: 300px;
+  margin: 4px 0 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b9cbe1 transparent;
+}
+
+.fest-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.fest-row:hover {
+  background: var(--hover);
+}
+
+.fest-row .when {
+  flex: none;
+  min-width: 88px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fest-row small {
+  display: block;
+  margin-top: 2px;
+}
+
+@media (max-width: 1220px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar-layout > .stack {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+@media (max-width: 767px) {
+  .calendar-layout > .stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .month-top {
+    padding: 10px;
+  }
+
+  .month-top h2 {
+    min-width: 0;
+    font-size: 15px;
+  }
+
+  .daygrid {
+    gap: 4px;
+    padding: 0 7px;
+  }
+
+  .daygrid .day {
+    min-height: 45px;
+  }
+
+  .daygrid em {
+    display: none;
+  }
+
+  .daygrid .weekday {
+    font-size: 11px;
+  }
+
+  .selected-day {
+    padding: 12px;
+  }
 }

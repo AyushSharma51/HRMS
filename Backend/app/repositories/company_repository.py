@@ -1,47 +1,73 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Company
 
 
-def create_company(db: Session, company_data: dict) -> Company:
-    # Convert the validated dictionary into a SQLAlchemy object.
+async def create_company(
+    db: AsyncSession,
+    company_data: dict,
+) -> Company:
     company = Company(**company_data)
 
-    db.add(company)
-    db.commit()
-    db.refresh(company)  # Load database-generated values, such as ID.
-
-    return company
-
-
-def get_company_by_id(db: Session, company_id: int) -> Company | None:
-    # Retrieve a company using its primary key.
-    return db.get(Company, company_id)
+    try:
+        db.add(company)
+        await db.commit()
+        await db.refresh(company)
+        return company
+    except Exception:
+        await db.rollback()
+        raise
 
 
-def get_company_by_code(db: Session, code: str) -> Company | None:
-    # Find a company using its unique company code.
-    statement = select(Company).where(Company.code == code)
-    return db.scalar(statement)
+async def get_company_by_id(
+    db: AsyncSession,
+    company_id: int,
+) -> Company | None:
+    return await db.get(Company, company_id)
 
 
-def get_all_companies(db: Session) -> list[Company]:
-    # Return all companies in alphabetical order.
-    statement = select(Company).order_by(Company.name)
-    return list(db.scalars(statement).all())
+async def get_company_by_code(
+    db: AsyncSession,
+    code: str,
+) -> Company | None:
+    result = await db.execute(
+        select(Company).where(Company.code == code)
+    )
+    return result.scalar_one_or_none()
 
 
-def update_company(
-    db: Session,
+async def get_all_companies(
+    db: AsyncSession,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[Company]:
+    statement = (
+        select(Company)
+        .order_by(Company.name)
+        .offset(skip)
+        .limit(limit)
+    )
+
+    result = await db.execute(statement)
+    return list(result.scalars().all())
+
+
+async def update_company(
+    db: AsyncSession,
     company: Company,
-    update_data: dict
+    update_data: dict,
 ) -> Company:
-    # Update only the fields provided in the request.
-    for field, value in update_data.items():
-        setattr(company, field, value)
+    allowed_fields = {"name", "code"}
 
-    db.commit()
-    db.refresh(company)
+    try:
+        for field, value in update_data.items():
+            if field in allowed_fields:
+                setattr(company, field, value)
 
-    return company
+        await db.commit()
+        await db.refresh(company)
+        return company
+    except Exception:
+        await db.rollback()
+        raise
