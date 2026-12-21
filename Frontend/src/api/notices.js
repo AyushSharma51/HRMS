@@ -1,6 +1,5 @@
 // import { clearToken, getToken } from "./auth";
 // import { API_BASE } from "./base";
-<<<<<<< HEAD
 
 // // All backend calls for the Notices page live here.
 // // TODO: take the company id from the logged-in user once JWT auth is merged.
@@ -168,7 +167,6 @@ export async function deleteNotice(id) {
 
   return null;
 }
-=======
 
 // // All backend calls for the Notices page live here.
 // // TODO: take the company id from the logged-in user once JWT auth is merged.
@@ -254,4 +252,3 @@ export const updateNotice = (id, notice) =>
 
 // Delete a notice.
 export const deleteNotice = (id) => request("delete", `/notices/${id}`);
->>>>>>> 4b80ffe087ff36c772dd93008a39b5328cbadcc5
