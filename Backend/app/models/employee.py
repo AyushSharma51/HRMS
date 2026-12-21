@@ -18,7 +18,7 @@ from app.database import Base
 if TYPE_CHECKING:
     from app.models.company import Company
     from app.models.designation import Designation
-    from app.models.employee_document import EmployeeDocument
+    from app.models.user import User
 
 
 class Employee(Base):
@@ -36,6 +36,14 @@ class Employee(Base):
     # Personal information
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
+    # Employee photograph
+    profile_photo_path: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+    )
+
 
     email: Mapped[str | None] = mapped_column(
         String(255),
@@ -158,14 +166,14 @@ class Employee(Base):
         back_populates="reporting_manager",
     )
 
-    documents: Mapped[list["EmployeeDocument"]] = relationship(
-        "EmployeeDocument",
-        back_populates="employee",
-        cascade="all, delete-orphan",
-    )
-    
     payrolls: Mapped[list["Payroll"]] = relationship(
     "Payroll",
     back_populates="employee",
     cascade="all, delete-orphan",
+    )
+
+    user: Mapped["User | None"] = relationship(
+        "User",
+        back_populates="employee",
+        uselist=False,
     )

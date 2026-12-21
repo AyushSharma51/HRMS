@@ -63,4 +63,7 @@ class User(Base):
         nullable=False,
     )
 
-    employee: Mapped["Employee"] = relationship("Employee")
+    employee: Mapped["Employee"] = relationship(
+    "Employee",
+    back_populates="user",
+)
