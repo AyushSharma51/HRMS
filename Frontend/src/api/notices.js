@@ -53,117 +53,35 @@
 // export const deleteNotice = (id) => request(`/notices/${id}`, { method: "DELETE" });
 
 
-import { INITIAL_EMPLOYEES } from "../data/employeesData";
+import api from "./client";
+import { getApiError } from "./auth";
 
-const STORAGE_KEY = "hrms_demo_notices";
+export const COMPANY_ID = 1;
 
-// Sample notices shown the first time the page opens.
-const INITIAL_NOTICES = [
-  {
-    id: 1,
-    title: "Welcome to HRMS",
-    body: "Welcome to our HRMS platform. Please explore the available features.",
-    category: "general",
-    attachment_url: "",
-    audience_type: "all",
-    employee_id: null,
-    scheduled_at: null,
-    is_important: true,
-    is_pinned: true,
-  },
-  {
-    id: 2,
-    title: "Monthly Team Meeting",
-    body: "The monthly team meeting will be held on Friday. Please coordinate with your manager.",
-    category: "event",
-    attachment_url: "",
-    audience_type: "all",
-    employee_id: null,
-    scheduled_at: null,
-    is_important: false,
-    is_pinned: false,
-  },
-];
-
-// Read notices from localStorage.
-// If no notices exist, initialize with sample data.
-function readNotices() {
+async function request(method, path, payload) {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-
-    if (stored) {
-      return JSON.parse(stored);
-    }
-
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTICES));
-    return INITIAL_NOTICES;
-  } catch {
-    return INITIAL_NOTICES;
+    const { data } = await api.request({ method, url: `/api${path}`, data: payload });
+    return data;
+  } catch (error) {
+    throw new Error(getApiError(error), { cause: error });
   }
 }
 
-// Save notices to localStorage.
-function saveNotices(notices) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(notices));
-}
-
 // Get all notices.
-export async function getNotices() {
-  return readNotices();
-}
+export const getNotices = () =>
+  request("get", `/notices/?company_id=${COMPANY_ID}&include_scheduled=true`);
 
 // Get employees for the individual audience dropdown.
-export async function getEmployees() {
-  return INITIAL_EMPLOYEES.map((emp, index) => {
-    const [first_name, ...rest] = emp.fullName.split(" ");
-
-    return {
-      id: index + 1,
-      first_name,
-      last_name: rest.join(" "),
-      employee_code: emp.id,
-    };
-  });
-}
+export const getEmployees = () =>
+  request("get", `/employees/?company_id=${COMPANY_ID}`);
 
 // Create a new notice.
-export async function createNotice(data) {
-  const notices = readNotices();
-
-  const newNotice = {
-    ...data,
-    id: Date.now(),
-  };
-
-  saveNotices([newNotice, ...notices]);
-
-  return newNotice;
-}
+export const createNotice = (notice) =>
+  request("post", "/notices/", { ...notice, company_id: COMPANY_ID });
 
 // Update an existing notice.
-export async function updateNotice(id, data) {
-  const notices = readNotices();
-
-  const updatedNotices = notices.map((notice) =>
-    notice.id === id
-      ? { ...notice, ...data }
-      : notice
-  );
-
-  saveNotices(updatedNotices);
-
-  return updatedNotices.find((notice) => notice.id === id);
-}
+export const updateNotice = (id, notice) =>
+  request("patch", `/notices/${id}`, notice);
 
 // Delete a notice.
-export async function deleteNotice(id) {
-  const notices = readNotices();
-
-  const updatedNotices = notices.filter(
-    (notice) => notice.id !== id
-  );
-
-  saveNotices(updatedNotices);
-
-  return null;
-}
+export const deleteNotice = (id) => request("delete", `/notices/${id}`);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   Check,
@@ -21,6 +21,7 @@ import {
 } from "../../data/employeesData";
 import { Modal, PageHead, Person, Pill } from "../../components/UI/UI";
 import { ICON } from "../../utils/icons";
+import { getDesignations, getEmployees } from "../../api/records";
 import "./Employees.css";
 
 const AVAILABLE_DOCS = [
@@ -52,8 +53,38 @@ const EMPTY_FORM = {
   documents: ["Offer Letter"],
 };
 
+// Map a backend EmployeeResponse to the shape this page renders.
+function toRow(emp, designations = []) {
+  const designation = designations.find((d) => d.id === emp.designation_id);
+  return {
+    id: emp.employee_code,          // display id, e.g. EMP-0001
+    apiId: emp.id,                  // numeric id used by PATCH/DELETE later
+    fullName: `${emp.first_name} ${emp.last_name || ""}`.trim(),
+    email: emp.email || "",
+    phone: emp.phone || "",
+    address: emp.address || "",
+    emergencyContact: emp.emergency_contact_name
+      ? `${emp.emergency_contact_name} (${emp.emergency_contact_phone || "—"})`
+      : "",
+    jobTitle: designation?.title || "",
+    department: "",
+    joiningDate: emp.joining_date || "",
+    reportingManager: "",
+    role: "",
+    loginId: "",
+    status: emp.employment_status || "",
+    lastWorkingDay: "",
+    bankAccountNumber: "",
+    ifscCode: "",
+    panNumber: "",
+    uanNumber: "",
+    documents: [],
+    pendingApproval: null,
+  };
+}
 export default function EmployeesPage() {
-  const { employees, setEmployees, currentRole, activeUser } = useOutletContext();
+  const { currentRole, activeUser } = useOutletContext();
+  const [employees, setEmployees] = useState([]);
   const currentUserId = activeUser.id;
   const navigate = useNavigate();
   const onHome = () => navigate("/");
@@ -62,7 +93,11 @@ export default function EmployeesPage() {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [banner, setBanner] = useState(null); // { type: "ok" | "warn", text: string }
-
+  useEffect(() => {
+    Promise.all([getEmployees(), getDesignations()])
+      .then(([rows, titles]) => setEmployees(rows.map((row) => toRow(row, titles))))
+      .catch((error) => setBanner({ type: "warn", text: error.message }));
+  }, []);
   const canCreate = CAN_CREATE_EMPLOYEE(currentRole);
   const canEditAny = CAN_EDIT_ANY_EMPLOYEE(currentRole);
 
@@ -183,11 +218,11 @@ export default function EmployeesPage() {
           prev.map((emp) =>
             emp.id === editingEmployee.id
               ? {
-                  ...emp,
-                  ...form,
-                  lastWorkingDay:
-                    form.status === "Inactive" ? form.lastWorkingDay : "",
-                }
+                ...emp,
+                ...form,
+                lastWorkingDay:
+                  form.status === "Inactive" ? form.lastWorkingDay : "",
+              }
               : emp
           )
         );
@@ -216,15 +251,15 @@ export default function EmployeesPage() {
           prev.map((emp) =>
             emp.id === editingEmployee.id
               ? {
-                  ...emp,
-                  ...immediateUpdates,
-                  pendingApproval: hasSensitive
-                    ? {
-                        requestedAt: new Date().toLocaleDateString("en-IN"),
-                        changes: sensitiveChanges,
-                      }
-                    : emp.pendingApproval,
-                }
+                ...emp,
+                ...immediateUpdates,
+                pendingApproval: hasSensitive
+                  ? {
+                    requestedAt: new Date().toLocaleDateString("en-IN"),
+                    changes: sensitiveChanges,
+                  }
+                  : emp.pendingApproval,
+              }
               : emp
           )
         );
@@ -249,14 +284,14 @@ export default function EmployeesPage() {
         if (emp.id !== empId || !emp.pendingApproval) return emp;
         return approve
           ? {
-              ...emp,
-              ...emp.pendingApproval.changes,
-              pendingApproval: null,
-            }
+            ...emp,
+            ...emp.pendingApproval.changes,
+            pendingApproval: null,
+          }
           : {
-              ...emp,
-              pendingApproval: null,
-            };
+            ...emp,
+            pendingApproval: null,
+          };
       })
     );
     setBanner({
@@ -366,7 +401,7 @@ export default function EmployeesPage() {
                       <b>{emp.id}</b>
                     </td>
                     <td>
-                      <Person name={emp.fullName} detail={`${emp.email} · @${emp.loginId}`} seed={emp.id} />
+                      <Person name={emp.fullName} detail={emp.email} seed={emp.id} />
                     </td>
                     <td>
                       <div>{emp.jobTitle}</div>
@@ -375,7 +410,7 @@ export default function EmployeesPage() {
                     <td>{emp.reportingManager || "—"}</td>
                     <td>
                       <span className="mode-tag">
-                        <ShieldCheck {...ICON} size={13} /> {emp.role}
+                        <ShieldCheck {...ICON} size={13} /> {emp.role || "—"}
                       </span>
                     </td>
                     <td>
@@ -558,8 +593,8 @@ export default function EmployeesPage() {
                 {modalMode === "create"
                   ? "Create employee & generate ID"
                   : canEditAny
-                  ? "Save employee changes"
-                  : "Submit profile update"}
+                    ? "Save employee changes"
+                    : "Submit profile update"}
               </button>
             </div>
           </form>
