@@ -1,5 +1,54 @@
-.app { display:flex; align-items:stretch; gap:14px; min-height:100vh; padding:14px; box-sizing:border-box; background:radial-gradient(1200px 600px at 50% -10%, #2a1a10, #0b0706 70%); }
-.main { flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; }
-.page-outlet { min-width:0; flex:1; }
-.app-loading { min-height:100vh; display:grid; place-items:center; color:var(--mu); background:var(--background); }
-@media(max-width:700px) { .app { flex-direction:column; } }
+.shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.frame {
+  margin-left: var(--rail);
+  min-width: 0;
+}
+
+.content {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--pad);
+  min-width: 0;
+  animation: rise 0.28s ease-out;
+}
+
+.content > * {
+  min-width: 0;
+}
+
+.navmask {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .frame {
+    margin-left: 0;
+  }
+
+  .shell.nav-open .navmask {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: var(--overlay);
+  }
+}

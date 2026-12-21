@@ -1,9 +1,280 @@
-.auth-page { min-height:100vh; display:grid; place-items:center; padding:32px 18px 20px; color:var(--tx); background:radial-gradient(900px 520px at 50% 0%, #23445f 0%, #101c2a 68%); }
-.auth-card { width:min(100%, 470px); padding:34px 38px 24px; border:1px solid var(--border); border-radius:22px; background:var(--surface); box-shadow:var(--shadow); }
-.auth-brand { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:34px; font-size:17px; font-weight:800; letter-spacing:.08em; }
-.auth-brand small { display:block; margin-top:2px; color:var(--mu); font-size:9px; letter-spacing:.22em; }
-.auth-brand-mark { width:42px; height:42px; display:grid; place-items:center; border-radius:13px; color:#fff; background:var(--o); }
-.auth-footer { margin-top:28px; padding-top:17px; border-top:1px solid var(--border); color:var(--mu); text-align:center; font-size:11px; }
-.auth-copyright { margin-top:18px; color:var(--mu); font-size:11px; text-align:center; }
-.auth-loading { color:var(--mu); }
-@media(max-width:520px) { .auth-card { padding:28px 22px 22px; } }
+/* Sign-in screen */
+
+.entry {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 32px;
+  background:
+    radial-gradient(ellipse at top left, #d6edff, transparent 58%),
+    radial-gradient(ellipse at bottom right, #ddfaef, transparent 52%),
+    #f7faff;
+}
+
+.entry-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 1040px;
+  overflow: hidden;
+  border: 1px solid #ffffff80;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 26px 80px #1c477619;
+}
+
+.welcome-art {
+  position: relative;
+  isolation: isolate;
+  padding: 52px;
+  background: linear-gradient(145deg, #c3e7ff, #91d5ff 50%, #97fdca);
+  color: #0c307a;
+}
+
+.welcome-art svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.74;
+}
+
+.welcome-art strong {
+  font: 800 32px var(--font-head);
+  letter-spacing: -1.5px;
+}
+
+.welcome-art div {
+  margin-top: 88px;
+}
+
+.welcome-art small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: inherit;
+}
+
+.welcome-art h2 {
+  margin-top: 14px;
+  font: 800 clamp(35px, 4vw, 54px) / 1.12 var(--font-head);
+  letter-spacing: -0.045em;
+  color: inherit;
+}
+
+.signin {
+  display: grid;
+  gap: 20px;
+  align-content: center;
+  padding: 64px clamp(36px, 5vw, 72px);
+}
+
+.signin h1 {
+  font: 800 32px var(--font-head);
+  letter-spacing: -1px;
+}
+
+.signin p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.signin label {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.signin input,
+.signin .btn-primary {
+  width: 100%;
+  height: 46px;
+  font-size: 14px;
+}
+
+.passwrap {
+  position: relative;
+  display: block;
+}
+
+.passwrap input {
+  padding-right: 64px;
+}
+
+.passwrap button {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--action);
+  font-size: 13px;
+  font-weight: 600;
+  transform: translateY(-50%);
+}
+
+.passwrap button:hover {
+  background: var(--hover);
+}
+
+.login-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad-ink);
+  font-size: 13px;
+}
+
+/* Dark mode (applies if the theme attribute is still set from a previous session view) */
+:root[data-theme="dark"] .entry {
+  background: #101b30;
+}
+
+:root[data-theme="dark"] .entry-panel {
+  background: #1b293f;
+  border-color: #33445b;
+}
+
+:root[data-theme="dark"] .welcome-art {
+  background: linear-gradient(110deg, #163a6b, #184c58 90%);
+  color: #f2f8ff;
+}
+
+:root[data-theme="dark"] .welcome-art svg {
+  stroke-opacity: 0.23;
+}
+
+@media (max-width: 760px) {
+  .entry {
+    padding: 16px;
+  }
+
+  .entry-panel {
+    display: block;
+    max-width: 460px;
+    min-width: 0;
+  }
+
+  .welcome-art {
+    padding: 22px 26px;
+  }
+
+  .welcome-art div {
+    display: none;
+  }
+
+  .welcome-art strong {
+    font-size: 26px;
+  }
+
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 30px 22px;
+  }
+
+  .signin h1 {
+    font-size: 26px;
+  }
+}
+
+/* ---------- Auth forms (LoginForm, ForgotPassword, VerifyOTP, ResetPassword) ----------
+   Those components read their colours from these variables on .auth-page. */
+.auth-page {
+  --text: #101828;
+  --muted: #596579;
+  --line: #8b97ab;
+  --field: #ffffff;
+  --accent: #0565b3;
+  --accent-hover: #064e91;
+  --link: #0565b3;
+}
+
+:root[data-theme="dark"] .auth-page {
+  --text: #edf4ff;
+  --muted: #c4d2e5;
+  --line: #394e6a;
+  --field: #132036;
+  --accent: #136ac0;
+  --accent-hover: #1a7ad6;
+  --link: #9cd6ff;
+}
+
+.auth-loading {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.signin .auth-heading {
+  margin-bottom: 22px;
+}
+
+.auth-page .auth-heading h1,
+.auth-page .auth-success h1 {
+  font: 800 30px/1.2 var(--font-head);
+  letter-spacing: -1px;
+  color: var(--ink);
+}
+
+.auth-page .auth-eyebrow {
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.auth-page .form-field label {
+  font-size: 13px;
+}
+
+.auth-page .form-field input {
+  height: 46px;
+  font-size: 14px;
+}
+
+.auth-page .auth-text-button,
+.auth-page .auth-back-button {
+  font-size: 13px;
+}
+
+.auth-page .auth-submit {
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.auth-page .auth-submit:hover:not(:disabled) {
+  transform: none;
+}
+
+.auth-page .auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad-ink);
+  font-size: 13px;
+}
+
+.entry-note {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--row-line);
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .auth-page .auth-heading h1,
+  .auth-page .auth-success h1 {
+    font-size: 24px;
+  }
+}

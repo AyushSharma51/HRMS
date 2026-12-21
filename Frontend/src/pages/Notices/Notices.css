@@ -1,38 +1,76 @@
-/* Page container; inherits theme colours so it can follow light/dark mode */
-.np { color: var(--tx); padding: 8px 4px; width: 100%; max-width: 860px; }
-.np-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.np-muted { color: var(--mu); }
-.np-error { color: #e5484d; margin-bottom: 12px; }
+/* Notices page */
 
-/* Buttons */
-.np button {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 9px 12px; border-radius: 12px; color: inherit; cursor: pointer;
-  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-  background: transparent;
+.notice-form {
+  max-width: 860px;
 }
-.np button.np-primary { background: var(--o); color: #fff; border-color: transparent; }
-.np button:disabled { opacity: .6; cursor: default; }
 
-/* Notice list */
-.np-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.np-list li {
-  display: flex; gap: 8px; align-items: flex-start; padding: 14px; border-radius: 18px;
-  background: color-mix(in srgb, var(--tx) 5%, transparent);
+.notice-form .check {
+  align-self: end;
+  min-height: var(--input);
 }
-.np-content { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
-.np-content small { color: var(--mu); }
-.np-content p { margin: 0; white-space: pre-wrap; }
-.np-content a { color: var(--o); }
 
-/* Create / edit form */
-.np-form { display: grid; gap: 14px; max-width: 520px; }
-.np-form label { display: grid; gap: 6px; font-size: 13px; color: var(--mu); }
-.np-form input, .np-form textarea, .np-form select {
-  padding: 10px; border-radius: 12px; font: inherit; color: var(--tx);
-  border: 1px solid color-mix(in srgb, var(--tx) 15%, transparent);
-  background: color-mix(in srgb, var(--tx) 5%, transparent);
+.notice-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.np-form select option { color: #000; }
-.np-form label.np-check { display: flex; align-items: center; gap: 8px; }
-.np-actions { display: flex; gap: 8px; }
+
+.notice {
+  display: grid;
+  gap: 8px;
+}
+
+.notice.pinned {
+  border-left: 3px solid var(--blue);
+}
+
+.notice-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.notice-tags .pill {
+  text-transform: capitalize;
+}
+
+.notice-actions {
+  display: flex;
+  gap: 2px;
+  margin: -6px -6px 0 0;
+}
+
+.notice-actions .icon-btn {
+  color: var(--action);
+}
+
+.notice-actions .icon-btn.danger:hover {
+  background: var(--bad-bg);
+  color: var(--bad-ink);
+}
+
+.notice p {
+  white-space: pre-line;
+  color: var(--text);
+}
+
+.notice .btn-link {
+  justify-self: start;
+}
+
+.empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  color: var(--muted);
+}

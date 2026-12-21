@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./components/auth/AuthContext";
 import RootLayout from "./layouts/RootLayout";
 import Login from "./pages/Login/Login";
 import Home from "./pages/Home/Home";
@@ -7,6 +7,8 @@ import Employees from "./pages/Employees/Employees";
 import Attendance from "./pages/Attendance/Attendance";
 import Calendar from "./pages/Calendar/Calendar";
 import Payroll from "./pages/Payroll/Payroll";
+import PayslipsPage from "./pages/Payslips/PayslipsPage";
+import ProfilePage from "./pages/Profile/ProfilePage";
 import Notices from "./pages/Notices/Notices";
 import Settings from "./pages/Settings/Settings";
 import Logout from "./pages/Logout/Logout";
@@ -27,6 +29,8 @@ function AppRoutes() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="calendar" element={<Calendar />} />
         <Route path="payroll" element={<Payroll />} />
+        <Route path="payslips" element={<PayslipsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="notices" element={<Notices />} />
         <Route path="settings" element={<Settings />} />
         <Route path="logout" element={<Logout />} />
