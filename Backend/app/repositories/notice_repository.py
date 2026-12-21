@@ -88,9 +88,16 @@ async def update_notice(
     return notice
 
 
-def delete_notice(db: AsyncSession, notice: Notice) -> None:
 
-    db.delete(notice)
+async def delete_notice(
+    db: AsyncSession,
+    notice: Notice,
+) -> None:
+    try:
+        await db.delete(notice)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
 
-    db.commit()
  

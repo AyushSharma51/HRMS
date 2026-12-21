@@ -1,7 +1,10 @@
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
+from app.core.access_control import get_user_company_id
 from app.core.security import hash_password
+from app.models.employee import Employee
 from app.models.user import User
 from app.repositories import (
     employee_repository,
@@ -10,16 +13,56 @@ from app.repositories import (
 from app.schemas.user import UserCreate, UserUpdate
 
 
+async def verify_user_access(
+    db: AsyncSession,
+    target_user: User,
+    current_user: User,
+) -> None:
+    if current_user.role == Role.ADMIN.value:
+        return
+
+    if current_user.role != Role.HR.value:
+        raise PermissionError(
+            "You are not allowed to manage user accounts."
+        )
+
+    if target_user.role != Role.EMPLOYEE.value:
+        raise PermissionError(
+            "HR cannot manage privileged user accounts."
+        )
+
+    result = await db.execute(
+        select(Employee.company_id).where(
+            Employee.id == target_user.employee_id,
+            Employee.is_deleted.is_(False),
+        )
+    )
+
+    target_company_id = result.scalar_one_or_none()
+
+    if target_company_id is None:
+        raise ValueError("Employee record not found.")
+
+    current_company_id = await get_user_company_id(
+        db, current_user
+    )
+
+    if target_company_id != current_company_id:
+        raise PermissionError(
+            "You cannot manage users from another company."
+        )
+
+
 async def create_user(
     db: AsyncSession,
     user_data: UserCreate,
-    current_user: User
+    current_user: User,
 ) -> User:
     employee = await employee_repository.get_employee_by_code(
         db, user_data.employee_code.strip()
     )
 
-    if not employee or employee.is_deleted:
+    if employee is None or employee.is_deleted:
         raise ValueError("Employee not found or inactive.")
 
     if employee.employment_status != "Active":
@@ -28,12 +71,34 @@ async def create_user(
     if not employee.email:
         raise ValueError("Employee does not have an email address.")
 
+    if current_user.role == Role.HR.value:
+        current_company_id = await get_user_company_id(
+            db, current_user
+        )
+
+        if employee.company_id != current_company_id:
+            raise PermissionError(
+                "You cannot create accounts for another company."
+            )
+
+        if user_data.role != Role.EMPLOYEE:
+            raise PermissionError(
+                "HR can only create employee accounts."
+            )
+
+    elif current_user.role != Role.ADMIN.value:
+        raise PermissionError(
+            "You are not allowed to create user accounts."
+        )
+
     existing_user = await user_repository.get_user_by_employee_id(
         db, employee.id
     )
 
     if existing_user:
-        raise ValueError("This employee already has a user account.")
+        raise ValueError(
+            "This employee already has a user account."
+        )
 
     email = employee.email.strip().lower()
 
@@ -42,18 +107,8 @@ async def create_user(
     )
 
     if existing_email:
-        raise ValueError("An account with this email already exists.")
-
-    if current_user.role == Role.HR.value:
-        if user_data.role != Role.EMPLOYEE:
-            raise ValueError("HR can only create employee accounts.")
-
-    if current_user.role not in {
-        Role.ADMIN.value,
-        Role.HR.value,
-    }:
         raise ValueError(
-            "You are not allowed to create user accounts."
+            "An account with this email already exists."
         )
 
     return await user_repository.create_user(
@@ -64,24 +119,56 @@ async def create_user(
             "hashed_password": hash_password(user_data.password),
             "role": user_data.role.value,
             "is_active": True,
-        }
+        },
     )
 
 
-async def get_users(db: AsyncSession) -> list[User]:
-    return await user_repository.get_all_users(db)
+async def get_users(
+    db: AsyncSession,
+    current_user: User,
+) -> list[User]:
+    if current_user.role == Role.ADMIN.value:
+        return await user_repository.get_all_users(db)
+
+    if current_user.role != Role.HR.value:
+        raise PermissionError(
+            "You are not allowed to view user accounts."
+        )
+
+    company_id = await get_user_company_id(
+        db, current_user
+    )
+
+    statement = (
+        select(User)
+        .join(Employee, User.employee_id == Employee.id)
+        .where(
+            Employee.company_id == company_id,
+            Employee.is_deleted.is_(False),
+            User.role == Role.EMPLOYEE.value,
+        )
+        .order_by(User.id)
+    )
+
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
 async def get_user(
     db: AsyncSession,
-    user_id: int
+    user_id: int,
+    current_user: User,
 ) -> User:
     user = await user_repository.get_user_by_id(
         db, user_id
     )
 
-    if not user:
+    if user is None:
         raise ValueError("User account not found.")
+
+    await verify_user_access(
+        db, user, current_user
+    )
 
     return user
 
@@ -90,11 +177,15 @@ async def update_user(
     db: AsyncSession,
     user_id: int,
     user_data: UserUpdate,
-    current_user: User
+    current_user: User,
 ) -> User:
-    user = await get_user(db, user_id)
+    user = await get_user(
+        db, user_id, current_user
+    )
 
-    update_data = user_data.model_dump(exclude_unset=True)
+    update_data = user_data.model_dump(
+        exclude_unset=True
+    )
 
     if not update_data:
         raise ValueError("No update fields provided.")
@@ -105,22 +196,22 @@ async def update_user(
         if new_role is None:
             raise ValueError("Role cannot be empty.")
 
-        if current_user.role == Role.HR.value:
-            if new_role != Role.EMPLOYEE:
-                raise ValueError("HR cannot assign privileged roles.")
-
-            if user.role != Role.EMPLOYEE.value:
-                raise ValueError(
-                    "HR cannot modify privileged accounts."
-                )
+        if (
+            current_user.role == Role.HR.value
+            and new_role != Role.EMPLOYEE
+        ):
+            raise PermissionError(
+                "HR cannot assign privileged roles."
+            )
 
         update_data["role"] = new_role.value
 
-    if current_user.role == Role.HR.value:
-        if user.role != Role.EMPLOYEE.value:
-            raise ValueError(
-                "HR cannot modify privileged accounts."
-            )
+    # Do not permit password changes through this endpoint
+    # unless the schema explicitly supports a secure password workflow.
+    if "hashed_password" in update_data:
+        raise ValueError(
+            "Password cannot be changed through this endpoint."
+        )
 
     return await user_repository.update_user(
         db, user, update_data
@@ -130,20 +221,16 @@ async def update_user(
 async def deactivate_user(
     db: AsyncSession,
     user_id: int,
-    current_user: User
+    current_user: User,
 ) -> User:
-    user = await get_user(db, user_id)
+    user = await get_user(
+        db, user_id, current_user
+    )
 
     if user.id == current_user.id:
         raise ValueError(
             "You cannot deactivate your own account."
         )
-
-    if current_user.role == Role.HR.value:
-        if user.role != Role.EMPLOYEE.value:
-            raise ValueError(
-                "HR cannot deactivate privileged accounts."
-            )
 
     return await user_repository.deactivate_user(
         db, user
