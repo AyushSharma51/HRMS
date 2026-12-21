@@ -8,14 +8,13 @@ from app.repositories import user_repository
 async def authenticate_user(
     db: AsyncSession,
     email: str,
-    password: str
+    password: str,
 ) -> User:
-    user = await user_repository.get_user_by_email(
-        db, email
-    )
+    user = await user_repository.get_user_by_email(db, email)
 
     if user is None or not verify_password(
-        password, user.hashed_password
+        password,
+        user.hashed_password,
     ):
         raise ValueError("Incorrect email or password.")
 
