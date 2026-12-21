@@ -31,6 +31,5 @@ __all__ = [
     "EmployeeCreate",
     "EmployeeUpdate",
     "EmployeeResponse",
-    "EmployeeDocumentCreate",
-    "EmployeeDocumentResponse",
+
 ]

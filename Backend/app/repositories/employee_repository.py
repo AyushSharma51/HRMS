@@ -13,23 +13,31 @@ async def create_employee(
 ) -> Employee:
     employee = Employee(**employee_data)
 
-    db.add(employee)
-    await db.commit()
-    await db.refresh(employee)
-
-    return employee
+    try:
+        db.add(employee)
+        await db.commit()
+        await db.refresh(employee)
+        return employee
+    except Exception:
+        await db.rollback()
+        raise
 
 
 async def get_employee_by_id(
     db: AsyncSession,
     employee_id: int,
 ) -> Employee | None:
-    statement = select(Employee).where(
-        Employee.id == employee_id,
-        Employee.is_deleted.is_(False),
+    result = await db.execute(
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(
+            Employee.id == employee_id,
+            Employee.is_deleted.is_(False),
+        )
     )
-
-    result = await db.execute(statement)
     return result.scalar_one_or_none()
 
 
@@ -37,7 +45,7 @@ async def get_employee_by_code(
     db: AsyncSession,
     employee_code: str,
 ) -> Employee | None:
-    statement = (
+    result = await db.execute(
         select(Employee)
         .options(
             selectinload(Employee.company),
@@ -45,15 +53,13 @@ async def get_employee_by_code(
         )
         .where(Employee.employee_code == employee_code)
     )
-
-    result = await db.execute(statement)
     return result.scalar_one_or_none()
 
 
 async def get_all_employees(
     db: AsyncSession,
 ) -> list[Employee]:
-    statement = (
+    result = await db.execute(
         select(Employee)
         .options(
             selectinload(Employee.company),
@@ -61,8 +67,6 @@ async def get_all_employees(
         )
         .order_by(Employee.first_name)
     )
-
-    result = await db.execute(statement)
     return list(result.scalars().all())
 
 
@@ -70,27 +74,27 @@ async def get_employees_by_company(
     db: AsyncSession,
     company_id: int,
 ) -> list[Employee]:
-    statement = (
+    result = await db.execute(
         select(Employee)
         .options(selectinload(Employee.designation))
         .where(Employee.company_id == company_id)
         .order_by(Employee.first_name)
     )
-
-    result = await db.execute(statement)
     return list(result.scalars().all())
 
 
 async def get_active_employees(
     db: AsyncSession,
 ) -> list[Employee]:
-    statement = (
+    result = await db.execute(
         select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
         .where(Employee.is_deleted.is_(False))
         .order_by(Employee.first_name)
     )
-
-    result = await db.execute(statement)
     return list(result.scalars().all())
 
 
@@ -98,16 +102,18 @@ async def get_active_employees_by_company(
     db: AsyncSession,
     company_id: int,
 ) -> list[Employee]:
-    statement = (
+    result = await db.execute(
         select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
         .where(
             Employee.company_id == company_id,
             Employee.is_deleted.is_(False),
         )
         .order_by(Employee.first_name)
     )
-
-    result = await db.execute(statement)
     return list(result.scalars().all())
 
 
@@ -118,18 +124,26 @@ async def soft_delete_employee(
     employee.is_deleted = True
     employee.deleted_at = datetime.now(timezone.utc)
 
-    await db.commit()
-    await db.refresh(employee)
-
-    return employee
+    try:
+        await db.commit()
+        await db.refresh(employee)
+        return employee
+    except Exception:
+        await db.rollback()
+        raise
 
 
 async def get_deleted_employees(
     db: AsyncSession,
     company_id: int | None = None,
 ) -> list[Employee]:
-    statement = select(Employee).where(
-        Employee.is_deleted.is_(True)
+    statement = (
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(Employee.is_deleted.is_(True))
     )
 
     if company_id is not None:
@@ -137,9 +151,9 @@ async def get_deleted_employees(
             Employee.company_id == company_id
         )
 
-    statement = statement.order_by(Employee.first_name)
-
-    result = await db.execute(statement)
+    result = await db.execute(
+        statement.order_by(Employee.first_name)
+    )
     return list(result.scalars().all())
 
 
@@ -147,12 +161,17 @@ async def get_deleted_employee_by_id(
     db: AsyncSession,
     employee_id: int,
 ) -> Employee | None:
-    statement = select(Employee).where(
-        Employee.id == employee_id,
-        Employee.is_deleted.is_(True),
+    result = await db.execute(
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(
+            Employee.id == employee_id,
+            Employee.is_deleted.is_(True),
+        )
     )
-
-    result = await db.execute(statement)
     return result.scalar_one_or_none()
 
 
@@ -163,10 +182,13 @@ async def restore_employee(
     employee.is_deleted = False
     employee.deleted_at = None
 
-    await db.commit()
-    await db.refresh(employee)
-
-    return employee
+    try:
+        await db.commit()
+        await db.refresh(employee)
+        return employee
+    except Exception:
+        await db.rollback()
+        raise
 
 
 async def update_employee(
@@ -177,7 +199,10 @@ async def update_employee(
     for field, value in update_data.items():
         setattr(employee, field, value)
 
-    await db.commit()
-    await db.refresh(employee)
-
-    return employee
+    try:
+        await db.commit()
+        await db.refresh(employee)
+        return employee
+    except Exception:
+        await db.rollback()
+        raise

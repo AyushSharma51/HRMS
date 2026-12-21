@@ -1,3 +1,4 @@
+
 from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,14 +19,14 @@ class EmployeeCreate(BaseModel):
     state: str | None = Field(default=None, max_length=100)
     postal_code: str | None = Field(default=None, max_length=20)
 
-    company_id: int
-    designation_id: int | None = None
+    company_id: int = Field(gt=0)
+    designation_id: int | None = Field(default=None, gt=0)
 
     joining_date: date
     employment_type: str = Field(default="Full-time", max_length=50)
     employment_status: str = Field(default="Active", max_length=30)
 
-    reporting_manager_id: int | None = None
+    reporting_manager_id: int | None = Field(default=None, gt=0)
 
     emergency_contact_name: str | None = Field(default=None, max_length=150)
     emergency_contact_phone: str | None = Field(default=None, max_length=20)
@@ -46,14 +47,14 @@ class EmployeeUpdate(BaseModel):
     state: str | None = Field(default=None, max_length=100)
     postal_code: str | None = Field(default=None, max_length=20)
 
-    company_id: int | None = None
-    designation_id: int | None = None
+    company_id: int | None = Field(default=None, gt=0)
+    designation_id: int | None = Field(default=None, gt=0)
 
     joining_date: date | None = None
     employment_type: str | None = Field(default=None, max_length=50)
     employment_status: str | None = Field(default=None, max_length=30)
 
-    reporting_manager_id: int | None = None
+    reporting_manager_id: int | None = Field(default=None, gt=0)
 
     emergency_contact_name: str | None = Field(default=None, max_length=150)
     emergency_contact_phone: str | None = Field(default=None, max_length=20)
@@ -88,6 +89,8 @@ class EmployeeResponse(BaseModel):
 
     emergency_contact_name: str | None
     emergency_contact_phone: str | None
+
+    profile_photo_path: str | None = None
 
     created_at: datetime
     updated_at: datetime
