@@ -1,6 +1,5 @@
-
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
@@ -25,38 +24,47 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-def create_employee(
+async def create_employee(
     employee_data: EmployeeCreate,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return employee_service.create_employee(db, employee_data)
+        return await employee_service.create_employee(
+            db, employee_data
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
 @router.get("/", response_model=list[EmployeeResponse])
-def get_employees(
+async def get_employees(
     company_id: int | None = None,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
-    return employee_service.get_employees(db, company_id)
+    return await employee_service.get_employees(
+        db, company_id
+    )
+
 
 @router.get("/deleted", response_model=list[EmployeeResponse])
-def get_deleted_employees(
+async def get_deleted_employees(
     company_id: int | None = None,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
-    return employee_service.get_deleted_employees(db, company_id)
+    return await employee_service.get_deleted_employees(
+        db, company_id
+    )
 
 
 @router.delete("/{employee_id}", response_model=EmployeeResponse)
-def delete_employee(
+async def delete_employee(
     employee_id: int,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return employee_service.delete_employee(db, employee_id)
+        return await employee_service.delete_employee(
+            db, employee_id
+        )
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
@@ -65,23 +73,27 @@ def delete_employee(
     "/{employee_id}/restore",
     response_model=EmployeeResponse
 )
-def restore_employee(
+async def restore_employee(
     employee_id: int,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return employee_service.restore_employee(db, employee_id)
+        return await employee_service.restore_employee(
+            db, employee_id
+        )
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
 
 @router.get("/{employee_id}", response_model=EmployeeResponse)
-def get_employee(
+async def get_employee(
     employee_id: int,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return employee_service.get_employee(db, employee_id)
+        return await employee_service.get_employee(
+            db, employee_id
+        )
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
@@ -91,14 +103,13 @@ def get_employee(
     response_model=EmployeeResponse,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-
-def update_employee(
+async def update_employee(
     employee_id: int,
     employee_data: EmployeeUpdate,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return employee_service.update_employee(
+        return await employee_service.update_employee(
             db, employee_id, employee_data
         )
     except ValueError as error:

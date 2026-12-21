@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
@@ -21,30 +21,42 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-def create_notice(notice_data: NoticeCreate, db: Session = Depends(get_db)):
-    # Create a new notice.
+async def create_notice(
+    notice_data: NoticeCreate,
+    db: AsyncSession = Depends(get_db)
+):
     try:
-        return notice_service.create_notice(db, notice_data)
+        return await notice_service.create_notice(
+            db, notice_data
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
 @router.get("/", response_model=list[NoticeResponse])
-def get_notices(
+async def get_notices(
     company_id: int | None = None,
     employee_id: int | None = None,
     include_scheduled: bool = False,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db)
 ):
-    # List notices, optionally filtered by company or viewing employee.
-    return notice_service.get_notices(db, company_id, employee_id, include_scheduled)
+    return await notice_service.get_notices(
+        db,
+        company_id,
+        employee_id,
+        include_scheduled
+    )
 
 
 @router.get("/{notice_id}", response_model=NoticeResponse)
-def get_notice(notice_id: int, db: Session = Depends(get_db)):
-    # Fetch a single notice.
+async def get_notice(
+    notice_id: int,
+    db: AsyncSession = Depends(get_db)
+):
     try:
-        return notice_service.get_notice(db, notice_id)
+        return await notice_service.get_notice(
+            db, notice_id
+        )
     except NoticeNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
@@ -54,12 +66,15 @@ def get_notice(notice_id: int, db: Session = Depends(get_db)):
     response_model=NoticeResponse,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-def update_notice(
-    notice_id: int, notice_data: NoticeUpdate, db: Session = Depends(get_db)
+async def update_notice(
+    notice_id: int,
+    notice_data: NoticeUpdate,
+    db: AsyncSession = Depends(get_db)
 ):
-    # Partially update a notice: missing notice is 404, invalid data is 400.
     try:
-        return notice_service.update_notice(db, notice_id, notice_data)
+        return await notice_service.update_notice(
+            db, notice_id, notice_data
+        )
     except NoticeNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error))
     except ValueError as error:
@@ -71,9 +86,11 @@ def update_notice(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-def delete_notice(notice_id: int, db: Session = Depends(get_db)):
-    # Soft delete a notice.
+async def delete_notice(
+    notice_id: int,
+    db: AsyncSession = Depends(get_db)
+):
     try:
-        notice_service.delete_notice(db, notice_id)
+        await notice_service.delete_notice(db, notice_id)
     except NoticeNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error))

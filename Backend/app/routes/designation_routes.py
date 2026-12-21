@@ -1,6 +1,5 @@
-
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
@@ -25,12 +24,12 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-def create_designation(
+async def create_designation(
     designation_data: DesignationCreate,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return designation_service.create_designation(
+        return await designation_service.create_designation(
             db, designation_data
         )
     except ValueError as error:
@@ -38,20 +37,24 @@ def create_designation(
 
 
 @router.get("/", response_model=list[DesignationResponse])
-def get_designations(
+async def get_designations(
     company_id: int | None = None,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
-    return designation_service.get_designations(db, company_id)
+    return await designation_service.get_designations(
+        db, company_id
+    )
 
 
 @router.get("/{designation_id}", response_model=DesignationResponse)
-def get_designation(
+async def get_designation(
     designation_id: int,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return designation_service.get_designation(db, designation_id)
+        return await designation_service.get_designation(
+            db, designation_id
+        )
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
@@ -61,13 +64,13 @@ def get_designation(
     response_model=DesignationResponse,
     dependencies=[Depends(require_roles(Role.ADMIN, Role.HR))],
 )
-def update_designation(
+async def update_designation(
     designation_id: int,
     designation_data: DesignationUpdate,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return designation_service.update_designation(
+        return await designation_service.update_designation(
             db, designation_id, designation_data
         )
     except ValueError as error:

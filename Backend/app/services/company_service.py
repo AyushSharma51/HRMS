@@ -1,13 +1,14 @@
-
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories import company_repository
 from app.schemas.company import CompanyCreate, CompanyUpdate
 
 
-def create_company(db: Session, company_data: CompanyCreate):
-    # Check whether the company code already exists.
-    existing_company = company_repository.get_company_by_code(
+async def create_company(
+    db: AsyncSession,
+    company_data: CompanyCreate
+):
+    existing_company = await company_repository.get_company_by_code(
         db, company_data.code.upper()
     )
 
@@ -17,11 +18,16 @@ def create_company(db: Session, company_data: CompanyCreate):
     data = company_data.model_dump()
     data["code"] = data["code"].upper()
 
-    return company_repository.create_company(db, data)
+    return await company_repository.create_company(db, data)
 
 
-def get_company(db: Session, company_id: int):
-    company = company_repository.get_company_by_id(db, company_id)
+async def get_company(
+    db: AsyncSession,
+    company_id: int
+):
+    company = await company_repository.get_company_by_id(
+        db, company_id
+    )
 
     if not company:
         raise ValueError("Company not found.")
@@ -29,15 +35,21 @@ def get_company(db: Session, company_id: int):
     return company
 
 
-def get_companies(db: Session):
-    return company_repository.get_all_companies(db)
+async def get_companies(db: AsyncSession):
+    return await company_repository.get_all_companies(db)
 
 
-def update_company(db: Session, company_id: int, data: CompanyUpdate):
-    company = company_repository.get_company_by_id(db, company_id)
+async def update_company(
+    db: AsyncSession,
+    company_id: int,
+    data: CompanyUpdate
+):
+    company = await company_repository.get_company_by_id(
+        db, company_id
+    )
 
     if not company:
-        raise ValueError("Company not found")
+        raise ValueError("Company not found.")
 
     update_data = data.model_dump(exclude_unset=True)
 
@@ -45,16 +57,20 @@ def update_company(db: Session, company_id: int, data: CompanyUpdate):
         new_code = update_data["code"].strip().upper()
 
         if not new_code:
-            raise ValueError("Company code cannot be empty")
+            raise ValueError("Company code cannot be empty.")
 
-        existing_company = company_repository.get_company_by_code(db, new_code)
+        existing_company = await company_repository.get_company_by_code(
+            db, new_code
+        )
 
         if existing_company and existing_company.id != company_id:
-            raise ValueError("Company code already exists")
+            raise ValueError("Company code already exists.")
 
         update_data["code"] = new_code
 
     if "name" in update_data:
         update_data["name"] = update_data["name"].strip()
 
-    return company_repository.update_company(db, company, update_data)
+    return await company_repository.update_company(
+        db, company, update_data
+    )

@@ -1,34 +1,44 @@
-
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Company
 
 
-def create_company(db: Session, company_data: dict) -> Company:
+async def create_company(
+    db: AsyncSession,
+    company_data: dict,
+) -> Company:
     company = Company(**company_data)
 
     try:
         db.add(company)
-        db.commit()
-        db.refresh(company)
+        await db.commit()
+        await db.refresh(company)
         return company
     except Exception:
-        db.rollback()
+        await db.rollback()
         raise
 
 
-def get_company_by_id(db: Session, company_id: int) -> Company | None:
-    return db.get(Company, company_id)
+async def get_company_by_id(
+    db: AsyncSession,
+    company_id: int,
+) -> Company | None:
+    return await db.get(Company, company_id)
 
 
-def get_company_by_code(db: Session, code: str) -> Company | None:
-    statement = select(Company).where(Company.code == code)
-    return db.scalar(statement)
+async def get_company_by_code(
+    db: AsyncSession,
+    code: str,
+) -> Company | None:
+    result = await db.execute(
+        select(Company).where(Company.code == code)
+    )
+    return result.scalar_one_or_none()
 
 
-def get_all_companies(
-    db: Session,
+async def get_all_companies(
+    db: AsyncSession,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Company]:
@@ -39,11 +49,12 @@ def get_all_companies(
         .limit(limit)
     )
 
-    return list(db.scalars(statement).all())
+    result = await db.execute(statement)
+    return list(result.scalars().all())
 
 
-def update_company(
-    db: Session,
+async def update_company(
+    db: AsyncSession,
     company: Company,
     update_data: dict,
 ) -> Company:
@@ -54,9 +65,9 @@ def update_company(
             if field in allowed_fields:
                 setattr(company, field, value)
 
-        db.commit()
-        db.refresh(company)
+        await db.commit()
+        await db.refresh(company)
         return company
     except Exception:
-        db.rollback()
+        await db.rollback()
         raise

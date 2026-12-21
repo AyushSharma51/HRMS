@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import (
     Role,
@@ -31,13 +31,13 @@ router = APIRouter(
         Depends(require_roles(Role.ADMIN, Role.HR))
     ],
 )
-def create_user(
+async def create_user(
     user_data: UserCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     try:
-        return user_service.create_user(
+        return await user_service.create_user(
             db, user_data, current_user
         )
     except ValueError as error:
@@ -54,8 +54,10 @@ def create_user(
         Depends(require_roles(Role.ADMIN, Role.HR))
     ],
 )
-def get_users(db: Session = Depends(get_db)):
-    return user_service.get_users(db)
+async def get_users(
+    db: AsyncSession = Depends(get_db)
+):
+    return await user_service.get_users(db)
 
 
 @router.get(
@@ -65,12 +67,12 @@ def get_users(db: Session = Depends(get_db)):
         Depends(require_roles(Role.ADMIN, Role.HR))
     ],
 )
-def get_user(
+async def get_user(
     user_id: int,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db)
 ):
     try:
-        return user_service.get_user(db, user_id)
+        return await user_service.get_user(db, user_id)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -85,14 +87,14 @@ def get_user(
         Depends(require_roles(Role.ADMIN, Role.HR))
     ],
 )
-def update_user(
+async def update_user(
     user_id: int,
     user_data: UserUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     try:
-        return user_service.update_user(
+        return await user_service.update_user(
             db, user_id, user_data, current_user
         )
     except ValueError as error:
@@ -109,13 +111,13 @@ def update_user(
         Depends(require_roles(Role.ADMIN, Role.HR))
     ],
 )
-def deactivate_user(
+async def deactivate_user(
     user_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     try:
-        return user_service.deactivate_user(
+        return await user_service.deactivate_user(
             db, user_id, current_user
         )
     except ValueError as error:

@@ -4,6 +4,7 @@ from app.repositories import (
     employee_document_repository,
     employee_repository,
     notice_repository,
+    payroll_repository,
     user_repository,
 )
 
@@ -13,5 +14,6 @@ __all__ = [
     "employee_document_repository",
     "employee_repository",
     "notice_repository",
+    "payroll_repository",
     "user_repository",
 ]
