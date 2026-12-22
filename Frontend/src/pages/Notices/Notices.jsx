@@ -1,6 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ExternalLink, Megaphone, Pencil, Pin, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Megaphone,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import {
   createNotice,
   deleteNotice,
@@ -50,27 +60,65 @@ export default function NoticesPage() {
   const navigate = useNavigate();
   const onHome = () => navigate("/");
   const [notices, setNotices] = useState([]);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    page_size: 10,
+    total_pages: 0,
+    has_next: false,
+    has_previous: false,
+  });
   const [employees, setEmployees] = useState([]);
   const [error, setError] = useState("");
   const [form, setForm] = useState(null); // null means the form is closed
   const [editingId, setEditingId] = useState(null); // null means we are creating
   const [saving, setSaving] = useState(false);
 
+  // Server-side filters, sorting, and pagination state
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [audienceType, setAudienceType] = useState("all");
+  const [isImportant, setIsImportant] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const [sortBy, setSortBy] = useState("created_at");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   // Reload the list from the backend
-  async function load() {
+  const load = useCallback(async () => {
     try {
-      const data = await getNotices();
+      const data = await getNotices({
+        page,
+        page_size: pageSize,
+        search,
+        category,
+        audience_type: audienceType,
+        is_important: isImportant ? true : undefined,
+        is_pinned: isPinned ? true : undefined,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+      });
       setNotices(toArray(data, "notices"));
+      setPagination({
+        total: data?.total ?? 0,
+        page: data?.page ?? page,
+        page_size: data?.page_size ?? pageSize,
+        total_pages: data?.total_pages ?? 0,
+        has_next: Boolean(data?.has_next),
+        has_previous: Boolean(data?.has_previous),
+      });
     } catch (e) {
       setError(e.message);
     }
-  }
+  }, [audienceType, category, isImportant, isPinned, page, pageSize, search, sortBy, sortOrder]);
 
-  // Fetch notices and employees when the page opens
+  // Fetch notices when query state changes, and employees once on mount
   useEffect(() => {
-    getNotices()
-      .then((data) => setNotices(toArray(data, "notices")))
-      .catch((e) => setError(e.message));
+    load();
+  }, [load]);
+
+  useEffect(() => {
     getEmployees()
       .then((data) => setEmployees(toArray(data, "employees")))
       .catch((e) => setError(e.message));
@@ -244,57 +292,194 @@ export default function NoticesPage() {
             </button>
           </div>
         </form>
-      ) : notices.length === 0 ? (
-        <div className="card empty-card">
-          <span className="symbol">
-            <Megaphone {...ICON} />
-          </span>
-          <p>No notices yet.</p>
-        </div>
       ) : (
-        // List of existing notices
-        <ul className="notice-list">
-          {notices.map((n) => {
-            const scheduled = n.scheduled_at && new Date(n.scheduled_at) > new Date();
-            return (
-              <li key={n.id} className={`card notice${n.is_pinned ? " pinned" : ""}`}>
-                <div className="notice-top">
-                  <div className="notice-tags">
-                    <span className={`pill ${CATEGORY_TONE[n.category] || "info"}`}>{n.category}</span>
-                    {n.is_pinned && (
-                      <span className="pill info">
-                        <Pin {...ICON} size={12} /> Pinned
-                      </span>
-                    )}
-                    {n.is_important && <span className="pill bad">Important</span>}
-                    {n.audience_type === "individual" && <span className="pill off">One employee</span>}
-                    {scheduled && (
-                      <span className="pill warn">
-                        Scheduled for {new Date(n.scheduled_at).toLocaleString("en-IN")}
-                      </span>
-                    )}
-                  </div>
-                  <div className="notice-actions">
-                    <button type="button" className="icon-btn" aria-label={`Edit ${n.title}`} onClick={() => openEdit(n)}>
-                      <Pencil {...ICON} size={17} />
-                    </button>
-                    <button type="button" className="icon-btn danger" aria-label={`Delete ${n.title}`} onClick={() => remove(n)}>
-                      <Trash2 {...ICON} size={17} />
-                    </button>
-                  </div>
+        <>
+          <div className="card toolbar">
+            <div className="search-field">
+              <Search {...ICON} size={16} />
+              <input
+                type="search"
+                aria-label="Search notices"
+                placeholder="Search title or message"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+
+            <select
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All categories</option>
+              <option value="general">General</option>
+              <option value="policy">Policy</option>
+              <option value="event">Event</option>
+              <option value="urgent">Urgent</option>
+            </select>
+
+            <select
+              aria-label="Filter by audience"
+              value={audienceType}
+              onChange={(e) => {
+                setAudienceType(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All audiences</option>
+              <option value="individual">One employee</option>
+            </select>
+
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={isImportant}
+                onChange={(e) => {
+                  setIsImportant(e.target.checked);
+                  setPage(1);
+                }}
+              />
+              Important
+            </label>
+
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={isPinned}
+                onChange={(e) => {
+                  setIsPinned(e.target.checked);
+                  setPage(1);
+                }}
+              />
+              Pinned
+            </label>
+
+            <select
+              aria-label="Sort by"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="created_at">Sort: Created date</option>
+              <option value="scheduled_at">Sort: Scheduled date</option>
+              <option value="title">Sort: Title</option>
+              <option value="is_important">Sort: Importance</option>
+              <option value="is_pinned">Sort: Pinned</option>
+            </select>
+
+            <select
+              aria-label="Sort order"
+              value={sortOrder}
+              onChange={(e) => {
+                setSortOrder(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+
+            <select
+              aria-label="Items per page"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value={5}>5 / page</option>
+              <option value={10}>10 / page</option>
+              <option value={20}>20 / page</option>
+              <option value={50}>50 / page</option>
+            </select>
+          </div>
+
+          {notices.length === 0 ? (
+            <div className="card empty-card">
+              <span className="symbol">
+                <Megaphone {...ICON} />
+              </span>
+              <p>No notices yet.</p>
+            </div>
+          ) : (
+            <>
+              <ul className="notice-list">
+                {notices.map((n) => {
+                  const scheduled = n.scheduled_at && new Date(n.scheduled_at) > new Date();
+                  return (
+                    <li key={n.id} className={`card notice${n.is_pinned ? " pinned" : ""}`}>
+                      <div className="notice-top">
+                        <div className="notice-tags">
+                          <span className={`pill ${CATEGORY_TONE[n.category] || "info"}`}>{n.category}</span>
+                          {n.is_pinned && (
+                            <span className="pill info">
+                              <Pin {...ICON} size={12} /> Pinned
+                            </span>
+                          )}
+                          {n.is_important && <span className="pill bad">Important</span>}
+                          {n.audience_type === "individual" && <span className="pill off">One employee</span>}
+                          {scheduled && (
+                            <span className="pill warn">
+                              Scheduled for {new Date(n.scheduled_at).toLocaleString("en-IN")}
+                            </span>
+                          )}
+                        </div>
+                        <div className="notice-actions">
+                          <button type="button" className="icon-btn" aria-label={`Edit ${n.title}`} onClick={() => openEdit(n)}>
+                            <Pencil {...ICON} size={17} />
+                          </button>
+                          <button type="button" className="icon-btn danger" aria-label={`Delete ${n.title}`} onClick={() => remove(n)}>
+                            <Trash2 {...ICON} size={17} />
+                          </button>
+                        </div>
+                      </div>
+                      <h2>{n.title}</h2>
+                      <p>{n.body}</p>
+                      {/* Only render web links, so unsafe schemes like javascript: are ignored */}
+                      {/^https?:\/\//i.test(n.attachment_url || "") && (
+                        <a className="btn-link" href={n.attachment_url} target="_blank" rel="noreferrer">
+                          View attachment <ExternalLink {...ICON} size={15} />
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="card between wrap" style={{ marginTop: 12 }}>
+                <small>
+                  Page {pagination.page} of {Math.max(1, pagination.total_pages)} ({pagination.total} total)
+                </small>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!pagination.has_previous}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft {...ICON} size={16} /> Prev
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!pagination.has_next}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next <ChevronRight {...ICON} size={16} />
+                  </button>
                 </div>
-                <h2>{n.title}</h2>
-                <p>{n.body}</p>
-                {/* Only render web links, so unsafe schemes like javascript: are ignored */}
-                {/^https?:\/\//i.test(n.attachment_url || "") && (
-                  <a className="btn-link" href={n.attachment_url} target="_blank" rel="noreferrer">
-                    View attachment <ExternalLink {...ICON} size={15} />
-                  </a>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+              </div>
+            </>
+          )}
+        </>
       )}
     </>
   );
