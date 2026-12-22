@@ -16,9 +16,38 @@ async function request(method, path, payload) {
   }
 }
 
-// Get all notices.
-export const getNotices = () =>
-  request("get", `/notices/?company_id=${COMPANY_ID}&include_scheduled=true`);
+function buildNoticesQuery(params = {}) {
+  const query = new URLSearchParams({
+    company_id: String(COMPANY_ID),
+    include_scheduled: String(params.include_scheduled ?? true),
+    page: String(params.page ?? 1),
+    page_size: String(params.page_size ?? 10),
+    sort_by: params.sort_by || "created_at",
+    sort_order: params.sort_order || "desc",
+  });
+
+  if (params.search?.trim()) {
+    query.set("search", params.search.trim());
+  }
+  if (params.category && params.category !== "all") {
+    query.set("category", params.category);
+  }
+  if (params.audience_type && params.audience_type !== "all") {
+    query.set("audience_type", params.audience_type);
+  }
+  if (params.is_important !== undefined && params.is_important !== null) {
+    query.set("is_important", String(params.is_important));
+  }
+  if (params.is_pinned !== undefined && params.is_pinned !== null) {
+    query.set("is_pinned", String(params.is_pinned));
+  }
+
+  return query.toString();
+}
+
+// Get notices with server-side pagination, search, filters, and sorting.
+export const getNotices = (params = {}) =>
+  request("get", `/notices/?${buildNoticesQuery(params)}`);
 
 // Get employees for the individual audience dropdown.
 export const getEmployees = () =>
