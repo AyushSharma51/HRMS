@@ -1,9 +1,13 @@
+from datetime import datetime
+
+from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
 from app.core.access_control import (
     check_company_access,
     check_notice_access,
+    get_user_company_id,
 )
 from app.models.user import User
 from app.repositories import (
@@ -27,7 +31,7 @@ async def validate_recipient(
         db, employee_id
     )
 
-    if employee is None:
+    if employee is None or employee.is_deleted:
         raise ValueError("Employee not found.")
 
     if employee.company_id != company_id:
@@ -41,6 +45,15 @@ async def create_notice(
     notice_data: NoticeCreate,
     current_user: User,
 ):
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot create notices.",
+        )
+
     await check_company_access(
         db, current_user, notice_data.company_id
     )
@@ -59,9 +72,14 @@ async def create_notice(
             company.id,
         )
 
+    data = notice_data.model_dump()
+
+    # Record the author when the user is linked to an employee.
+    data["created_by"] = current_user.employee_id
+
     return await notice_repository.create_notice(
         db,
-        notice_data.model_dump(),
+        data,
     )
 
 
@@ -78,46 +96,114 @@ async def get_notice(
 async def get_notices(
     db: AsyncSession,
     current_user: User,
+    *,
     company_id: int | None = None,
     employee_id: int | None = None,
     include_scheduled: bool = False,
+    search: str | None = None,
+    category: str | None = None,
+    audience_type: str | None = None,
+    is_important: bool | None = None,
+    is_pinned: bool | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
+    sort_by: str = "created_at",
+    sort_order: str = "desc",
+    page: int = 1,
+    page_size: int = 10,
 ):
-    from app.core.access_control import get_user_company_id
-
-    if current_user.role == Role.ADMIN.value:
-        return await notice_repository.get_notices(
-            db,
-            company_id,
-            employee_id,
-            include_scheduled,
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+        Role.EMPLOYEE.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is not authorized to access notices.",
         )
 
-    own_company_id = await get_user_company_id(
-        db, current_user
-    )
+    if current_user.role != Role.ADMIN.value:
+        include_scheduled = False
 
-    if company_id is not None and company_id != own_company_id:
-        raise PermissionError(
-            "You cannot access notices from another company."
+        own_company_id = await get_user_company_id(
+            db, current_user
         )
+
+        if own_company_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your account is not associated with a company.",
+            )
+
+        if (
+            company_id is not None
+            and company_id != own_company_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot access notices from another company.",
+            )
+
+        company_id = own_company_id
 
     if current_user.role == Role.EMPLOYEE.value:
-        if employee_id is not None and employee_id != current_user.employee_id:
-            raise PermissionError(
-                "You can only access notices intended for you."
+        if (
+            employee_id is not None
+            and employee_id != current_user.employee_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only access notices intended for you.",
             )
 
         employee_id = current_user.employee_id
 
+        # Employees cannot use filters to expose other audiences.
+        if audience_type == "individual":
+            pass
+        elif audience_type not in (None, "all"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid audience filter.",
+            )
+
     elif current_user.role == Role.HR.value:
+        # HR can view all notices in their own company.
         employee_id = None
 
-    return await notice_repository.get_notices(
+    if created_from and created_to and created_from > created_to:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="created_from cannot be later than created_to.",
+        )
+
+    notices, total = await notice_repository.get_notices(
         db,
-        own_company_id,
-        employee_id,
-        include_scheduled,
+        company_id=company_id,
+        employee_id=employee_id,
+        include_scheduled=include_scheduled,
+        search=search,
+        category=category,
+        audience_type=audience_type,
+        is_important=is_important,
+        is_pinned=is_pinned,
+        created_from=created_from,
+        created_to=created_to,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
     )
+
+    return {
+        "items": notices,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size,
+        "has_next": page * page_size < total,
+        "has_previous": page > 1,
+    }
 
 
 async def update_notice(
@@ -126,11 +212,22 @@ async def update_notice(
     notice_data: NoticeUpdate,
     current_user: User,
 ):
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot update notices.",
+        )
+
     notice = await check_notice_access(
         db, current_user, notice_id
     )
 
-    update_data = notice_data.model_dump(exclude_unset=True)
+    update_data = notice_data.model_dump(
+        exclude_unset=True
+    )
 
     new_company_id = update_data.get(
         "company_id",
@@ -166,11 +263,15 @@ async def update_notice(
             )
 
         await validate_recipient(
-            db, recipient_id, new_company_id
+            db,
+            recipient_id,
+            new_company_id,
         )
 
     return await notice_repository.update_notice(
-        db, notice, update_data
+        db,
+        notice,
+        update_data,
     )
 
 
@@ -179,9 +280,19 @@ async def delete_notice(
     notice_id: int,
     current_user: User,
 ) -> None:
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot delete notices.",
+        )
+
     notice = await check_notice_access(
         db, current_user, notice_id
     )
 
-    await db.delete(notice)
-    await db.commit()
+    await notice_repository.delete_notice(
+        db, notice
+    )

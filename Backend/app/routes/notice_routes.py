@@ -1,5 +1,13 @@
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
+from pydantic import AwareDatetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import (
@@ -7,19 +15,17 @@ from app.core.permissions import (
     get_current_user,
     require_roles,
 )
-from app.core.access_control import (
-    check_company_access,
-    get_user_company_id,
-)
 from app.database import get_db
 from app.models.user import User
 from app.schemas.notice import (
+    AudienceType,
+    NoticeCategory,
     NoticeCreate,
+    NoticeListResponse,
     NoticeResponse,
     NoticeUpdate,
 )
 from app.services import notice_service
-from app.services.notice_service import NoticeNotFoundError
 
 
 router = APIRouter(
@@ -28,14 +34,12 @@ router = APIRouter(
 )
 
 
-# --------------------------------------------------
-# Create notice
-# --------------------------------------------------
-
 @router.post(
     "/",
     response_model=NoticeResponse,
     status_code=status.HTTP_201_CREATED,
+    summary="Create Notice",
+    description="Create a new company-wide or individual employee notice.",
 )
 async def create_notice(
     notice_data: NoticeCreate,
@@ -44,13 +48,6 @@ async def create_notice(
         require_roles(Role.ADMIN, Role.HR)
     ),
 ):
-    if notice_data.company_id is not None:
-        await check_company_access(
-            db,
-            current_user,
-            notice_data.company_id,
-        )
-
     try:
         return await notice_service.create_notice(
             db,
@@ -64,99 +61,94 @@ async def create_notice(
         ) from error
 
 
-# --------------------------------------------------
-# Get notices
-# --------------------------------------------------
-
-@router.get("/", response_model=list[NoticeResponse])
+@router.get(
+    "/",
+    response_model=NoticeListResponse,
+    summary="Get all Notices",
+    description="Retrieve notices with pagination, search, filtering, sorting, and role-based access.",
+)
 async def get_notices(
-    company_id: int | None = None,
-    employee_id: int | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+
+    search: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=200,
+    ),
+
+    company_id: int | None = Query(default=None, gt=0),
+    employee_id: int | None = Query(default=None, gt=0),
+
+    category: NoticeCategory | None = None,
+    audience_type: AudienceType | None = None,
+
+    is_important: bool | None = None,
+    is_pinned: bool | None = None,
+
     include_scheduled: bool = False,
+
+    created_from: AwareDatetime | None = None,
+    created_to: AwareDatetime | None = None,
+
+    sort_by: Literal[
+        "title",
+        "created_at",
+        "scheduled_at",
+        "is_important",
+        "is_pinned",
+    ] = "created_at",
+
+    sort_order: Literal["asc", "desc"] = "desc",
+
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Only Admin can request scheduled notices.
-    if current_user.role != Role.ADMIN.value:
-        include_scheduled = False
-
-    if current_user.role == Role.EMPLOYEE.value:
-        if (
-            employee_id is not None
-            and employee_id != current_user.employee_id
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You can only access notices intended for you.",
-            )
-
-        employee_id = current_user.employee_id
-
-    if current_user.role != Role.ADMIN.value:
-        own_company_id = await get_user_company_id(
-            db,
-            current_user,
-        )
-
-        if own_company_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Your account is not associated with a company.",
-            )
-
-        if (
-            company_id is not None
-            and company_id != own_company_id
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You cannot access notices from another company.",
-            )
-
-        company_id = own_company_id
-
     return await notice_service.get_notices(
         db,
         current_user,
         company_id=company_id,
         employee_id=employee_id,
         include_scheduled=include_scheduled,
+        search=search,
+        category=category.value if category else None,
+        audience_type=(
+            audience_type.value if audience_type else None
+        ),
+        is_important=is_important,
+        is_pinned=is_pinned,
+        created_from=created_from,
+        created_to=created_to,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
     )
 
-
-# --------------------------------------------------
-# Get individual notice
-# --------------------------------------------------
 
 @router.get(
     "/{notice_id}",
     response_model=NoticeResponse,
+    summary="Get Notice by ID",
+    description="Retrieve a specific notice by its ID.",
 )
 async def get_notice(
     notice_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    try:
-        return await notice_service.get_notice(
-            db,
-            notice_id,
-            current_user,
-        )
-    except NoticeNotFoundError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
+    return await notice_service.get_notice(
+        db,
+        notice_id,
+        current_user,
+    )
 
-
-# --------------------------------------------------
-# Update notice
-# --------------------------------------------------
 
 @router.patch(
     "/{notice_id}",
     response_model=NoticeResponse,
+    summary="Update Notice",
+    description="Update an existing notice. Admin and HR users can update notices within their permitted company scope.",
 )
 async def update_notice(
     notice_id: int,
@@ -166,17 +158,6 @@ async def update_notice(
         require_roles(Role.ADMIN, Role.HR)
     ),
 ):
-    update_data = notice_data.model_dump(
-        exclude_unset=True
-    )
-
-    if update_data.get("company_id") is not None:
-        await check_company_access(
-            db,
-            current_user,
-            update_data["company_id"],
-        )
-
     try:
         return await notice_service.update_notice(
             db,
@@ -184,11 +165,6 @@ async def update_notice(
             notice_data,
             current_user,
         )
-    except NoticeNotFoundError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -196,13 +172,11 @@ async def update_notice(
         ) from error
 
 
-# --------------------------------------------------
-# Delete notice
-# --------------------------------------------------
-
 @router.delete(
     "/{notice_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete Notice",
+    description="Soft-delete an existing notice.",
 )
 async def delete_notice(
     notice_id: int,
@@ -211,14 +185,8 @@ async def delete_notice(
         require_roles(Role.ADMIN, Role.HR)
     ),
 ):
-    try:
-        await notice_service.delete_notice(
-            db,
-            notice_id,
-            current_user,
-        )
-    except NoticeNotFoundError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
+    await notice_service.delete_notice(
+        db,
+        notice_id,
+        current_user,
+    )
