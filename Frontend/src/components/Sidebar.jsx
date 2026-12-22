@@ -15,8 +15,9 @@ import {
   X,
 } from "lucide-react";
 
+import sofsureBlackLogo from "../assets/images/sofsure-black-logo.PNG";
+import sofsureWhiteLogo from "../assets/images/sofsure-white-logo.PNG";
 import { useAuth } from "./auth/AuthContext";
-import { ROLES } from "../data/employeesData";
 import { ICON } from "../utils/icons";
 import "./Sidebar.css";
 
@@ -38,7 +39,7 @@ const NAV = [
   { to: "/profile", icon: CircleUserRound, label: "My profile" },
 ];
 
-export default function Sidebar({ onClose, theme, onToggleTheme, currentRole, onRoleChange }) {
+export default function Sidebar({ onClose, theme, onToggleTheme }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -72,7 +73,11 @@ export default function Sidebar({ onClose, theme, onToggleTheme, currentRole, on
   return (
     <aside className="rail" aria-label="Main navigation">
       <div className="logo">
-        <span className="wordmark">Sofsure</span>
+        <img
+          src={dark ? sofsureWhiteLogo : sofsureBlackLogo}
+          alt="Sofsure"
+          className="brand-logo"
+        />
         <small>HRMS</small>
         <button type="button" className="icon-btn rail-close" aria-label="Close menu" onClick={onClose}>
           <X {...ICON} />
@@ -124,18 +129,6 @@ export default function Sidebar({ onClose, theme, onToggleTheme, currentRole, on
           <LogOut {...ICON} size={18} />
           <span>Log out</span>
         </button>
-
-        {/* Client-side role simulation for testing HR, Admin, Manager and Employee permissions */}
-        <label className="role-switch">
-          <span>Role (simulation)</span>
-          <select value={currentRole} onChange={(event) => onRoleChange(event.target.value)}>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
     </aside>
   );

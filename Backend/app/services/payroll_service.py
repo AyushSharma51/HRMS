@@ -74,18 +74,22 @@ def number_to_words(number: int) -> str:
     return convert(number) or "Zero"
 
 
+
 def amount_in_words(amount: Decimal) -> str:
-    """Format an amount in Indian Rupees."""
+    """Convert an amount into Indian Rupees words."""
+
     amount = money(amount)
+
     rupees = int(amount)
     paise = int((amount - Decimal(rupees)) * 100)
 
-    result = f"Indian Rupee {number_to_words(rupees)}"
+    result = f"{number_to_words(rupees)} Rupees"
 
     if paise:
         result += f" and {number_to_words(paise)} Paise"
 
     return result + " Only"
+
 
 
 def calculate_payroll_totals(

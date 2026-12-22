@@ -16,15 +16,18 @@
 .rail .logo {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-height: var(--header);
   padding: 0 14px;
 }
 
-.rail .wordmark {
-  font: 800 29px/1 var(--font-head);
-  letter-spacing: -1.5px;
-  color: var(--ink);
+.rail .brand-logo {
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: 150px;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
 .rail .logo small {
@@ -156,28 +159,6 @@
 
 .light-switch[aria-pressed="true"] i::after {
   transform: translateX(11px);
-}
-
-/* Role simulation switch */
-.role-switch {
-  margin-top: 8px;
-  padding: 8px 10px;
-  gap: 4px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.role-switch select {
-  min-height: 32px;
-  padding: 5px 8px;
-  border-color: var(--line);
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--field);
 }
 
 @media (max-width: 1023px) {
