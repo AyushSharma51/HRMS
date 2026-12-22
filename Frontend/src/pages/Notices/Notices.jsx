@@ -27,10 +27,21 @@ const EMPTY = {
 
 const CATEGORY_TONE = { general: "info", policy: "off", event: "ok", urgent: "bad" };
 
+const toArray = (value, ...keys) => {
+  if (Array.isArray(value)) return value;
+  for (const key of keys) {
+    if (Array.isArray(value?.[key])) return value[key];
+  }
+  if (Array.isArray(value?.items)) return value.items;
+  if (Array.isArray(value?.data)) return value.data;
+  return [];
+};
+
 // Convert a backend timestamp into the local format <input type="datetime-local"> expects
 function toInputDate(value) {
   if (!value) return "";
   const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 }
@@ -48,7 +59,8 @@ export default function NoticesPage() {
   // Reload the list from the backend
   async function load() {
     try {
-      setNotices(await getNotices());
+      const data = await getNotices();
+      setNotices(toArray(data, "notices"));
     } catch (e) {
       setError(e.message);
     }
@@ -56,8 +68,12 @@ export default function NoticesPage() {
 
   // Fetch notices and employees when the page opens
   useEffect(() => {
-    getNotices().then(setNotices).catch((e) => setError(e.message));
-    getEmployees().then(setEmployees).catch((e) => setError(e.message));
+    getNotices()
+      .then((data) => setNotices(toArray(data, "notices")))
+      .catch((e) => setError(e.message));
+    getEmployees()
+      .then((data) => setEmployees(toArray(data, "employees")))
+      .catch((e) => setError(e.message));
   }, []);
 
   // Update one field of the form
