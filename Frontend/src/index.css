@@ -5,3 +5,12 @@
   padding: 0;
   text-align: left;
 }
+
+.app-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 14px;
+}
