@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
-
+from app.models.employee import Employee
 
 async def create_user(
     db: AsyncSession,
@@ -81,3 +81,25 @@ async def deactivate_user(
     await db.refresh(user)
 
     return user
+
+
+async def get_users_by_company(
+    db: AsyncSession,
+    company_id: int,
+) -> list[User]:
+    statement = (
+        select(User)
+        .join(
+            Employee,
+            User.employee_id == Employee.id,
+        )
+        .where(
+            Employee.company_id == company_id,
+            Employee.is_deleted.is_(False),
+            User.role == "employee",
+        )
+        .order_by(User.id)
+    )
+
+    result = await db.execute(statement)
+    return list(result.scalars().all())

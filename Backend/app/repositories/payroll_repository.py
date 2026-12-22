@@ -73,3 +73,27 @@ async def get_existing_employee_payroll(
 
     result = await db.scalar(statement)
     return result
+
+
+async def get_payroll_by_company(
+    db: AsyncSession,
+    company_id: int,
+) -> list[Payroll]:
+    statement = (
+        select(Payroll)
+        .join(
+            Employee,
+            Payroll.employee_id == Employee.id,
+        )
+        .where(
+            Employee.company_id == company_id,
+            Employee.is_deleted.is_(False),
+        )
+        .order_by(
+            Payroll.year.desc(),
+            Payroll.month.desc(),
+        )
+    )
+
+    result = await db.scalars(statement)
+    return list(result.all())
