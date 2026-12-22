@@ -22,7 +22,7 @@ import {
 import { PageHead } from "../../components/UI/UI";
 import { ICON } from "../../utils/icons";
 import "./Notices.css";
-
+ 
 // Starting values for a new notice
 const EMPTY = {
   title: "",
@@ -35,9 +35,9 @@ const EMPTY = {
   is_important: false,
   is_pinned: false,
 };
-
+ 
 const CATEGORY_TONE = { general: "info", policy: "off", event: "ok", urgent: "bad" };
-
+ 
 const toArray = (value, ...keys) => {
   if (Array.isArray(value)) return value;
   for (const key of keys) {
@@ -47,7 +47,7 @@ const toArray = (value, ...keys) => {
   if (Array.isArray(value?.data)) return value.data;
   return [];
 };
-
+ 
 // Convert a backend timestamp into the local format <input type="datetime-local"> expects
 function toInputDate(value) {
   if (!value) return "";
@@ -56,7 +56,7 @@ function toInputDate(value) {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 }
-
+ 
 export default function NoticesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -77,7 +77,7 @@ export default function NoticesPage() {
   const [form, setForm] = useState(null); // null means the form is closed
   const [editingId, setEditingId] = useState(null); // null means we are creating
   const [saving, setSaving] = useState(false);
-
+ 
   // Server-side filters, sorting, and pagination state
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
@@ -88,7 +88,7 @@ export default function NoticesPage() {
   const [sortOrder, setSortOrder] = useState("desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
+ 
   // Reload the list from the backend
   const load = useCallback(async () => {
     try {
@@ -116,29 +116,29 @@ export default function NoticesPage() {
       setError(e.message);
     }
   }, [audienceType, category, isImportant, isPinned, page, pageSize, search, sortBy, sortOrder]);
-
+ 
   // Fetch notices when query state changes, and employees once on mount
   useEffect(() => {
     load();
   }, [load]);
-
+ 
  useEffect(() => {
   if (!isAdminOrHR) return;
-
+ 
   getEmployees()
     .then((data) => setEmployees(toArray(data, "employees")))
     .catch((e) => setError(e.message));
 }, [isAdminOrHR]);
-
+ 
   // Update one field of the form
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
-
+ 
   function openCreate() {
     setError("");
     setEditingId(null);
     setForm(EMPTY);
   }
-
+ 
   function openEdit(n) {
     setError("");
     setEditingId(n.id);
@@ -154,12 +154,12 @@ export default function NoticesPage() {
       is_pinned: n.is_pinned,
     });
   }
-
+ 
   async function save(e) {
     e.preventDefault();
     setSaving(true);
     setError("");
-
+ 
     // Shape the form values the way the API expects
     const data = {
       ...form,
@@ -167,7 +167,7 @@ export default function NoticesPage() {
       employee_id: form.audience_type === "individual" ? Number(form.employee_id) : null,
       scheduled_at: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null,
     };
-
+ 
     try {
       if (editingId === null) await createNotice(data);
       else await updateNotice(editingId, data);
@@ -179,7 +179,7 @@ export default function NoticesPage() {
       setSaving(false);
     }
   }
-
+ 
   async function remove(n) {
     if (!window.confirm(`Delete "${n.title}"?`)) return;
     setError("");
@@ -190,7 +190,7 @@ export default function NoticesPage() {
       setError(err.message);
     }
   }
-
+ 
   return (
     <>
       <PageHead
@@ -205,33 +205,33 @@ export default function NoticesPage() {
           )
         }
       />
-
+ 
       {error && (
         <p className="alert error" role="alert">
           {error}
         </p>
       )}
-
+ 
       {form ? (
         // Create / edit form
         <form className="card notice-form" onSubmit={save}>
           <div className="card-head">
             <h2>{editingId === null ? "New notice" : "Edit notice"}</h2>
           </div>
-
+ 
           <div className="form-grid">
             <label className="full">
               Title
               <input required minLength={2} maxLength={200} value={form.title}
                 onChange={(e) => set("title", e.target.value)} />
             </label>
-
+ 
             <label className="full">
               Message
               <textarea required rows={5} value={form.body}
                 onChange={(e) => set("body", e.target.value)} />
             </label>
-
+ 
             <label>
               Category
               <select value={form.category} onChange={(e) => set("category", e.target.value)}>
@@ -241,7 +241,7 @@ export default function NoticesPage() {
                 <option value="urgent">Urgent</option>
               </select>
             </label>
-
+ 
             <label>
               Audience
               <select value={form.audience_type}
@@ -250,7 +250,7 @@ export default function NoticesPage() {
                 <option value="individual">One employee</option>
               </select>
             </label>
-
+ 
             {form.audience_type === "individual" && (
               <label className="full">
                 Employee
@@ -265,32 +265,32 @@ export default function NoticesPage() {
                 </select>
               </label>
             )}
-
+ 
             <label>
               Attachment link (optional)
               <input maxLength={500} value={form.attachment_url}
                 onChange={(e) => set("attachment_url", e.target.value)} />
             </label>
-
+ 
             <label>
               Schedule for (leave empty to publish now)
               <input type="datetime-local" value={form.scheduled_at}
                 onChange={(e) => set("scheduled_at", e.target.value)} />
             </label>
-
+ 
             <label className="check">
               <input type="checkbox" checked={form.is_important}
                 onChange={(e) => set("is_important", e.target.checked)} />
               Mark as important
             </label>
-
+ 
             <label className="check">
               <input type="checkbox" checked={form.is_pinned}
                 onChange={(e) => set("is_pinned", e.target.checked)} />
               Pin to top
             </label>
           </div>
-
+ 
           <div className="modal-foot">
             <button type="button" className="btn" onClick={() => setForm(null)}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={saving}>
@@ -314,7 +314,7 @@ export default function NoticesPage() {
                 }}
               />
             </div>
-
+ 
             <select
               aria-label="Filter by category"
               value={category}
@@ -329,7 +329,7 @@ export default function NoticesPage() {
               <option value="event">Event</option>
               <option value="urgent">Urgent</option>
             </select>
-
+ 
             <select
               aria-label="Filter by audience"
               value={audienceType}
@@ -341,7 +341,7 @@ export default function NoticesPage() {
               <option value="all">All audiences</option>
               <option value="individual">One employee</option>
             </select>
-
+ 
             <label className="check">
               <input
                 type="checkbox"
@@ -353,7 +353,7 @@ export default function NoticesPage() {
               />
               Important
             </label>
-
+ 
             <label className="check">
               <input
                 type="checkbox"
@@ -365,7 +365,7 @@ export default function NoticesPage() {
               />
               Pinned
             </label>
-
+ 
             <select
               aria-label="Sort by"
               value={sortBy}
@@ -380,7 +380,7 @@ export default function NoticesPage() {
               <option value="is_important">Sort: Importance</option>
               <option value="is_pinned">Sort: Pinned</option>
             </select>
-
+ 
             <select
               aria-label="Sort order"
               value={sortOrder}
@@ -392,7 +392,7 @@ export default function NoticesPage() {
               <option value="desc">Descending</option>
               <option value="asc">Ascending</option>
             </select>
-
+ 
             <select
               aria-label="Items per page"
               value={pageSize}
@@ -407,7 +407,7 @@ export default function NoticesPage() {
               <option value={50}>50 / page</option>
             </select>
           </div>
-
+ 
           {notices.length === 0 ? (
             <div className="card empty-card">
               <span className="symbol">
@@ -461,7 +461,7 @@ export default function NoticesPage() {
                   );
                 })}
               </ul>
-
+ 
               <div className="card between wrap" style={{ marginTop: 12 }}>
                 <small>
                   Page {pagination.page} of {Math.max(1, pagination.total_pages)} ({pagination.total} total)
@@ -492,3 +492,4 @@ export default function NoticesPage() {
     </>
   );
 }
+ 

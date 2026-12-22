@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -16,7 +17,6 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "./auth/AuthContext";
-import { ROLES } from "../data/employeesData";
 import { ICON } from "../utils/icons";
 import "./Sidebar.css";
 
@@ -38,7 +38,7 @@ const NAV = [
   { to: "/profile", icon: CircleUserRound, label: "My profile" },
 ];
 
-export default function Sidebar({ onClose, theme, onToggleTheme, currentRole, onRoleChange }) {
+export default function Sidebar({ onClose, theme, onToggleTheme }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -124,18 +124,6 @@ export default function Sidebar({ onClose, theme, onToggleTheme, currentRole, on
           <LogOut {...ICON} size={18} />
           <span>Log out</span>
         </button>
-
-        {/* Client-side role simulation for testing HR, Admin, Manager and Employee permissions */}
-        <label className="role-switch">
-          <span>Role (simulation)</span>
-          <select value={currentRole} onChange={(event) => onRoleChange(event.target.value)}>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
     </aside>
   );

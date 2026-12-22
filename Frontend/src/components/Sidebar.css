@@ -1,4 +1,5 @@
-/* Desktop navigation rail; becomes an off-canvas drawer at <= 1023px. */
+
+ /* Desktop navigation rail; becomes an off-canvas drawer at <= 1023px. */
 
 .rail {
   position: fixed;
@@ -156,28 +157,6 @@
 
 .light-switch[aria-pressed="true"] i::after {
   transform: translateX(11px);
-}
-
-/* Role simulation switch */
-.role-switch {
-  margin-top: 8px;
-  padding: 8px 10px;
-  gap: 4px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.role-switch select {
-  min-height: 32px;
-  padding: 5px 8px;
-  border-color: var(--line);
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--field);
 }
 
 @media (max-width: 1023px) {
