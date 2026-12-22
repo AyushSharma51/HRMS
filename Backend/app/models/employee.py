@@ -168,10 +168,11 @@ class Employee(Base):
     )
 
     payrolls: Mapped[list["Payroll"]] = relationship(
-    "Payroll",
-    back_populates="employee",
-    cascade="all, delete-orphan",
+        "Payroll",
+        back_populates="employee",
+        cascade="all, delete-orphan",
     )
+
     attendance_records: Mapped[list["AttendanceRecord"]] = relationship(
         "AttendanceRecord",
         back_populates="employee",
@@ -183,6 +184,8 @@ class Employee(Base):
         back_populates="employee",
         cascade="all, delete-orphan",
     )
+
+
 
     user: Mapped["User | None"] = relationship(
         "User",

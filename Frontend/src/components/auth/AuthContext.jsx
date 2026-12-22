@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useCallback,
@@ -49,11 +48,13 @@ export function AuthProvider({ children }) {
           }
         }
       } catch (error) {
-        // Token is invalid, expired, or the session cannot be verified.
-        clearToken();
+        const status = error?.response?.status;
 
-        if (!cancelled) {
-          setUser(null);
+        if (status === 401 || status === 403) {
+          clearToken();
+          if (!cancelled) {
+            setUser(null);
+          }
         }
       } finally {
         if (!cancelled) {
