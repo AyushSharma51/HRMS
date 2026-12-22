@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field, model_validator   
 
 
 class AttendanceCreate(BaseModel):
@@ -31,14 +31,38 @@ class AttendanceUpdate(BaseModel):
     remarks: str | None = Field(default=None, max_length=500)
 
 
+class EmployeeBrief(BaseModel):
+    id: int
+    employee_code: str
+    first_name: str
+    last_name: str
+    employment_type: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class AttendanceResponse(BaseModel):
-    # TODO: one field per column of attendance_records (see the list below)
     id: int
     employee_id: int
     work_date: date
-    ...
-    model_config = ConfigDict(from_attributes=True)
+    check_in_at: datetime | None
+    check_out_at: datetime | None
+    status: str
+    work_mode: str
+    total_minutes: int | None
+    overtime_minutes: int
+    source: str
+    remarks: str | None
+    created_at: datetime
+    updated_at: datetime
+    employee: EmployeeBrief | None = None
 
+    @computed_field
+    @property
+    def total_hours(self) -> float:
+        return round((self.total_minutes or 0) / 60, 2)
+
+    model_config = ConfigDict(from_attributes=True)
 
 class CorrectionCreate(BaseModel):
     work_date: date
@@ -59,8 +83,20 @@ class CorrectionDecision(BaseModel):
 
 
 class CorrectionResponse(BaseModel):
-    # TODO: one field per column of attendance_corrections
-    ...
+    id: int
+    employee_id: int
+    attendance_id: int | None
+    work_date: date
+    requested_check_in_at: datetime | None
+    requested_check_out_at: datetime | None
+    reason: str
+    status: str
+    reviewed_by_id: int | None
+    reviewed_at: datetime | None
+    review_note: str | None
+    created_at: datetime
+    updated_at: datetime
+
     model_config = ConfigDict(from_attributes=True)
 
 
