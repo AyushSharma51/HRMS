@@ -81,6 +81,10 @@ async def get_payroll_records(
     company_id: int | None = None,
     month: int | None = None,
     year: int | None = None,
+    from_month: int | None = None,
+    from_year: int | None = None,
+    to_month: int | None = None,
+    to_year: int | None = None,
     search: str | None = None,
     min_net_payable: float | None = None,
     max_net_payable: float | None = None,
@@ -135,6 +139,30 @@ async def get_payroll_records(
 
     if year is not None:
         query = query.where(Payroll.year == year)
+
+    # Month/year range filter (inclusive)
+    if (
+        from_month is not None
+        and from_year is not None
+        and to_month is not None
+        and to_year is not None
+    ):
+        query = query.where(
+            or_(
+                Payroll.year > from_year,
+                (
+                    (Payroll.year == from_year)
+                    & (Payroll.month >= from_month)
+                ),
+            ),
+            or_(
+                Payroll.year < to_year,
+                (
+                    (Payroll.year == to_year)
+                    & (Payroll.month <= to_month)
+                ),
+            ),
+        )
 
     if search:
         search_term = f"%{search.strip()}%"

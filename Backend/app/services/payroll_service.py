@@ -74,18 +74,22 @@ def number_to_words(number: int) -> str:
     return convert(number) or "Zero"
 
 
+
 def amount_in_words(amount: Decimal) -> str:
-    """Format an amount in Indian Rupees."""
+    """Convert an amount into Indian Rupees words."""
+
     amount = money(amount)
+
     rupees = int(amount)
     paise = int((amount - Decimal(rupees)) * 100)
 
-    result = f"Indian Rupee {number_to_words(rupees)}"
+    result = f"{number_to_words(rupees)} Rupees"
 
     if paise:
         result += f" and {number_to_words(paise)} Paise"
 
     return result + " Only"
+
 
 
 def calculate_payroll_totals(
@@ -234,6 +238,10 @@ async def get_payroll_records(
     employee_id: int | None = None,
     month: int | None = None,
     year: int | None = None,
+    from_month: int | None = None,
+    from_year: int | None = None,
+    to_month: int | None = None,
+    to_year: int | None = None,
     search: str | None = None,
     min_net_payable: Decimal | None = None,
     max_net_payable: Decimal | None = None,
@@ -293,6 +301,10 @@ async def get_payroll_records(
         company_id=company_id,
         month=month,
         year=year,
+        from_month=from_month,
+        from_year=from_year,
+        to_month=to_month,
+        to_year=to_year,
         search=search,
         min_net_payable=min_net_payable,
         max_net_payable=max_net_payable,
