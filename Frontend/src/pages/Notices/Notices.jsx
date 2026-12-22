@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../components/auth/AuthContext";
 import {
   ChevronLeft,
   ChevronRight,
@@ -58,6 +59,9 @@ function toInputDate(value) {
 
 export default function NoticesPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdminOrHR =
+    user?.role === "admin" || user?.role === "hr";
   const onHome = () => navigate("/");
   const [notices, setNotices] = useState([]);
   const [pagination, setPagination] = useState({
@@ -118,11 +122,13 @@ export default function NoticesPage() {
     load();
   }, [load]);
 
-  useEffect(() => {
-    getEmployees()
-      .then((data) => setEmployees(toArray(data, "employees")))
-      .catch((e) => setError(e.message));
-  }, []);
+ useEffect(() => {
+  if (!isAdminOrHR) return;
+
+  getEmployees()
+    .then((data) => setEmployees(toArray(data, "employees")))
+    .catch((e) => setError(e.message));
+}, [isAdminOrHR]);
 
   // Update one field of the form
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
@@ -192,7 +198,7 @@ export default function NoticesPage() {
         crumb="Notices"
         onHome={onHome}
         actions={
-          !form && (
+          isAdminOrHR && !form && (
             <button type="button" className="btn-primary" onClick={openCreate}>
               <Plus {...ICON} size={17} /> New notice
             </button>
@@ -432,14 +438,16 @@ export default function NoticesPage() {
                             </span>
                           )}
                         </div>
-                        <div className="notice-actions">
-                          <button type="button" className="icon-btn" aria-label={`Edit ${n.title}`} onClick={() => openEdit(n)}>
-                            <Pencil {...ICON} size={17} />
-                          </button>
-                          <button type="button" className="icon-btn danger" aria-label={`Delete ${n.title}`} onClick={() => remove(n)}>
-                            <Trash2 {...ICON} size={17} />
-                          </button>
-                        </div>
+                        {isAdminOrHR && (
+                          <div className="notice-actions">
+                            <button type="button" className="icon-btn" aria-label={`Edit ${n.title}`} onClick={() => openEdit(n)}>
+                              <Pencil {...ICON} size={17} />
+                            </button>
+                            <button type="button" className="icon-btn danger" aria-label={`Delete ${n.title}`} onClick={() => remove(n)}>
+                              <Trash2 {...ICON} size={17} />
+                            </button>
+                          </div>
+                          )}
                       </div>
                       <h2>{n.title}</h2>
                       <p>{n.body}</p>
