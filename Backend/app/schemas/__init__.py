@@ -21,6 +21,19 @@ from app.schemas.employee_document import (
     EmployeeDocumentResponse,
 )
 
+from app.schemas.attendance import (
+    AttendanceCreate,
+    AttendanceUpdate,
+    AttendanceResponse,
+    CorrectionCreate,
+    CorrectionDecision,
+    CorrectionResponse,
+    AttendanceSummary,
+    AttendanceDashboard,
+)
+
+from app.schemas.holiday import HolidayCreate, HolidayUpdate, HolidayResponse
+
 __all__ = [
     "CompanyCreate",
     "CompanyUpdate",

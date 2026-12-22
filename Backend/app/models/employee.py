@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from app.models.company import Company
     from app.models.designation import Designation
     from app.models.user import User
+    from app.models.attendance import AttendanceCorrection, AttendanceRecord
 
 
 class Employee(Base):
@@ -171,6 +172,21 @@ class Employee(Base):
         back_populates="employee",
         cascade="all, delete-orphan",
     )
+
+    attendance_records: Mapped[list["AttendanceRecord"]] = relationship(
+        "AttendanceRecord",
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
+
+    attendance_corrections: Mapped[list["AttendanceCorrection"]] = relationship(
+        "AttendanceCorrection",
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
+
+
+
     user: Mapped["User | None"] = relationship(
         "User",
         back_populates="employee",
