@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -16,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 
+import sofsureBlackLogo from "../assets/images/sofsure-black-logo.PNG";
+import sofsureWhiteLogo from "../assets/images/sofsure-white-logo.PNG";
 import { useAuth } from "./auth/AuthContext";
 import { ICON } from "../utils/icons";
 import "./Sidebar.css";
@@ -72,7 +73,11 @@ export default function Sidebar({ onClose, theme, onToggleTheme }) {
   return (
     <aside className="rail" aria-label="Main navigation">
       <div className="logo">
-        <span className="wordmark">Sofsure</span>
+        <img
+          src={dark ? sofsureWhiteLogo : sofsureBlackLogo}
+          alt="Sofsure"
+          className="brand-logo"
+        />
         <small>HRMS</small>
         <button type="button" className="icon-btn rail-close" aria-label="Close menu" onClick={onClose}>
           <X {...ICON} />

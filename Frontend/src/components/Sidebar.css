@@ -1,5 +1,4 @@
-
- /* Desktop navigation rail; becomes an off-canvas drawer at <= 1023px. */
+/* Desktop navigation rail; becomes an off-canvas drawer at <= 1023px. */
 
 .rail {
   position: fixed;
@@ -17,15 +16,18 @@
 .rail .logo {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-height: var(--header);
   padding: 0 14px;
 }
 
-.rail .wordmark {
-  font: 800 29px/1 var(--font-head);
-  letter-spacing: -1.5px;
-  color: var(--ink);
+.rail .brand-logo {
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: 150px;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
 .rail .logo small {
