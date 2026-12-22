@@ -15,8 +15,15 @@ import Logout from "./pages/Logout/Logout";
 
 function RequireAuth({ children }) {
   const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return <main className="app-loading">Loading your workspace…</main>;
-  return isAuthenticated ? children : <Navigate to="/login" replace />;
+  const hasToken = Boolean(window.localStorage.getItem("sofsure_hrms_token"));
+
+  if (isLoading && !hasToken) {
+    return <main className="app-loading">Loading your workspace…</main>;
+  }
+  if (!isLoading && !isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
 }
 
 function AppRoutes() {
