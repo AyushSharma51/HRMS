@@ -119,3 +119,9 @@ class AttendanceDashboard(BaseModel):
     on_leave: int = 0
     not_checked_in: int = 0
     average_minutes: float = 0
+
+class AttendanceList(BaseModel):
+    items: list[AttendanceResponse]
+    total: int
+    offset: int
+    limit: int
