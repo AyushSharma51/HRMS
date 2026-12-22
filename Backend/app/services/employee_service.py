@@ -1,18 +1,27 @@
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories import (
-    company_repository,
-    designation_repository,
-    employee_repository,
+from app.core.permissions import Role
+from app.core.access_control import (
+    check_company_access,
+    check_employee_access,
+    get_user_company_id,
 )
+from app.models import Company, Designation, Employee
+from app.models.user import User
+from app.repositories import employee_repository
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
+from app.services.storage_service import storage_service
 
 
 async def generate_employee_code(
     db: AsyncSession,
-    company_code: str
+    company_code: str,
+    company_id: int,
 ) -> str:
-    employees = await employee_repository.get_all_employees(db)
+    employees = await employee_repository.get_employees_by_company(
+        db, company_id
+    )
 
     existing_numbers = []
 
@@ -30,21 +39,32 @@ async def generate_employee_code(
 
 async def create_employee(
     db: AsyncSession,
-    employee_data: EmployeeCreate
+    employee_data: EmployeeCreate,
+    current_user: User,
 ):
-    company = await company_repository.get_company_by_id(
-        db, employee_data.company_id
+    await check_company_access(
+        db, current_user, employee_data.company_id
     )
 
-    if not company:
+    company_result = await db.execute(
+        select(Company).where(
+            Company.id == employee_data.company_id
+        )
+    )
+    company = company_result.scalar_one_or_none()
+
+    if company is None:
         raise ValueError("Company not found.")
 
     if employee_data.designation_id is not None:
-        designation = await designation_repository.get_designation_by_id(
-            db, employee_data.designation_id
+        designation_result = await db.execute(
+            select(Designation).where(
+                Designation.id == employee_data.designation_id
+            )
         )
+        designation = designation_result.scalar_one_or_none()
 
-        if not designation:
+        if designation is None:
             raise ValueError("Designation not found.")
 
         if designation.company_id != company.id:
@@ -57,7 +77,7 @@ async def create_employee(
             db, employee_data.reporting_manager_id
         )
 
-        if not manager:
+        if manager is None:
             raise ValueError("Reporting manager not found.")
 
         if manager.company_id != company.id:
@@ -68,7 +88,9 @@ async def create_employee(
     data = employee_data.model_dump()
 
     data["employee_code"] = await generate_employee_code(
-        db, company.code
+        db,
+        company.code,
+        company.id,
     )
 
     return await employee_repository.create_employee(db, data)
@@ -76,8 +98,25 @@ async def create_employee(
 
 async def get_employees(
     db: AsyncSession,
-    company_id: int | None = None
+    current_user: User,
+    company_id: int | None = None,
 ):
+    if current_user.role == Role.EMPLOYEE.value:
+        employee = await check_employee_access(
+            db, current_user, current_user.employee_id
+        )
+        return [employee]
+
+    if current_user.role == Role.HR.value:
+        own_company_id = await get_user_company_id(db, current_user)
+
+        if company_id is not None and company_id != own_company_id:
+            raise PermissionError(
+                "You cannot access employees from another company."
+            )
+
+        company_id = own_company_id
+
     if company_id is not None:
         return await employee_repository.get_active_employees_by_company(
             db, company_id
@@ -88,48 +127,60 @@ async def get_employees(
 
 async def get_employee(
     db: AsyncSession,
-    employee_id: int
+    employee_id: int,
+    current_user: User,
 ):
-    employee = await employee_repository.get_employee_by_id(
-        db, employee_id
+    return await check_employee_access(
+        db, current_user, employee_id
     )
-
-    if not employee or employee.is_deleted:
-        raise ValueError("Employee not found.")
-
-    return employee
 
 
 async def update_employee(
     db: AsyncSession,
     employee_id: int,
-    employee_data: EmployeeUpdate
+    employee_data: EmployeeUpdate,
+    current_user: User,
 ):
-    employee = await get_employee(db, employee_id)
+    employee = await check_employee_access(
+        db, current_user, employee_id
+    )
 
     update_data = employee_data.model_dump(exclude_unset=True)
 
+    if not update_data:
+        raise ValueError("No update fields provided.")
+
     new_company_id = update_data.get(
-        "company_id", employee.company_id
+        "company_id",
+        employee.company_id,
     )
 
-    company = await company_repository.get_company_by_id(
-        db, new_company_id
+    await check_company_access(
+        db, current_user, new_company_id
     )
 
-    if not company:
+    company_result = await db.execute(
+        select(Company).where(Company.id == new_company_id)
+    )
+    company = company_result.scalar_one_or_none()
+
+    if company is None:
         raise ValueError("Company not found.")
 
     designation_id = update_data.get(
-        "designation_id", employee.designation_id
+        "designation_id",
+        employee.designation_id,
     )
 
     if designation_id is not None:
-        designation = await designation_repository.get_designation_by_id(
-            db, designation_id
+        designation_result = await db.execute(
+            select(Designation).where(
+                Designation.id == designation_id
+            )
         )
+        designation = designation_result.scalar_one_or_none()
 
-        if not designation:
+        if designation is None:
             raise ValueError("Designation not found.")
 
         if designation.company_id != new_company_id:
@@ -138,7 +189,8 @@ async def update_employee(
             )
 
     manager_id = update_data.get(
-        "reporting_manager_id", employee.reporting_manager_id
+        "reporting_manager_id",
+        employee.reporting_manager_id,
     )
 
     if manager_id is not None:
@@ -151,7 +203,7 @@ async def update_employee(
             db, manager_id
         )
 
-        if not manager:
+        if manager is None:
             raise ValueError("Reporting manager not found.")
 
         if manager.company_id != new_company_id:
@@ -166,9 +218,12 @@ async def update_employee(
 
 async def delete_employee(
     db: AsyncSession,
-    employee_id: int
+    employee_id: int,
+    current_user: User,
 ):
-    employee = await get_employee(db, employee_id)
+    employee = await check_employee_access(
+        db, current_user, employee_id
+    )
 
     return await employee_repository.soft_delete_employee(
         db, employee
@@ -177,8 +232,19 @@ async def delete_employee(
 
 async def get_deleted_employees(
     db: AsyncSession,
-    company_id: int | None = None
+    current_user: User,
+    company_id: int | None = None,
 ):
+    if current_user.role == Role.HR.value:
+        own_company_id = await get_user_company_id(db, current_user)
+
+        if company_id is not None and company_id != own_company_id:
+            raise PermissionError(
+                "You cannot access employees from another company."
+            )
+
+        company_id = own_company_id
+
     return await employee_repository.get_deleted_employees(
         db, company_id
     )
@@ -186,15 +252,110 @@ async def get_deleted_employees(
 
 async def restore_employee(
     db: AsyncSession,
-    employee_id: int
+    employee_id: int,
+    current_user: User,
 ):
     employee = await employee_repository.get_deleted_employee_by_id(
         db, employee_id
     )
 
-    if not employee:
+    if employee is None:
         raise ValueError("Deleted employee not found.")
+
+    await check_company_access(
+        db, current_user, employee.company_id
+    )
 
     return await employee_repository.restore_employee(
         db, employee
     )
+
+
+async def upload_employee_photo(
+    db: AsyncSession,
+    employee_id: int,
+    content: bytes,
+    content_type: str,
+    current_user: User,
+):
+    employee = await check_employee_access(
+        db, current_user, employee_id
+    )
+
+    new_path = await storage_service.upload_employee_photo(
+        company_id=employee.company_id,
+        employee_id=employee.id,
+        content=content,
+        content_type=content_type,
+    )
+
+    old_path = employee.profile_photo_path
+
+    try:
+        employee.profile_photo_path = new_path
+        await db.commit()
+        await db.refresh(employee)
+
+    except Exception:
+        await db.rollback()
+
+        try:
+            await storage_service.delete_employee_photo(new_path)
+        except Exception:
+            pass
+
+        raise
+
+    if old_path:
+        try:
+            await storage_service.delete_employee_photo(old_path)
+        except Exception:
+            # New photo is saved; old object cleanup can be retried.
+            pass
+
+    return employee
+
+
+async def get_employee_photo_url(
+    db: AsyncSession,
+    employee_id: int,
+    current_user: User,
+):
+    employee = await check_employee_access(
+        db, current_user, employee_id
+    )
+
+    if not employee.profile_photo_path:
+        raise ValueError("Employee has no profile photo.")
+
+    return await storage_service.create_signed_url(
+        employee.profile_photo_path
+    )
+
+
+async def delete_employee_photo(
+    db: AsyncSession,
+    employee_id: int,
+    current_user: User,
+):
+    employee = await check_employee_access(
+        db, current_user, employee_id
+    )
+
+    if not employee.profile_photo_path:
+        raise ValueError("Employee has no profile photo.")
+
+    old_path = employee.profile_photo_path
+
+    employee.profile_photo_path = None
+    await db.commit()
+    await db.refresh(employee)
+
+    try:
+        await storage_service.delete_employee_photo(old_path)
+    except Exception as error:
+        raise RuntimeError(
+            "Photo reference was removed, but storage cleanup failed."
+        ) from error
+
+    return employee
