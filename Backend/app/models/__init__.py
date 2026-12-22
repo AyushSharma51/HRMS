@@ -4,7 +4,8 @@ from app.models.employee import Employee
 from app.models.payroll import Payroll
 from app.models.notice import Notice
 from app.models.user import User
-
+from app.models.attendance import AttendanceCorrection, AttendanceRecord
+from app.models.holiday import Holiday
 
 __all__ = [
     "Company",
@@ -13,6 +14,9 @@ __all__ = [
     "Payroll",
     "Notice",
     "User",
+    "AttendanceCorrection",
+    "AttendanceRecord",
+    "Holiday",
 ]
     
 
