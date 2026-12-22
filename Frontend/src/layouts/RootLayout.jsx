@@ -8,6 +8,8 @@ import { INITIAL_EMPLOYEES } from "../data/employeesData";
 import useHolidays from "../hooks/useHolidays";
 import "./RootLayout.css";
 
+import { getEmployee } from "../api/records";
+
 // Signed-in app shell: fixed rail on desktop, drawer with overlay at <= 1023px.
 // Shared page state is passed to routed pages through the Outlet context.
 export default function RootLayout() {
@@ -15,7 +17,34 @@ export default function RootLayout() {
   const [theme, setTheme] = useState("light");
   const [navOpen, setNavOpen] = useState(false);
   const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
-  const [currentRole, setCurrentRole] = useState("HR");
+  const currentRole = user?.role || "employee";
+  const [employeeProfile, setEmployeeProfile] = useState(null);
+
+useEffect(() => {
+  let cancelled = false;
+
+  if (!user?.employee_id) {
+    setEmployeeProfile(null);
+    return;
+  }
+
+  getEmployee(user.employee_id)
+    .then((data) => {
+      if (!cancelled) {
+        setEmployeeProfile(data);
+      }
+    })
+    .catch((error) => {
+      console.error("Failed to load employee profile:", error);
+      if (!cancelled) {
+        setEmployeeProfile(null);
+      }
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [user?.employee_id]);
   // Selected attendance chart range (shared by Home and Attendance)
   const [range, setRange] = useState("6 month");
   const { holidays, loadingHolidays, holidayError } = useHolidays();
@@ -27,10 +56,19 @@ export default function RootLayout() {
   }, [pathname]);
 
   const activeUser = useMemo(() => {
-    const demoUser = employees.find((employee) => employee.role === currentRole) || employees[0];
-    const fullName = user?.full_name || user?.fullName || user?.name || demoUser.fullName;
-    return { ...demoUser, fullName, id: user?.employee_id || user?.id || demoUser.id };
-  }, [employees, currentRole, user]);
+  const demoUser = employees[0];
+
+  const fullName = employeeProfile
+    ? `${employeeProfile.first_name} ${employeeProfile.last_name}`.trim()
+    : user?.email || "Loading profile...";
+
+  return {
+    ...demoUser,
+    fullName,
+    id: employeeProfile?.id || user?.employee_id || user?.id || "—",
+    role: currentRole,
+  };
+}, [employees, employeeProfile, user, currentRole]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -53,7 +91,6 @@ export default function RootLayout() {
         theme={theme}
         onToggleTheme={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
         currentRole={currentRole}
-        onRoleChange={setCurrentRole}
       />
       <div className="frame">
         <Header onOpenMenu={() => setNavOpen(true)} activeUser={activeUser} currentRole={currentRole} />
