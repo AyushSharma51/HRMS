@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -97,7 +96,6 @@ async def get_payroll_records(
         sort_order=sort_order,
     )
 
-    # Employees receive the restricted response schema.
     if current_user.role == Role.EMPLOYEE.value:
         result["items"] = [
             EmployeePayrollResponse.model_validate(item)
@@ -109,7 +107,7 @@ async def get_payroll_records(
 
 @router.get(
     "/employee/{employee_id}",
-    response_model=list[PayrollResponse],
+    response_model=list[PayrollResponse | EmployeePayrollResponse],
     summary="Get employee payroll history",
     description=(
         "Retrieve all payroll records for a specific employee. "
@@ -138,38 +136,40 @@ async def get_employee_payroll(
 
 
 @router.get(
-    "/period/{year}/{month}",
-    response_model=list[PayrollResponse],
-    summary="Get payroll by period",
+    "/period",
+    response_model=list[PayrollResponse | EmployeePayrollResponse],
+    summary="Get payroll by period range",
     description=(
-        "Retrieve payroll records for a particular month and year. "
+        "Retrieve payroll records between two month/year periods. "
         "Admin can view all companies, HR can view their company, "
         "and employees can view only their own records."
     ),
 )
 async def get_payroll_by_period(
-    year: int,
-    month: int,
+    from_month: int = Query(..., ge=1, le=12),
+    from_year: int = Query(..., ge=2000),
+    to_month: int = Query(..., ge=1, le=12),
+    to_year: int = Query(..., ge=2000),
+
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    if year < 2000:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid year.",
-        )
+    start_period = (from_year, from_month)
+    end_period = (to_year, to_month)
 
-    if month < 1 or month > 12:
+    if start_period > end_period:
         raise HTTPException(
-            status_code=400,
-            detail="Month must be between 1 and 12.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Start period cannot be later than end period.",
         )
 
     result = await payroll_service.get_payroll_records(
         db,
         current_user,
-        year=year,
-        month=month,
+        from_month=from_month,
+        from_year=from_year,
+        to_month=to_month,
+        to_year=to_year,
         page=1,
         page_size=100,
     )
@@ -187,7 +187,7 @@ async def get_payroll_by_period(
 
 @router.get(
     "/{payroll_id}",
-    response_model=PayrollResponse,
+    response_model=PayrollResponse | EmployeePayrollResponse,
     summary="Get payroll by ID",
     description=(
         "Retrieve a single payslip by its payroll ID. "
