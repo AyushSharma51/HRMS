@@ -1,5 +1,7 @@
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.employee import Employee
 from app.models.payroll import Payroll
@@ -9,7 +11,7 @@ async def create_payroll(
     db: AsyncSession,
     payroll: Payroll,
 ) -> Payroll:
-    """Create and save a payroll record."""
+    """Save a payroll record to the database."""
 
     try:
         db.add(payroll)
@@ -45,11 +47,18 @@ async def get_employee_by_id(
     db: AsyncSession,
     employee_id: int,
 ) -> Employee | None:
-    """Retrieve an active employee by ID."""
+    """Retrieve an active employee with company and designation."""
 
-    query = select(Employee).where(
-        Employee.id == employee_id,
-        Employee.is_deleted.is_(False),
+    query = (
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(
+            Employee.id == employee_id,
+            Employee.is_deleted.is_(False),
+        )
     )
 
     result = await db.execute(query)
@@ -86,21 +95,15 @@ async def get_payroll_records(
     to_month: int | None = None,
     to_year: int | None = None,
     search: str | None = None,
-    min_net_payable: float | None = None,
-    max_net_payable: float | None = None,
+    min_net_payable: Decimal | None = None,
+    max_net_payable: Decimal | None = None,
     sort_by: str = "created_at",
     sort_order: str = "desc",
     page: int = 1,
     page_size: int = 10,
 ) -> tuple[list[Payroll], int]:
-    """
-    Retrieve filtered and paginated payroll records.
+    """Retrieve filtered and paginated payroll records."""
 
-    Returns:
-        Tuple containing payroll records and total matching count.
-    """
-
-    # Allowed sorting fields
     sort_columns = {
         "id": Payroll.id,
         "employee_id": Payroll.employee_id,
@@ -120,14 +123,15 @@ async def get_payroll_records(
     if sort_order not in {"asc", "desc"}:
         raise ValueError("sort_order must be 'asc' or 'desc'")
 
-    # Base query
+    if page < 1 or page_size < 1:
+        raise ValueError("Page and page_size must be greater than zero.")
+
     query = (
         select(Payroll)
         .join(Employee, Payroll.employee_id == Employee.id)
         .where(Employee.is_deleted.is_(False))
     )
 
-    # Filters
     if employee_id is not None:
         query = query.where(Payroll.employee_id == employee_id)
 
@@ -140,7 +144,7 @@ async def get_payroll_records(
     if year is not None:
         query = query.where(Payroll.year == year)
 
-    # Month/year range filter (inclusive)
+    # Inclusive month/year range.
     if (
         from_month is not None
         and from_year is not None
@@ -164,7 +168,7 @@ async def get_payroll_records(
             ),
         )
 
-    if search:
+    if search and search.strip():
         search_term = f"%{search.strip()}%"
         query = query.where(
             or_(
@@ -183,7 +187,7 @@ async def get_payroll_records(
             Payroll.total_net_payable <= max_net_payable
         )
 
-    # Count matching records before pagination
+    # Count before pagination.
     count_query = select(func.count()).select_from(
         query.order_by(None).subquery()
     )
@@ -191,7 +195,7 @@ async def get_payroll_records(
     total_result = await db.execute(count_query)
     total = total_result.scalar_one()
 
-    # Sorting
+    # Sorting.
     sort_column = sort_columns[sort_by]
 
     if sort_order == "asc":
@@ -199,12 +203,11 @@ async def get_payroll_records(
     else:
         query = query.order_by(sort_column.desc())
 
-    # Stable secondary ordering
+    # Stable secondary ordering.
     query = query.order_by(Payroll.id.desc())
 
-    # Pagination
+    # Pagination.
     offset = (page - 1) * page_size
-
     query = query.offset(offset).limit(page_size)
 
     result = await db.execute(query)
@@ -226,7 +229,10 @@ async def get_employee_payroll(
             Payroll.employee_id == employee_id,
             Employee.is_deleted.is_(False),
         )
-        .order_by(Payroll.year.desc(), Payroll.month.desc())
+        .order_by(
+            Payroll.year.desc(),
+            Payroll.month.desc(),
+        )
     )
 
     result = await db.execute(query)
