@@ -1,19 +1,49 @@
-
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payroll import Payroll
-from app.schemas.payroll import PayrollCreate, PayrollUpdate
+from app.schemas.payroll import EmployeePayrollResponse, PayrollCreate, PayrollResponse, PayrollUpdate
 from app.repositories import payroll_repository as payroll_repo
+import hashlib
+import json
 
+from app.core.cache import (
+    get_cache,
+    set_cache,
+    delete_cache_pattern,
+)
 from app.core.permissions import Role
 from app.core.access_control import check_employee_access
 
 
 ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
+
+def payroll_cache_key(
+    operation: str,
+    current_user,
+    **filters,
+) -> str:
+
+    payload = {
+        "user_id": current_user.id,
+        "role": current_user.role,
+        **filters,
+    }
+
+    serialized = json.dumps(
+        payload,
+        sort_keys=True,
+        default=str,
+    )
+
+    digest = hashlib.sha256(
+        serialized.encode("utf-8")
+    ).hexdigest()
+
+    return f"payroll:{operation}:{digest}"
 
 
 def money(value: Decimal | int | float | None) -> Decimal:
@@ -101,13 +131,19 @@ def amount_in_words(amount: Decimal) -> str:
     return result + " Only"
 
 
+
 def calculate_payroll_totals(
     basic: Decimal,
     house_rent_allowance: Decimal,
     special_allowance: Decimal,
     income_tax: Decimal,
     provident_fund: Decimal,
+    employee_esi: Decimal,
+    professional_tax: Decimal,
+    other_deductions: Decimal,
     reimbursements: Decimal,
+    employer_pf: Decimal,
+    employer_esi: Decimal,
 ) -> dict:
     """Calculate payroll earnings, deductions and net payable."""
 
@@ -117,7 +153,12 @@ def calculate_payroll_totals(
         "special_allowance": money(special_allowance),
         "income_tax": money(income_tax),
         "provident_fund": money(provident_fund),
+        "employee_esi": money(employee_esi),
+        "professional_tax": money(professional_tax),
+        "other_deductions": money(other_deductions),
         "reimbursements": money(reimbursements),
+        "employer_pf": money(employer_pf),
+        "employer_esi": money(employer_esi),
     }
 
     for field, value in values.items():
@@ -134,7 +175,11 @@ def calculate_payroll_totals(
     )
 
     total_deductions = money(
-        values["income_tax"] + values["provident_fund"]
+        values["income_tax"]
+        + values["provident_fund"]
+        + values["employee_esi"]
+        + values["professional_tax"]
+        + values["other_deductions"]
     )
 
     total_net_pay = money(gross_earnings - total_deductions)
@@ -158,6 +203,7 @@ def calculate_payroll_totals(
         "amount_in_words": amount_in_words(total_net_payable),
     }
 
+    
 
 async def create_payroll(
     db: AsyncSession,
@@ -261,7 +307,12 @@ async def create_payroll(
         special_allowance=payroll_data.special_allowance,
         income_tax=payroll_data.income_tax,
         provident_fund=payroll_data.provident_fund,
+        employee_esi=payroll_data.employee_esi,
+        professional_tax=payroll_data.professional_tax,
+        other_deductions=payroll_data.other_deductions,
         reimbursements=payroll_data.reimbursements,
+        employer_pf=payroll_data.employer_pf,
+        employer_esi=payroll_data.employer_esi,
     )
 
     payroll = Payroll(
@@ -294,7 +345,14 @@ async def create_payroll(
         **totals,
     )
 
-    return await payroll_repo.create_payroll(db, payroll)
+    created_payroll = await payroll_repo.create_payroll(
+    db,
+    payroll,
+)
+
+    await delete_cache_pattern("payroll:*")
+
+    return created_payroll
 
 
 async def get_payroll_records(
@@ -415,7 +473,6 @@ async def get_payroll_records(
                 detail="Employee profile not found.",
             )
 
-        # Employees can only view their own payroll.
         filtered_employee_id = current_user.employee_id
 
     else:
@@ -423,6 +480,31 @@ async def get_payroll_records(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied.",
         )
+    
+    cache_key = payroll_cache_key(
+        "list",
+        current_user,
+        employee_id=filtered_employee_id,
+        company_id=company_id,
+        month=month,
+        year=year,
+        from_month=from_month,
+        from_year=from_year,
+        to_month=to_month,
+        to_year=to_year,
+        search=search,
+        min_net_payable=min_net_payable,
+        max_net_payable=max_net_payable,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+    )
+
+    cached_result = await get_cache(cache_key)
+
+    if cached_result is not None:
+        return cached_result
 
     records, total = await payroll_repo.get_payroll_records(
         db,
@@ -445,8 +527,11 @@ async def get_payroll_records(
 
     total_pages = (total + page_size - 1) // page_size
 
-    return {
-        "items": records,
+    result = {
+        "items": [
+            PayrollResponse.model_validate(record).model_dump(mode="json")
+            for record in records
+        ],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -454,6 +539,10 @@ async def get_payroll_records(
         "has_next": page < total_pages,
         "has_previous": page > 1,
     }
+
+    await set_cache(cache_key, result, ttl=120)
+
+    return result
 
 
 async def get_employee_payroll(
@@ -480,11 +569,32 @@ async def get_employee_payroll(
         employee_id,
     )
 
-    return await payroll_repo.get_employee_payroll(
+    cache_key = payroll_cache_key(
+        "employee_history",
+        current_user,
+        employee_id=employee_id,
+    )
+
+    cached_result = await get_cache(cache_key)
+
+    if cached_result is not None:
+        return cached_result
+
+    records = await payroll_repo.get_employee_payroll(
         db,
         employee_id,
     )
 
+    result = [
+        EmployeePayrollResponse.model_validate(record).model_dump(
+            mode="json"
+        )
+        for record in records
+    ]
+
+    await set_cache(cache_key, result, ttl=300)
+
+    return result
 
 async def get_payroll(
     db: AsyncSession,
@@ -550,31 +660,63 @@ async def update_payroll(
             detail="LOP days cannot exceed paid days.",
         )
 
+
     values = {
         "basic": update_data.get("basic", payroll.basic),
+
         "house_rent_allowance": update_data.get(
             "house_rent_allowance",
             payroll.house_rent_allowance,
         ),
+
         "special_allowance": update_data.get(
             "special_allowance",
             payroll.special_allowance,
         ),
+
         "income_tax": update_data.get(
             "income_tax",
             payroll.income_tax,
         ),
+
         "provident_fund": update_data.get(
             "provident_fund",
             payroll.provident_fund,
         ),
+
+        "employee_esi": update_data.get(
+            "employee_esi",
+            payroll.employee_esi,
+        ),
+
+        "professional_tax": update_data.get(
+            "professional_tax",
+            payroll.professional_tax,
+        ),
+
+        "other_deductions": update_data.get(
+            "other_deductions",
+            payroll.other_deductions,
+        ),
+
         "reimbursements": update_data.get(
             "reimbursements",
             payroll.reimbursements,
         ),
+
+        "employer_pf": update_data.get(
+            "employer_pf",
+            payroll.employer_pf,
+        ),
+
+        "employer_esi": update_data.get(
+            "employer_esi",
+            payroll.employer_esi,
+        ),
     }
 
     totals = calculate_payroll_totals(**values)
+
 
     try:
         for field in ("pay_date", "paid_days", "lop_days"):
@@ -586,6 +728,7 @@ async def update_payroll(
 
         await db.commit()
         await db.refresh(payroll)
+        await delete_cache_pattern("payroll:*")
 
         return payroll
 

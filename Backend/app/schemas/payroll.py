@@ -1,19 +1,15 @@
+
 from datetime import date, datetime
 from decimal import Decimal
-
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Common validation types
 Money = Annotated[
     Decimal,
     Field(ge=0, max_digits=12, decimal_places=2),
-]
-
-NonEmptyString = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, min_length=1),
 ]
 
 
@@ -26,19 +22,26 @@ class PayrollCreate(BaseModel):
     year: int = Field(ge=2000)
     pay_date: date
     paid_days: int = Field(ge=0)
-    lop_days: int = Field(ge=0)
+    lop_days: int = Field(default=0, ge=0)
 
     # Earnings
     basic: Money
     house_rent_allowance: Money
     special_allowance: Money
 
-    # Deductions
+    # Employee deductions (manual entry)
     income_tax: Money = Decimal("0.00")
     provident_fund: Money = Decimal("0.00")
+    employee_esi: Money = Decimal("0.00")
+    professional_tax: Money = Decimal("0.00")
+    other_deductions: Money = Decimal("0.00")
 
     # Reimbursements
     reimbursements: Money = Decimal("0.00")
+
+    # Employer contributions (manual entry)
+    employer_pf: Money = Decimal("0.00")
+    employer_esi: Money = Decimal("0.00")
 
 
 # Admin / HR: Update payroll
@@ -47,14 +50,24 @@ class PayrollUpdate(BaseModel):
     paid_days: int | None = Field(default=None, ge=0)
     lop_days: int | None = Field(default=None, ge=0)
 
+    # Earnings
     basic: Money | None = None
     house_rent_allowance: Money | None = None
     special_allowance: Money | None = None
 
+    # Employee deductions
     income_tax: Money | None = None
     provident_fund: Money | None = None
+    employee_esi: Money | None = None
+    professional_tax: Money | None = None
+    other_deductions: Money | None = None
 
+    # Reimbursements
     reimbursements: Money | None = None
+
+    # Employer contributions
+    employer_pf: Money | None = None
+    employer_esi: Money | None = None
 
 
 # Shared payroll response
@@ -67,7 +80,6 @@ class PayrollResponse(BaseModel):
     # Employee and company details
     company_name: str
     company_address: str
-
     employee_name: str
     employee_code: str
     designation: str
@@ -92,10 +104,17 @@ class PayrollResponse(BaseModel):
     special_allowance: Decimal
     gross_earnings: Decimal
 
-    # Deductions
+    # Employee deductions
     income_tax: Decimal
     provident_fund: Decimal
+    employee_esi: Decimal
+    professional_tax: Decimal
+    other_deductions: Decimal
     total_deductions: Decimal
+
+    # Employer contributions
+    employer_pf: Decimal
+    employer_esi: Decimal
 
     # Payment summary
     total_net_pay: Decimal
@@ -136,10 +155,17 @@ class EmployeePayrollResponse(BaseModel):
     special_allowance: Decimal
     gross_earnings: Decimal
 
-    # Deductions
+    # Employee deductions
     income_tax: Decimal
     provident_fund: Decimal
+    employee_esi: Decimal
+    professional_tax: Decimal
+    other_deductions: Decimal
     total_deductions: Decimal
+
+    # Employer contributions
+    employer_pf: Decimal
+    employer_esi: Decimal
 
     # Payment summary
     total_net_pay: Decimal

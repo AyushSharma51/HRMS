@@ -1,11 +1,11 @@
+
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.core.permissions import Role
-from app.core.permissions import get_current_user
+from app.core.permissions import Role, get_current_user
 
 from app.schemas.payroll import (
     PayrollCreate,
@@ -29,9 +29,8 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
     summary="Create payroll",
     description=(
-        "Create a payroll record for an employee. "
-        "Accessible to Admin and HR users. "
-        "HR users can only create payroll for employees in their company."
+        "Create payroll for an employee. Admin can create payroll "
+        "across companies, while HR is restricted to their company."
     ),
 )
 async def create_payroll(
@@ -60,8 +59,14 @@ async def get_payroll_records(
     page_size: int = Query(10, ge=1, le=100),
 
     employee_id: int | None = Query(None, gt=0),
+
     month: int | None = Query(None, ge=1, le=12),
     year: int | None = Query(None, ge=2000),
+
+    from_month: int | None = Query(None, ge=1, le=12),
+    from_year: int | None = Query(None, ge=2000),
+    to_month: int | None = Query(None, ge=1, le=12),
+    to_year: int | None = Query(None, ge=2000),
 
     search: str | None = Query(None, min_length=1),
 
@@ -70,13 +75,12 @@ async def get_payroll_records(
 
     sort_by: str = Query(
         "created_at",
-        description=(
-            "Allowed: id, employee_id, employee_name, month, year, "
-            "basic, gross_earnings, total_deductions, "
-            "total_net_payable, created_at"
-        ),
+        description="Sort using a supported payroll repository field.",
     ),
-    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    sort_order: str = Query(
+        "desc",
+        pattern="^(asc|desc)$",
+    ),
 
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
@@ -89,6 +93,10 @@ async def get_payroll_records(
         employee_id=employee_id,
         month=month,
         year=year,
+        from_month=from_month,
+        from_year=from_year,
+        to_month=to_month,
+        to_year=to_year,
         search=search,
         min_net_payable=min_net_payable,
         max_net_payable=max_net_payable,
@@ -110,9 +118,8 @@ async def get_payroll_records(
     response_model=list[PayrollResponse | EmployeePayrollResponse],
     summary="Get employee payroll history",
     description=(
-        "Retrieve all payroll records for a specific employee. "
-        "Admin can access all employees, HR can access employees "
-        "in their company, and employees can access only their own records."
+        "Retrieve payroll history for a specific employee. "
+        "Access is restricted according to role and company."
     ),
 )
 async def get_employee_payroll(
@@ -137,12 +144,10 @@ async def get_employee_payroll(
 
 @router.get(
     "/period",
-    response_model=list[PayrollResponse | EmployeePayrollResponse],
     summary="Get payroll by period range",
     description=(
-        "Retrieve payroll records between two month/year periods. "
-        "Admin can view all companies, HR can view their company, "
-        "and employees can view only their own records."
+        "Retrieve payroll records between two month/year periods "
+        "with pagination and role-based access."
     ),
 )
 async def get_payroll_by_period(
@@ -151,13 +156,13 @@ async def get_payroll_by_period(
     to_month: int = Query(..., ge=1, le=12),
     to_year: int = Query(..., ge=2000),
 
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    start_period = (from_year, from_month)
-    end_period = (to_year, to_month)
-
-    if start_period > end_period:
+    if (from_year, from_month) > (to_year, to_month):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Start period cannot be later than end period.",
@@ -170,19 +175,17 @@ async def get_payroll_by_period(
         from_year=from_year,
         to_month=to_month,
         to_year=to_year,
-        page=1,
-        page_size=100,
+        page=page,
+        page_size=page_size,
     )
 
-    records = result["items"]
-
     if current_user.role == Role.EMPLOYEE.value:
-        return [
-            EmployeePayrollResponse.model_validate(record)
-            for record in records
+        result["items"] = [
+            EmployeePayrollResponse.model_validate(item)
+            for item in result["items"]
         ]
 
-    return records
+    return result
 
 
 @router.get(
@@ -190,8 +193,8 @@ async def get_payroll_by_period(
     response_model=PayrollResponse | EmployeePayrollResponse,
     summary="Get payroll by ID",
     description=(
-        "Retrieve a single payslip by its payroll ID. "
-        "Access is restricted according to the user's role and company."
+        "Retrieve a single payslip by payroll ID. "
+        "Access is restricted according to role and company."
     ),
 )
 async def get_payroll(
@@ -216,9 +219,8 @@ async def get_payroll(
     response_model=PayrollResponse,
     summary="Update payroll",
     description=(
-        "Update an existing payroll record. "
-        "Only Admin and HR users can update payroll. "
-        "HR users are restricted to their own company."
+        "Update an existing payroll record. Only Admin and HR "
+        "can update payroll. HR is restricted to their company."
     ),
 )
 async def update_payroll(
