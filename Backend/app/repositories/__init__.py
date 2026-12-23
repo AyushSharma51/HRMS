@@ -8,6 +8,7 @@ from app.repositories import (
     user_repository,
     attendance_repository,
     holiday_repository,
+    leave_repository,
 )
 
 __all__ = [
@@ -20,4 +21,5 @@ __all__ = [
     "user_repository",
     "attendance_repository",
     "holiday_repository",
+    "leave_repository",
 ]
