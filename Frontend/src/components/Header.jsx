@@ -1,17 +1,26 @@
 import { Menu } from "lucide-react";
 
+import sofsureBlackLogo from "../assets/images/sofsure-black-logo.PNG";
+import sofsureWhiteLogo from "../assets/images/sofsure-white-logo.PNG";
 import { Avatar } from "./UI/UI";
 import { ICON } from "../utils/icons";
 import "./Header.css";
 
 // Top bar: drawer button (tablet / mobile) and the active user.
-export default function Header({ onOpenMenu, activeUser, currentRole }) {
+export default function Header({ onOpenMenu, activeUser, currentRole, theme = "light" }) {
+  const dark = theme === "dark";
+
   return (
     <header className="topbar">
       <button type="button" className="icon-btn menu-btn" aria-label="Open menu" onClick={onOpenMenu}>
         <Menu {...ICON} />
       </button>
-      <span className="topbar-logo">Sofsure</span>
+      <span className="topbar-logo">
+        <img
+          src={dark ? sofsureWhiteLogo : sofsureBlackLogo}
+          alt="Sofsure"
+        />
+      </span>
 
       <div className="topbar-tools">
         <div className="topbar-user">
