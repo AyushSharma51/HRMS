@@ -29,3 +29,8 @@ class Company(Base):
         "Designation",
         back_populates="company"
     )
+
+    address: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+    )

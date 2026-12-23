@@ -101,21 +101,26 @@ class Payroll(Base):
     provident_fund: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
+    employee_esi: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    professional_tax: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    other_deductions: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
     total_deductions: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
 
-    # Net pay and reimbursements
-    total_net_pay: Mapped[Decimal] = mapped_column(
+    # Employer contributions (not deducted from employee salary)
+    employer_pf: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
-    reimbursements: Mapped[Decimal] = mapped_column(
+    employer_esi: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
-    total_net_payable: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), nullable=False, default=Decimal("0.00")
-    )
-    amount_in_words: Mapped[str] = mapped_column(String(500), nullable=False)
 
     # Record timestamps
     created_at: Mapped[datetime] = mapped_column(

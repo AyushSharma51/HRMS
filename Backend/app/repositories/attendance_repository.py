@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -49,11 +49,13 @@ async def get_record_for_day(
 
 def _apply_record_filters(
     statement,
-    company_id: int,
+    company_id: int | None,
     employee_id: int | None,
     from_date: date | None,
     to_date: date | None,
     status: str | None,
+    work_mode: str | None = None,
+    search: str | None = None,
 ):
     if company_id is not None:
         statement = statement.where(Employee.company_id == company_id)
@@ -67,16 +69,51 @@ def _apply_record_filters(
         statement = statement.where(AttendanceRecord.work_date <= to_date)
     if status is not None:
         statement = statement.where(AttendanceRecord.status == status)
+    if work_mode is not None:
+        statement = statement.where(AttendanceRecord.work_mode == work_mode)
+    if search:
+        term = f"%{search.strip()}%"
+        statement = statement.where(
+            or_(
+                Employee.first_name.ilike(term),
+                Employee.last_name.ilike(term),
+                Employee.employee_code.ilike(term),
+            )
+        )
     return statement
+
+SORTABLE_COLUMNS = {
+    "work_date": AttendanceRecord.work_date,
+    "check_in_at": AttendanceRecord.check_in_at,
+    "check_out_at": AttendanceRecord.check_out_at,
+    "status": AttendanceRecord.status,
+    "work_mode": AttendanceRecord.work_mode,
+    "total_minutes": AttendanceRecord.total_minutes,
+    "employee_id": AttendanceRecord.employee_id,
+    "employee_name": Employee.first_name,
+    "employee_code": Employee.employee_code,
+    "created_at": AttendanceRecord.created_at,
+}
+
+
+def _apply_record_sort(statement, sort_by: str, sort_order: str):
+    column = SORTABLE_COLUMNS.get(sort_by, AttendanceRecord.work_date)
+    order = column.asc() if sort_order == "asc" else column.desc()
+    tiebreaker = AttendanceRecord.id.asc() if sort_order == "asc" else AttendanceRecord.id.desc()
+    return statement.order_by(order, tiebreaker)
 
 
 async def list_records(
     db: AsyncSession,
-    company_id: int,
+    company_id: int | None,
     employee_id: int | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
     status: str | None = None,
+    work_mode: str | None = None,
+    search: str | None = None,
+    sort_by: str = "work_date",
+    sort_order: str = "desc",
     offset: int = 0,
     limit: int = 50,
 ) -> list[AttendanceRecord]:
@@ -89,13 +126,12 @@ async def list_records(
         from_date,
         to_date,
         status,
+        work_mode,
+        search,
     )
 
     result = await db.execute(
-        statement.order_by(
-            AttendanceRecord.work_date.desc(),
-            AttendanceRecord.id.desc(),
-        )
+        _apply_record_sort(statement, sort_by, sort_order)
         .offset(offset)
         .limit(limit)
     )
@@ -104,11 +140,13 @@ async def list_records(
 
 async def count_records(
     db: AsyncSession,
-    company_id: int,
+    company_id: int | None,
     employee_id: int | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
     status: str | None = None,
+    work_mode: str | None = None,
+    search: str | None = None,
 ) -> int:
     statement = _apply_record_filters(
         select(func.count(AttendanceRecord.id))
@@ -118,6 +156,8 @@ async def count_records(
         from_date,
         to_date,
         status,
+        work_mode,
+        search,
     )
 
     result = await db.execute(statement)

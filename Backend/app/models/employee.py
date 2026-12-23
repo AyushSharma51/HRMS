@@ -192,3 +192,25 @@ class Employee(Base):
         back_populates="employee",
         uselist=False,
     )
+    
+    # Employment information
+    grade_level: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    # Bank and tax information
+    bank_name: Mapped[str | None] = mapped_column(
+        String(150),
+        nullable=True,
+    )
+
+    account_number: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    pan_number: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+    )

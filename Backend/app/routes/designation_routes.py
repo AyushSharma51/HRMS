@@ -56,12 +56,17 @@ async def get_designations(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return await designation_service.get_designations(
-        db,
-        current_user,
-        company_id,
-    )
-
+    try:
+        return await designation_service.get_designations(
+            db,
+            company_id,
+            current_user,
+        )
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(error),
+        ) from error
 
 @router.get(
     "/{designation_id}",
