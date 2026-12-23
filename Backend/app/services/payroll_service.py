@@ -1,11 +1,19 @@
 from decimal import Decimal, ROUND_HALF_UP
+
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payroll import Payroll
-from app.schemas.payroll import PayrollCreate, PayrollUpdate
+from app.schemas.payroll import EmployeePayrollResponse, PayrollCreate, PayrollResponse, PayrollUpdate
 from app.repositories import payroll_repository as payroll_repo
+import hashlib
+import json
 
+from app.core.cache import (
+    get_cache,
+    set_cache,
+    delete_cache_pattern,
+)
 from app.core.permissions import Role
 from app.core.access_control import check_employee_access
 
@@ -13,17 +21,45 @@ from app.core.access_control import check_employee_access
 ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
 
+def payroll_cache_key(
+    operation: str,
+    current_user,
+    **filters,
+) -> str:
+
+    payload = {
+        "user_id": current_user.id,
+        "role": current_user.role,
+        **filters,
+    }
+
+    serialized = json.dumps(
+        payload,
+        sort_keys=True,
+        default=str,
+    )
+
+    digest = hashlib.sha256(
+        serialized.encode("utf-8")
+    ).hexdigest()
+
+    return f"payroll:{operation}:{digest}"
+
 
 def money(value: Decimal | int | float | None) -> Decimal:
     """Convert a value into a two-decimal Decimal."""
-    return Decimal(str(value or 0)).quantize(
+
+    return Decimal(str(value if value is not None else 0)).quantize(
         TWO_PLACES,
         rounding=ROUND_HALF_UP,
     )
 
 
 def number_to_words(number: int) -> str:
-    """Convert an integer into Indian number words."""
+    """Convert a non-negative integer into Indian number words."""
+
+    if number < 0:
+        raise ValueError("Number cannot be negative.")
 
     ones = [
         "", "One", "Two", "Three", "Four", "Five", "Six",
@@ -51,7 +87,8 @@ def number_to_words(number: int) -> str:
 
         if n < 1000:
             return (
-                ones[n // 100] + " Hundred"
+                ones[n // 100]
+                + " Hundred"
                 + (" " + convert(n % 100) if n % 100 else "")
             )
 
@@ -63,7 +100,8 @@ def number_to_words(number: int) -> str:
             if n >= divisor:
                 return (
                     convert(n // divisor)
-                    + " " + label
+                    + " "
+                    + label
                     + (" " + convert(n % divisor) if n % divisor else "")
                 )
 
@@ -74,11 +112,13 @@ def number_to_words(number: int) -> str:
     return convert(number) or "Zero"
 
 
-
 def amount_in_words(amount: Decimal) -> str:
     """Convert an amount into Indian Rupees words."""
 
     amount = money(amount)
+
+    if amount < ZERO:
+        raise ValueError("Amount cannot be negative.")
 
     rupees = int(amount)
     paise = int((amount - Decimal(rupees)) * 100)
@@ -98,22 +138,49 @@ def calculate_payroll_totals(
     special_allowance: Decimal,
     income_tax: Decimal,
     provident_fund: Decimal,
+    employee_esi: Decimal,
+    professional_tax: Decimal,
+    other_deductions: Decimal,
     reimbursements: Decimal,
+    employer_pf: Decimal,
+    employer_esi: Decimal,
 ) -> dict:
-    """Calculate all payroll totals."""
+    """Calculate payroll earnings, deductions and net payable."""
 
-    basic = money(basic)
-    house_rent_allowance = money(house_rent_allowance)
-    special_allowance = money(special_allowance)
-    income_tax = money(income_tax)
-    provident_fund = money(provident_fund)
-    reimbursements = money(reimbursements)
+    values = {
+        "basic": money(basic),
+        "house_rent_allowance": money(house_rent_allowance),
+        "special_allowance": money(special_allowance),
+        "income_tax": money(income_tax),
+        "provident_fund": money(provident_fund),
+        "employee_esi": money(employee_esi),
+        "professional_tax": money(professional_tax),
+        "other_deductions": money(other_deductions),
+        "reimbursements": money(reimbursements),
+        "employer_pf": money(employer_pf),
+        "employer_esi": money(employer_esi),
+    }
+
+    for field, value in values.items():
+        if value < ZERO:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{field.replace('_', ' ').title()} cannot be negative.",
+            )
 
     gross_earnings = money(
-        basic + house_rent_allowance + special_allowance
+        values["basic"]
+        + values["house_rent_allowance"]
+        + values["special_allowance"]
     )
 
-    total_deductions = money(income_tax + provident_fund)
+    total_deductions = money(
+        values["income_tax"]
+        + values["provident_fund"]
+        + values["employee_esi"]
+        + values["professional_tax"]
+        + values["other_deductions"]
+    )
 
     total_net_pay = money(gross_earnings - total_deductions)
 
@@ -123,15 +190,12 @@ def calculate_payroll_totals(
             detail="Total deductions cannot exceed gross earnings.",
         )
 
-    total_net_payable = money(total_net_pay + reimbursements)
+    total_net_payable = money(
+        total_net_pay + values["reimbursements"]
+    )
 
     return {
-        "basic": basic,
-        "house_rent_allowance": house_rent_allowance,
-        "special_allowance": special_allowance,
-        "income_tax": income_tax,
-        "provident_fund": provident_fund,
-        "reimbursements": reimbursements,
+        **values,
         "gross_earnings": gross_earnings,
         "total_deductions": total_deductions,
         "total_net_pay": total_net_pay,
@@ -139,15 +203,16 @@ def calculate_payroll_totals(
         "amount_in_words": amount_in_words(total_net_payable),
     }
 
+    
 
 async def create_payroll(
     db: AsyncSession,
     payroll_data: PayrollCreate,
     current_user,
-):
+) -> Payroll:
     """Create payroll for an employee. Admin and HR only."""
 
-    if current_user.role not in [Role.ADMIN.value, Role.HR.value]:
+    if current_user.role not in {Role.ADMIN.value, Role.HR.value}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to create payroll.",
@@ -189,8 +254,52 @@ async def create_payroll(
             detail="LOP days cannot exceed paid days.",
         )
 
-    # Employee/company snapshot fields
     company = employee.company
+    designation = employee.designation
+
+    if not company:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Employee company information is missing.",
+        )
+
+    employee_name = (
+        f"{employee.first_name or ''} {employee.last_name or ''}"
+    ).strip()
+
+    location = ", ".join(
+        part.strip()
+        for part in [employee.city, employee.state]
+        if part and part.strip()
+    )
+
+    required_fields = {
+        "Company name": company.name,
+        "Company address": company.address,
+        "Employee name": employee_name,
+        "Employee code": employee.employee_code,
+        "Employee designation": designation.title if designation else None,
+        "Employee grade level": employee.grade_level,
+        "Employee location": location,
+        "Bank name": employee.bank_name,
+        "Bank account number": employee.account_number,
+        "PAN number": employee.pan_number,
+    }
+
+    missing_fields = [
+        field
+        for field, value in required_fields.items()
+        if value is None or not str(value).strip()
+    ]
+
+    if missing_fields:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Payroll cannot be created. Missing employee/company "
+                "information: " + ", ".join(missing_fields)
+            ),
+        )
 
     totals = calculate_payroll_totals(
         basic=payroll_data.basic,
@@ -198,35 +307,52 @@ async def create_payroll(
         special_allowance=payroll_data.special_allowance,
         income_tax=payroll_data.income_tax,
         provident_fund=payroll_data.provident_fund,
+        employee_esi=payroll_data.employee_esi,
+        professional_tax=payroll_data.professional_tax,
+        other_deductions=payroll_data.other_deductions,
         reimbursements=payroll_data.reimbursements,
+        employer_pf=payroll_data.employer_pf,
+        employer_esi=payroll_data.employer_esi,
     )
 
     payroll = Payroll(
         employee_id=employee.id,
 
+        # Company snapshot
         company_name=company.name,
         company_address=company.address,
 
-        employee_name=employee.name,
+        # Employee snapshot
+        employee_name=employee_name,
         employee_code=employee.employee_code,
-        designation=employee.designation,
+        designation=designation.title,
         grade_level=employee.grade_level,
-        location=employee.location,
+        location=location,
 
+        # Pay period
         month=payroll_data.month,
         year=payroll_data.year,
         pay_date=payroll_data.pay_date,
         paid_days=payroll_data.paid_days,
         lop_days=payroll_data.lop_days,
 
+        # Bank and tax snapshot
         bank_name=employee.bank_name,
         account_number=employee.account_number,
         pan_number=employee.pan_number,
 
+        # Calculated earnings and deductions
         **totals,
     )
 
-    return await payroll_repo.create_payroll(db, payroll)
+    created_payroll = await payroll_repo.create_payroll(
+    db,
+    payroll,
+)
+
+    await delete_cache_pattern("payroll:*")
+
+    return created_payroll
 
 
 async def get_payroll_records(
@@ -247,7 +373,7 @@ async def get_payroll_records(
     max_net_payable: Decimal | None = None,
     sort_by: str = "created_at",
     sort_order: str = "desc",
-):
+) -> dict:
     """Retrieve payroll records according to the user's role."""
 
     if page < 1 or not 1 <= page_size <= 100:
@@ -256,34 +382,43 @@ async def get_payroll_records(
             detail="Invalid pagination values.",
         )
 
-    company_id = None
-
-    if current_user.role == Role.ADMIN.value:
-        pass
-
-    elif current_user.role == Role.HR.value:
-        company_id = current_user.company_id
-
-        if not company_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="HR account is not associated with a company.",
-            )
-
-    elif current_user.role == Role.EMPLOYEE.value:
-        employee_id = current_user.employee_id
-
-        if not employee_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Employee profile not found.",
-            )
-
-    else:
+    if month is not None and not 1 <= month <= 12:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Month must be between 1 and 12.",
         )
+
+    if from_month is not None and not 1 <= from_month <= 12:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="From month must be between 1 and 12.",
+        )
+
+    if to_month is not None and not 1 <= to_month <= 12:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="To month must be between 1 and 12.",
+        )
+
+    range_values = [
+        from_month,
+        from_year,
+        to_month,
+        to_year,
+    ]
+
+    if any(value is not None for value in range_values):
+        if not all(value is not None for value in range_values):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="All four date range parameters are required.",
+            )
+
+        if (from_year, from_month) > (to_year, to_month):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Start period cannot be after end period.",
+            )
 
     if (
         min_net_payable is not None
@@ -295,9 +430,85 @@ async def get_payroll_records(
             detail="Minimum amount cannot exceed maximum amount.",
         )
 
+    if (
+        (min_net_payable is not None and min_net_payable < ZERO)
+        or (max_net_payable is not None and max_net_payable < ZERO)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Net payable filters cannot be negative.",
+        )
+
+    # Initialize filters to prevent unbound variables.
+    company_id = None
+    filtered_employee_id = employee_id
+
+    if current_user.role == Role.ADMIN.value:
+        pass
+
+    elif current_user.role == Role.HR.value:
+        if not current_user.employee_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="HR employee profile not found.",
+            )
+
+        hr_employee = await payroll_repo.get_employee_by_id(
+            db,
+            current_user.employee_id,
+        )
+
+        if not hr_employee:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="HR employee profile not found.",
+            )
+
+        company_id = hr_employee.company_id
+
+    elif current_user.role == Role.EMPLOYEE.value:
+        if not current_user.employee_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Employee profile not found.",
+            )
+
+        filtered_employee_id = current_user.employee_id
+
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied.",
+        )
+    
+    cache_key = payroll_cache_key(
+        "list",
+        current_user,
+        employee_id=filtered_employee_id,
+        company_id=company_id,
+        month=month,
+        year=year,
+        from_month=from_month,
+        from_year=from_year,
+        to_month=to_month,
+        to_year=to_year,
+        search=search,
+        min_net_payable=min_net_payable,
+        max_net_payable=max_net_payable,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+    )
+
+    cached_result = await get_cache(cache_key)
+
+    if cached_result is not None:
+        return cached_result
+
     records, total = await payroll_repo.get_payroll_records(
         db,
-        employee_id=employee_id,
+        employee_id=filtered_employee_id,
         company_id=company_id,
         month=month,
         year=year,
@@ -316,8 +527,11 @@ async def get_payroll_records(
 
     total_pages = (total + page_size - 1) // page_size
 
-    return {
-        "items": records,
+    result = {
+        "items": [
+            PayrollResponse.model_validate(record).model_dump(mode="json")
+            for record in records
+        ],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -326,15 +540,17 @@ async def get_payroll_records(
         "has_previous": page > 1,
     }
 
+    await set_cache(cache_key, result, ttl=120)
+
+    return result
+
 
 async def get_employee_payroll(
     db: AsyncSession,
     employee_id: int,
     current_user,
-):
+) -> list[Payroll]:
     """Retrieve payroll history for an employee."""
-
-    await check_employee_access(db, current_user, employee_id)
 
     employee = await payroll_repo.get_employee_by_id(
         db,
@@ -347,17 +563,44 @@ async def get_employee_payroll(
             detail="Employee not found.",
         )
 
-    return await payroll_repo.get_employee_payroll(
+    await check_employee_access(
+        db,
+        current_user,
+        employee_id,
+    )
+
+    cache_key = payroll_cache_key(
+        "employee_history",
+        current_user,
+        employee_id=employee_id,
+    )
+
+    cached_result = await get_cache(cache_key)
+
+    if cached_result is not None:
+        return cached_result
+
+    records = await payroll_repo.get_employee_payroll(
         db,
         employee_id,
     )
 
+    result = [
+        EmployeePayrollResponse.model_validate(record).model_dump(
+            mode="json"
+        )
+        for record in records
+    ]
+
+    await set_cache(cache_key, result, ttl=300)
+
+    return result
 
 async def get_payroll(
     db: AsyncSession,
     payroll_id: int,
     current_user,
-):
+) -> Payroll:
     """Retrieve a single payroll record with role-based access."""
 
     payroll = await payroll_repo.get_payroll_by_id(
@@ -385,16 +628,20 @@ async def update_payroll(
     payroll_id: int,
     payroll_data: PayrollUpdate,
     current_user,
-):
+) -> Payroll:
     """Update an existing payroll record. Admin and HR only."""
 
-    if current_user.role not in [Role.ADMIN.value, Role.HR.value]:
+    if current_user.role not in {Role.ADMIN.value, Role.HR.value}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to update payroll.",
         )
 
-    payroll = await get_payroll(db, payroll_id, current_user)
+    payroll = await get_payroll(
+        db,
+        payroll_id,
+        current_user,
+    )
 
     update_data = payroll_data.model_dump(exclude_unset=True)
 
@@ -404,53 +651,87 @@ async def update_payroll(
             detail="No fields provided for update.",
         )
 
-    if (
-        update_data.get("lop_days", payroll.lop_days)
-        > update_data.get("paid_days", payroll.paid_days)
-    ):
+    paid_days = update_data.get("paid_days", payroll.paid_days)
+    lop_days = update_data.get("lop_days", payroll.lop_days)
+
+    if lop_days > paid_days:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="LOP days cannot exceed paid days.",
         )
 
-    # Recalculate totals using updated and existing values
+
     values = {
         "basic": update_data.get("basic", payroll.basic),
+
         "house_rent_allowance": update_data.get(
             "house_rent_allowance",
             payroll.house_rent_allowance,
         ),
+
         "special_allowance": update_data.get(
             "special_allowance",
             payroll.special_allowance,
         ),
+
         "income_tax": update_data.get(
             "income_tax",
             payroll.income_tax,
         ),
+
         "provident_fund": update_data.get(
             "provident_fund",
             payroll.provident_fund,
         ),
+
+        "employee_esi": update_data.get(
+            "employee_esi",
+            payroll.employee_esi,
+        ),
+
+        "professional_tax": update_data.get(
+            "professional_tax",
+            payroll.professional_tax,
+        ),
+
+        "other_deductions": update_data.get(
+            "other_deductions",
+            payroll.other_deductions,
+        ),
+
         "reimbursements": update_data.get(
             "reimbursements",
             payroll.reimbursements,
+        ),
+
+        "employer_pf": update_data.get(
+            "employer_pf",
+            payroll.employer_pf,
+        ),
+
+        "employer_esi": update_data.get(
+            "employer_esi",
+            payroll.employer_esi,
         ),
     }
 
     totals = calculate_payroll_totals(**values)
 
-    for field in ("pay_date", "paid_days", "lop_days"):
-        if field in update_data:
-            setattr(payroll, field, update_data[field])
-
-    for field, value in totals.items():
-        setattr(payroll, field, value)
 
     try:
+        for field in ("pay_date", "paid_days", "lop_days"):
+            if field in update_data:
+                setattr(payroll, field, update_data[field])
+
+        for field, value in totals.items():
+            setattr(payroll, field, value)
+
         await db.commit()
         await db.refresh(payroll)
+        await delete_cache_pattern("payroll:*")
+
         return payroll
+
     except Exception:
         await db.rollback()
         raise
