@@ -66,20 +66,28 @@ export function AreaChart({ data }) {
 }
 
 // Monthly payroll figures as vertical bars.
-export function Bars() {
-  const max = Math.max(...PAYROLL);
+export function Bars({ data }) {
+  const series =
+    Array.isArray(data) && data.length
+      ? data
+      : PAYROLL.map((v, i) => ({ label: MONTHS[i], value: v * 1000 }));
+  const max = Math.max(...series.map((d) => Number(d.value) || 0), 1);
 
   return (
-    <div className="bars" role="img" aria-label="Monthly payroll in thousands of rupees">
-      {PAYROLL.map((v, i) => (
-        <div key={MONTHS[i]} className={i === 4 ? "barcol hot" : "barcol"}>
-          <span className="bl">₹{v}k</span>
-          <div className="bar-track">
-            <i style={{ height: `${(v / max) * 100}%` }} />
+    <div className="bars" role="img" aria-label="Monthly payroll in rupees">
+      {series.map((item, i) => {
+        const value = Number(item.value) || 0;
+        const kLabel = value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`;
+        return (
+          <div key={`${item.label}-${i}`} className={i === series.length - 1 ? "barcol hot" : "barcol"}>
+            <span className="bl">{kLabel}</span>
+            <div className="bar-track">
+              <i style={{ height: `${(value / max) * 100}%` }} />
+            </div>
+            <small>{item.label}</small>
           </div>
-          <small>{MONTHS[i]}</small>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

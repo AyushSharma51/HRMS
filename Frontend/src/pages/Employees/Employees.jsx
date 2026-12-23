@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   Check,
+  LayoutGrid,
+  List,
   Lock,
   Pencil,
   Plus,
@@ -19,7 +21,7 @@ import {
   generateNextEmployeeId,
   generateLoginId,
 } from "../../data/employeesData";
-import { Modal, PageHead, Person, Pill } from "../../components/UI/UI";
+import { Modal, PageHead, Person, Pill, TableScroll } from "../../components/UI/UI";
 import { ICON } from "../../utils/icons";
 import { getDesignations, getEmployees } from "../../api/records";
 import "./Employees.css";
@@ -43,6 +45,7 @@ const EMPTY_FORM = {
   department: "Engineering",
   joiningDate: new Date().toISOString().slice(0, 10),
   reportingManager: "",
+  workMode: "WFO",
   role: "Employee",
   status: "Active",
   lastWorkingDay: "",
@@ -56,9 +59,10 @@ const EMPTY_FORM = {
 // Map a backend EmployeeResponse to the shape this page renders.
 function toRow(emp, designations = []) {
   const designation = designations.find((d) => d.id === emp.designation_id);
+  const normalizedRole = emp.role || emp.user_role || "";
   return {
-    id: emp.employee_code,          // display id, e.g. EMP-0001
-    apiId: emp.id,                  // numeric id used by PATCH/DELETE later
+    id: emp.employee_code, // display id, e.g. EMP-0001
+    apiId: emp.id, // numeric id used by PATCH/DELETE later
     fullName: `${emp.first_name} ${emp.last_name || ""}`.trim(),
     email: emp.email || "",
     phone: emp.phone || "",
@@ -66,11 +70,12 @@ function toRow(emp, designations = []) {
     emergencyContact: emp.emergency_contact_name
       ? `${emp.emergency_contact_name} (${emp.emergency_contact_phone || "—"})`
       : "",
-    jobTitle: designation?.title || "",
-    department: "",
+    jobTitle: designation?.title || emp.designation_title || "",
+    department: emp.department || emp.department_name || designation?.department || "",
     joiningDate: emp.joining_date || "",
-    reportingManager: "",
-    role: "",
+    reportingManager: emp.reporting_manager_name || "",
+    workMode: emp.work_mode || "WFO",
+    role: normalizedRole,
     loginId: "",
     status: emp.employment_status || "",
     lastWorkingDay: "",
@@ -82,37 +87,61 @@ function toRow(emp, designations = []) {
     pendingApproval: null,
   };
 }
+
 export default function EmployeesPage() {
   const { currentRole, activeUser } = useOutletContext();
   const [employees, setEmployees] = useState([]);
-  const currentUserId = activeUser.id;
+  const currentUserId = activeUser?.id;
   const navigate = useNavigate();
   const onHome = () => navigate("/");
+
+  const [viewMode, setViewMode] = useState("table"); // "table" | "cards"
   const [searchQuery, setSearchQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [modeFilter, setModeFilter] = useState("all");
+
   const [modalMode, setModalMode] = useState(null); // "create" | "edit" | null
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [banner, setBanner] = useState(null); // { type: "ok" | "warn", text: string }
+
   useEffect(() => {
     Promise.all([getEmployees(), getDesignations()])
-      .then(([rows, titles]) => setEmployees(rows.map((row) => toRow(row, titles))))
+      .then(([rows, titles]) => {
+        const list = Array.isArray(rows) ? rows : Array.isArray(rows?.items) ? rows.items : [];
+        const desigs = Array.isArray(titles) ? titles : Array.isArray(titles?.items) ? titles.items : [];
+        setEmployees(list.map((row) => toRow(row, desigs)));
+      })
       .catch((error) => setBanner({ type: "warn", text: error.message }));
   }, []);
+
   const canCreate = CAN_CREATE_EMPLOYEE(currentRole);
   const canEditAny = CAN_EDIT_ANY_EMPLOYEE(currentRole);
 
-  // Filter employees visible in directory
-  const filteredEmployees = employees.filter((emp) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      emp.fullName.toLowerCase().includes(q) ||
-      emp.id.toLowerCase().includes(q) ||
-      emp.department.toLowerCase().includes(q) ||
-      emp.jobTitle.toLowerCase().includes(q)
-    );
-  });
+  const departments = useMemo(() => {
+    const set = new Set(employees.map((e) => e.department).filter(Boolean));
+    return ["all", ...Array.from(set).sort()];
+  }, [employees]);
 
-  // Open Create Modal — strictly guarded for HR and Admin only
+  const filteredEmployees = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return employees.filter((emp) => {
+      const matchesQuery =
+        !q ||
+        emp.fullName.toLowerCase().includes(q) ||
+        emp.id.toLowerCase().includes(q) ||
+        emp.department.toLowerCase().includes(q) ||
+        emp.jobTitle.toLowerCase().includes(q);
+      const matchesDept = departmentFilter === "all" || emp.department === departmentFilter;
+      const matchesStatus =
+        statusFilter === "all" || emp.status.toLowerCase() === statusFilter.toLowerCase();
+      const matchesMode =
+        modeFilter === "all" || (emp.workMode || "").toLowerCase() === modeFilter.toLowerCase();
+      return matchesQuery && matchesDept && matchesStatus && matchesMode;
+    });
+  }, [employees, searchQuery, departmentFilter, statusFilter, modeFilter]);
+
   function openCreateModal() {
     if (!canCreate) {
       setBanner({
@@ -126,9 +155,8 @@ export default function EmployeesPage() {
     setModalMode("create");
   }
 
-  // Open Edit Modal — HR/Admin can edit anyone; Employee can edit own profile
   function openEditModal(emp) {
-    const isSelf = emp.id === currentUserId;
+    const isSelf = emp.id === currentUserId || emp.apiId === currentUserId;
     if (!canEditAny && !isSelf) {
       setBanner({
         type: "warn",
@@ -147,6 +175,7 @@ export default function EmployeesPage() {
       department: emp.department,
       joiningDate: emp.joiningDate,
       reportingManager: emp.reportingManager,
+      workMode: emp.workMode || "WFO",
       role: emp.role,
       status: emp.status,
       lastWorkingDay: emp.lastWorkingDay || "",
@@ -178,7 +207,6 @@ export default function EmployeesPage() {
   function handleSubmit(e) {
     e.preventDefault();
 
-    // 1. CREATE FLOW (Strict HR/Admin enforcement)
     if (modalMode === "create") {
       if (!canCreate) {
         setBanner({
@@ -210,19 +238,16 @@ export default function EmployeesPage() {
       return;
     }
 
-    // 2. UPDATE FLOW
     if (modalMode === "edit" && editingEmployee) {
       if (canEditAny) {
-        // HR / Admin updates apply immediately
         setEmployees((prev) =>
           prev.map((emp) =>
             emp.id === editingEmployee.id
               ? {
-                ...emp,
-                ...form,
-                lastWorkingDay:
-                  form.status === "Inactive" ? form.lastWorkingDay : "",
-              }
+                  ...emp,
+                  ...form,
+                  lastWorkingDay: form.status === "Inactive" ? form.lastWorkingDay : "",
+                }
               : emp
           )
         );
@@ -231,7 +256,6 @@ export default function EmployeesPage() {
           text: `Updated employee record for ${form.fullName} (${editingEmployee.id}).`,
         });
       } else {
-        // Employee self-service update: split non-sensitive vs sensitive changes
         const immediateUpdates = {};
         const sensitiveChanges = {};
 
@@ -251,15 +275,15 @@ export default function EmployeesPage() {
           prev.map((emp) =>
             emp.id === editingEmployee.id
               ? {
-                ...emp,
-                ...immediateUpdates,
-                pendingApproval: hasSensitive
-                  ? {
-                    requestedAt: new Date().toLocaleDateString("en-IN"),
-                    changes: sensitiveChanges,
-                  }
-                  : emp.pendingApproval,
-              }
+                  ...emp,
+                  ...immediateUpdates,
+                  pendingApproval: hasSensitive
+                    ? {
+                        requestedAt: new Date().toLocaleDateString("en-IN"),
+                        changes: sensitiveChanges,
+                      }
+                    : emp.pendingApproval,
+                }
               : emp
           )
         );
@@ -276,7 +300,6 @@ export default function EmployeesPage() {
     }
   }
 
-  // HR/Admin approves or rejects pending sensitive profile changes
   function handleApprovalDecision(empId, approve) {
     if (!canEditAny) return;
     setEmployees((prev) =>
@@ -284,14 +307,14 @@ export default function EmployeesPage() {
         if (emp.id !== empId || !emp.pendingApproval) return emp;
         return approve
           ? {
-            ...emp,
-            ...emp.pendingApproval.changes,
-            pendingApproval: null,
-          }
+              ...emp,
+              ...emp.pendingApproval.changes,
+              pendingApproval: null,
+            }
           : {
-            ...emp,
-            pendingApproval: null,
-          };
+              ...emp,
+              pendingApproval: null,
+            };
       })
     );
     setBanner({
@@ -310,7 +333,7 @@ export default function EmployeesPage() {
     <>
       <PageHead
         title="Manage employees"
-        crumb="Employees"
+        crumb="Employees / Manage employees"
         onHome={onHome}
         actions={
           canCreate ? (
@@ -325,7 +348,6 @@ export default function EmployeesPage() {
         }
       />
 
-      {/* Directory summary */}
       <div className="ribbon">
         <div className="row">
           <span className="ribbon-icon">
@@ -340,7 +362,6 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      {/* Role permission status */}
       <div className="role-banner">
         <ShieldCheck {...ICON} size={18} />
         <span>
@@ -351,7 +372,6 @@ export default function EmployeesPage() {
         </span>
       </div>
 
-      {/* Feedback banner */}
       {banner && (
         <div className={`alert ${banner.type === "warn" ? "warn" : ""}`} role="status">
           <span>{banner.text}</span>
@@ -367,84 +387,196 @@ export default function EmployeesPage() {
           <input
             type="text"
             aria-label="Search employees"
-            placeholder="Search name, ID, department..."
+            placeholder="Search name, ID or role"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
+
+        <select
+          aria-label="Filter by department"
+          value={departmentFilter}
+          onChange={(e) => setDepartmentFilter(e.target.value)}
+        >
+          {departments.map((dept) => (
+            <option key={dept} value={dept}>
+              {dept === "all" ? "All departments" : dept}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">Status: All</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+
+        <select
+          aria-label="Filter by work mode"
+          value={modeFilter}
+          onChange={(e) => setModeFilter(e.target.value)}
+        >
+          <option value="all">Mode: All</option>
+          <option value="WFO">WFO</option>
+          <option value="WFH">WFH</option>
+          <option value="Hybrid">Hybrid</option>
+        </select>
+
+        <div className="view-toggle" role="group" aria-label="View mode">
+          <button
+            type="button"
+            className={`icon-btn outlined${viewMode === "table" ? " active" : ""}`}
+            aria-pressed={viewMode === "table"}
+            aria-label="Table view"
+            onClick={() => setViewMode("table")}
+          >
+            <List {...ICON} size={16} />
+          </button>
+          <button
+            type="button"
+            className={`icon-btn outlined${viewMode === "cards" ? " active" : ""}`}
+            aria-pressed={viewMode === "cards"}
+            aria-label="Card view"
+            onClick={() => setViewMode("cards")}
+          >
+            <LayoutGrid {...ICON} size={16} />
+          </button>
+        </div>
+
         <small className="toolbar-count">
           Showing {filteredEmployees.length} of {employees.length}
         </small>
       </div>
 
-      {/* Employee master table */}
-      <div className="card data-box">
-        <div className="table-scroll">
-          <table className="emp-table">
-            <thead>
-              <tr>
-                <th>Employee ID</th>
-                <th>Employee</th>
-                <th>Job title &amp; department</th>
-                <th>Reporting manager</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredEmployees.map((emp) => {
-                const canEditRow = canEditAny || emp.id === currentUserId;
-                return (
-                  <tr key={emp.id}>
-                    <td>
-                      <b>{emp.id}</b>
-                    </td>
-                    <td>
-                      <Person name={emp.fullName} detail={emp.email} seed={emp.id} />
-                    </td>
-                    <td>
-                      <div>{emp.jobTitle}</div>
-                      <small>{emp.department}</small>
-                    </td>
-                    <td>{emp.reportingManager || "—"}</td>
-                    <td>
-                      <span className="mode-tag">
-                        <ShieldCheck {...ICON} size={13} /> {emp.role || "—"}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="status-cell">
-                        <Pill>{emp.status}</Pill>
-                        {emp.pendingApproval && <Pill tone="warn">HR approval pending</Pill>}
-                      </div>
-                    </td>
-                    <td>
-                      {canEditRow ? (
-                        <button type="button" className="btn row-btn" onClick={() => openEditModal(emp)}>
-                          <Pencil {...ICON} size={14} /> {canEditAny ? "Edit" : "Update profile"}
-                        </button>
-                      ) : (
-                        <small>View only</small>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {filteredEmployees.length === 0 ? (
+        <div className="card">
+          <p className="empty">No matching employees.</p>
         </div>
-        {filteredEmployees.length === 0 && <p className="empty">No matching employees.</p>}
-      </div>
+      ) : viewMode === "cards" ? (
+        <div className="emp-grid">
+          {filteredEmployees.map((emp) => {
+            const canEditRow = canEditAny || emp.id === currentUserId || emp.apiId === currentUserId;
+            return (
+              <article className="card emp-card" key={emp.id}>
+                <div className="emp-card-top">
+                  <Person name={emp.fullName} detail={emp.jobTitle || emp.email} seed={emp.id} />
+                  <span className="emp-code">{emp.id}</span>
+                </div>
 
-      {/* Create / Update Employee Modal */}
+                <div className="emp-card-badges">
+                  <Pill>{emp.status || "Active"}</Pill>
+                  {emp.pendingApproval && <Pill tone="warn">HR approval pending</Pill>}
+                </div>
+
+                <dl className="emp-meta">
+                  <div>
+                    <dt>Department</dt>
+                    <dd>{emp.department || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Work mode</dt>
+                    <dd>{emp.workMode || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Reporting manager</dt>
+                    <dd>{emp.reportingManager || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Joined</dt>
+                    <dd>{emp.joiningDate || "—"}</dd>
+                  </div>
+                </dl>
+
+                <div className="emp-card-foot">
+                  <span className="mode-tag">
+                    <ShieldCheck {...ICON} size={13} /> {emp.role || "Employee"}
+                  </span>
+                  {canEditRow ? (
+                    <button type="button" className="btn row-btn" onClick={() => openEditModal(emp)}>
+                      <Pencil {...ICON} size={14} /> {canEditAny ? "Edit" : "Update profile"}
+                    </button>
+                  ) : (
+                    <small>View only</small>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="card data-box">
+          <TableScroll label="Employees table">
+            <table className="emp-table">
+              <thead>
+                <tr>
+                  <th>Employee ID</th>
+                  <th>Employee</th>
+                  <th>Job title &amp; department</th>
+                  <th>Work mode</th>
+                  <th>Reporting manager</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredEmployees.map((emp) => {
+                  const canEditRow = canEditAny || emp.id === currentUserId || emp.apiId === currentUserId;
+                  return (
+                    <tr key={emp.id}>
+                      <td>
+                        <b>{emp.id}</b>
+                      </td>
+                      <td>
+                        <Person name={emp.fullName} detail={emp.email} seed={emp.id} />
+                      </td>
+                      <td>
+                        <div>{emp.jobTitle}</div>
+                        <small>{emp.department}</small>
+                      </td>
+                      <td>
+                        <span className="mode-tag">{emp.workMode || "—"}</span>
+                      </td>
+                      <td>{emp.reportingManager || "—"}</td>
+                      <td>
+                        <span className="mode-tag">
+                          <ShieldCheck {...ICON} size={13} /> {emp.role || "—"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="status-cell">
+                          <Pill>{emp.status}</Pill>
+                          {emp.pendingApproval && <Pill tone="warn">HR approval pending</Pill>}
+                        </div>
+                      </td>
+                      <td>
+                        {canEditRow ? (
+                          <button type="button" className="btn row-btn" onClick={() => openEditModal(emp)}>
+                            <Pencil {...ICON} size={14} /> {canEditAny ? "Edit" : "Update profile"}
+                          </button>
+                        ) : (
+                          <small>View only</small>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableScroll>
+        </div>
+      )}
+
       {modalMode && (
         <Modal
           wide
           title={modalMode === "create" ? "Create new employee" : `Update employee · ${editingEmployee.id}`}
           onClose={() => setModalMode(null)}
         >
-          {/* HR/Admin Pending Approval Review Box */}
           {modalMode === "edit" && canEditAny && editingEmployee?.pendingApproval && (
             <div className="pending-box">
               <strong>
@@ -458,10 +590,18 @@ export default function EmployeesPage() {
                 ))}
               </ul>
               <div className="row">
-                <button type="button" className="btn-primary" onClick={() => handleApprovalDecision(editingEmployee.id, true)}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => handleApprovalDecision(editingEmployee.id, true)}
+                >
                   <Check {...ICON} size={16} /> Approve changes
                 </button>
-                <button type="button" className="btn" onClick={() => handleApprovalDecision(editingEmployee.id, false)}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => handleApprovalDecision(editingEmployee.id, false)}
+                >
                   Reject
                 </button>
               </div>
@@ -510,6 +650,14 @@ export default function EmployeesPage() {
               <label>
                 Reporting manager
                 <input value={form.reportingManager} onChange={(e) => handleChange("reportingManager", e.target.value)} />
+              </label>
+              <label>
+                Work mode
+                <select value={form.workMode} onChange={(e) => handleChange("workMode", e.target.value)}>
+                  <option value="WFO">WFO</option>
+                  <option value="WFH">WFH</option>
+                  <option value="Hybrid">Hybrid</option>
+                </select>
               </label>
               <label>
                 System role *

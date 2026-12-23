@@ -62,3 +62,17 @@
     min-width: 150px;
   }
 }
+@media (max-width: 767px) {
+  .pay-table tr > *:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 2px 0 6px var(--overlay);
+  }
+
+  .pay-table th:first-child {
+    z-index: 2;
+    background: var(--head-cell);
+  }
+}

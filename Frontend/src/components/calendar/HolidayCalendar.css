@@ -252,9 +252,25 @@
     min-height: 45px;
   }
 
+  .daygrid .day.now {
+  box-shadow: inset 0 0 0 2px var(--action);
+}
+
+.daygrid .day.picked {
+  background: linear-gradient(130deg, #146cca, #064f9d);
+  color: #fff;
+  box-shadow: none;
+}
+
   .daygrid em {
-    display: none;
-  }
+  max-width: 100%;
+  margin-top: 1px;
+  overflow: hidden;
+  font-size: 10px;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
   .daygrid .weekday {
     font-size: 11px;

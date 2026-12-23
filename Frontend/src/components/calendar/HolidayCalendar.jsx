@@ -10,7 +10,14 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // Holiday calendar. Displays the holidays already fetched by the dashboard;
 // no additional API request is made when the page opens.
-export default function HolidayCalendar({ holidays, loadingHolidays, holidayError, onHome }) {
+export default function HolidayCalendar({
+  holidays,
+  loadingHolidays,
+  holidayError,
+  canManageHolidays = false,
+  onAddHoliday,
+  onHome,
+}) {
   const today = todayKey();
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const now = new Date();
@@ -48,10 +55,21 @@ export default function HolidayCalendar({ holidays, loadingHolidays, holidayErro
       crumb="Holiday calendar"
       onHome={onHome}
       actions={
-        <span className="date-label">
-          <MapPin {...ICON} size={16} />
-          India · Punjab, Haryana &amp; Chandigarh
-        </span>
+        <div className="row wrap">
+          <span className="date-label">
+            <MapPin {...ICON} size={16} />
+            India · Punjab, Haryana &amp; Chandigarh
+          </span>
+          {canManageHolidays && onAddHoliday && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={onAddHoliday}
+            >
+              + Add holiday
+            </button>
+          )}
+        </div>
       }
     />
   );
@@ -88,18 +106,25 @@ export default function HolidayCalendar({ holidays, loadingHolidays, holidayErro
                 type="button"
                 className="icon-btn outlined"
                 aria-label="Previous month"
-                onClick={() => setVisibleMonth(new Date(year, monthIndex - 1, 1))}
+                onClick={() =>
+                  setVisibleMonth(new Date(year, monthIndex - 1, 1))
+                }
               >
                 <ChevronLeft {...ICON} />
               </button>
               <h2 aria-live="polite">
-                {visibleMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
+                {visibleMonth.toLocaleDateString("en-IN", {
+                  month: "long",
+                  year: "numeric",
+                })}
               </h2>
               <button
                 type="button"
                 className="icon-btn outlined"
                 aria-label="Next month"
-                onClick={() => setVisibleMonth(new Date(year, monthIndex + 1, 1))}
+                onClick={() =>
+                  setVisibleMonth(new Date(year, monthIndex + 1, 1))
+                }
               >
                 <ChevronRight {...ICON} />
               </button>
@@ -152,11 +177,21 @@ export default function HolidayCalendar({ holidays, loadingHolidays, holidayErro
           </div>
 
           <div className="selected-day">
-            <h2>{fromKey(selectedDate).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
+            <h2>
+              {fromKey(selectedDate).toLocaleDateString("en-GB", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </h2>
             {selectedHolidays.length ? (
               <ul className="slots">
                 {selectedHolidays.map((holiday, index) => (
-                  <li className="slot" key={`${holiday.date}-${holiday.name}-${index}`}>
+                  <li
+                    className="slot"
+                    key={`${holiday.date}-${holiday.name}-${index}`}
+                  >
                     <time>All day</time>
                     <div>
                       <b>{holiday.name}</b>
@@ -176,15 +211,27 @@ export default function HolidayCalendar({ holidays, loadingHolidays, holidayErro
             <h2>Upcoming holidays</h2>
             {upcomingHolidays.length ? (
               upcomingHolidays.slice(0, 3).map((holiday) => (
-                <button type="button" className="fest" key={`${holiday.date}-${holiday.name}`} onClick={() => jumpTo(holiday.date)}>
+                <button
+                  type="button"
+                  className="fest"
+                  key={`${holiday.date}-${holiday.name}`}
+                  onClick={() => jumpTo(holiday.date)}
+                >
                   <span className="date-tile">
                     <strong>{fromKey(holiday.date).getDate()}</strong>
-                    <small>{fromKey(holiday.date).toLocaleDateString("en-GB", { month: "short" })}</small>
+                    <small>
+                      {fromKey(holiday.date).toLocaleDateString("en-GB", {
+                        month: "short",
+                      })}
+                    </small>
                   </span>
                   <span>
                     <b>{holiday.name}</b>
                     <small>
-                      {fromKey(holiday.date).toLocaleDateString("en-GB", { weekday: "long" })} · {fromKey(holiday.date).getFullYear()}
+                      {fromKey(holiday.date).toLocaleDateString("en-GB", {
+                        weekday: "long",
+                      })}{" "}
+                      · {fromKey(holiday.date).getFullYear()}
                     </small>
                   </span>
                 </button>
@@ -199,9 +246,18 @@ export default function HolidayCalendar({ holidays, loadingHolidays, holidayErro
               <h2>All upcoming holidays</h2>
               <span className="pill info">{holidays.length} listed</span>
             </div>
-            <div className="holiday-scroll" tabIndex={0} aria-label="All upcoming holidays">
+            <div
+              className="holiday-scroll"
+              tabIndex={0}
+              aria-label="All upcoming holidays"
+            >
               {upcomingHolidays.map((holiday) => (
-                <button type="button" className="fest-row" key={`${holiday.date}-${holiday.name}`} onClick={() => jumpTo(holiday.date)}>
+                <button
+                  type="button"
+                  className="fest-row"
+                  key={`${holiday.date}-${holiday.name}`}
+                  onClick={() => jumpTo(holiday.date)}
+                >
                   <span className="when">{shortDate(holiday.date)}</span>
                   <span>
                     {holiday.name}
@@ -210,7 +266,10 @@ export default function HolidayCalendar({ holidays, loadingHolidays, holidayErro
                 </button>
               ))}
             </div>
-            <small>Source: indian-festival-api and the Punjab Government Gazette (2027).</small>
+            <small>
+              Source: indian-festival-api and the Punjab Government Gazette
+              (2027).
+            </small>
           </section>
         </div>
       </div>

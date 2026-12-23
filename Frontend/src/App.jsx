@@ -18,7 +18,11 @@ function RequireAuth({ children }) {
   const hasToken = Boolean(window.localStorage.getItem("sofsure_hrms_token"));
 
   if (isLoading && !hasToken) {
-    return <main className="app-loading">Loading your workspace…</main>;
+    return (
+      <main className="sf-ui app-loading" role="status">
+        Loading your workspace…
+      </main>
+    );
   }
   if (!isLoading && !isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -30,7 +34,13 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route element={<RequireAuth><RootLayout /></RequireAuth>}>
+      <Route
+        element={
+          <RequireAuth>
+            <RootLayout />
+          </RequireAuth>
+        }
+      >
         <Route index element={<Home />} />
         <Route path="employees" element={<Employees />} />
         <Route path="attendance" element={<Attendance />} />
@@ -48,5 +58,11 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return <AuthProvider><BrowserRouter><AppRoutes /></BrowserRouter></AuthProvider>;
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
+  );
 }
