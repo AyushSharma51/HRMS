@@ -17,9 +17,17 @@
 }
 
 .topbar-logo {
-  font: 800 22px/1 var(--font-head);
-  letter-spacing: -1px;
-  color: var(--ink);
+  align-items: center;
+  min-width: 0;
+}
+
+.topbar-logo img {
+  display: block;
+  height: 30px;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
 .topbar-tools {
@@ -53,9 +61,12 @@
 }
 
 @media (max-width: 1023px) {
-  .menu-btn,
-  .topbar-logo {
+  .menu-btn {
     display: inline-grid;
+  }
+
+  .topbar-logo {
+    display: inline-flex;
   }
 }
 

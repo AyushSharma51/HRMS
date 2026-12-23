@@ -361,6 +361,19 @@ button.metric:hover {
   color: var(--muted);
 }
 
+.metric > .symbol {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  flex: 0 0 40px;
+}
+
+.metric > .symbol svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+
 .metric strong {
   display: block;
   font-size: 28px;

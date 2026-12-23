@@ -1,0 +1,241 @@
+from datetime import date, datetime, timezone
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.access_control import (
+    check_employee_access,
+    get_user_company_id,
+    get_user_employee,
+)
+from app.core.leave_policy import (
+    LEAVE_ALLOWANCE,
+    MAX_DAYS_PER_REQUEST,
+    LeaveType,
+)
+from app.core.permissions import Role
+from app.models.leave import LeaveRequest
+from app.models.user import User
+from app.repositories import leave_repository
+from app.schemas.leave import LeaveCreate, LeaveReview
+
+
+class LeaveNotFoundError(ValueError):
+    pass
+
+
+def days_between(from_date: date, to_date: date) -> int:
+    return (to_date - from_date).days + 1
+
+
+async def get_balance(
+    db: AsyncSession,
+    current_user: User,
+    year: int | None = None,
+) -> list[dict]:
+    employee = await get_user_employee(db, current_user)
+    year = year or date.today().year
+
+    balance = []
+
+    for leave_type in LeaveType:
+        used = await leave_repository.sum_leave_days(
+            db,
+            employee.id,
+            leave_type.value,
+            year,
+            ("approved",),
+        )
+        allowance = LEAVE_ALLOWANCE[leave_type]
+
+        balance.append(
+            {
+                "leave_type": leave_type.value,
+                "allowance": allowance,
+                "used": used,
+                "remaining": max(allowance - used, 0),
+            }
+        )
+
+    return balance
+
+
+async def apply_leave(
+    db: AsyncSession,
+    current_user: User,
+    data: LeaveCreate,
+) -> LeaveRequest:
+    employee = await get_user_employee(db, current_user)
+
+    total_days = days_between(data.from_date, data.to_date)
+
+    if data.from_date.year != data.to_date.year:
+        raise ValueError("A leave application cannot span two years.")
+
+    if total_days > MAX_DAYS_PER_REQUEST:
+        raise ValueError(
+            f"A leave application can cover at most {MAX_DAYS_PER_REQUEST} days."
+        )
+
+    overlapping = await leave_repository.get_overlapping_leave(
+        db,
+        employee.id,
+        data.from_date,
+        data.to_date,
+    )
+
+    if overlapping is not None:
+        raise ValueError(
+            "You already have a pending or approved leave overlapping these dates."
+        )
+
+    # Pending requests reserve days too, so two applications together
+    # can never exceed the yearly allowance.
+    reserved = await leave_repository.sum_leave_days(
+        db,
+        employee.id,
+        data.leave_type.value,
+        data.from_date.year,
+        ("pending", "approved"),
+    )
+    allowance = LEAVE_ALLOWANCE[data.leave_type]
+
+    if reserved + total_days > allowance:
+        raise ValueError(
+            f"Not enough {data.leave_type.value} leave left for "
+            f"{data.from_date.year}: {allowance - reserved} day(s) remaining."
+        )
+
+    return await leave_repository.create_leave_request(
+        db,
+        {
+            "employee_id": employee.id,
+            "leave_type": data.leave_type.value,
+            "from_date": data.from_date,
+            "to_date": data.to_date,
+            "total_days": total_days,
+            "reason": data.reason.strip(),
+            "status": "pending",
+        },
+    )
+
+
+async def get_my_leaves(
+    db: AsyncSession,
+    current_user: User,
+    year: int | None = None,
+    status_filter: str | None = None,
+) -> list[LeaveRequest]:
+    employee = await get_user_employee(db, current_user)
+
+    return await leave_repository.list_my_leaves(
+        db,
+        employee.id,
+        year,
+        status_filter,
+    )
+
+
+async def get_leave(
+    db: AsyncSession,
+    current_user: User,
+    leave_id: int,
+) -> LeaveRequest:
+    leave = await leave_repository.get_leave_by_id(db, leave_id)
+
+    if leave is None:
+        raise LeaveNotFoundError("Leave request not found.")
+
+    await check_employee_access(db, current_user, leave.employee_id)
+
+    return leave
+
+
+async def list_leaves(
+    db: AsyncSession,
+    current_user: User,
+    company_id: int | None = None,
+    employee_id: int | None = None,
+    leave_type: str | None = None,
+    status_filter: str | None = None,
+    year: int | None = None,
+    page: int = 1,
+    page_size: int = 10,
+) -> dict:
+    if current_user.role == Role.ADMIN.value:
+        company_scope = company_id
+    else:
+        own_company_id = await get_user_company_id(db, current_user)
+
+        if company_id is not None and company_id != own_company_id:
+            raise PermissionError(
+                "You cannot access leaves from another company."
+            )
+
+        company_scope = own_company_id
+
+    offset = (page - 1) * page_size
+
+    items, total = await leave_repository.list_leaves(
+        db,
+        company_scope,
+        employee_id,
+        leave_type,
+        status_filter,
+        year,
+        offset,
+        page_size,
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size,
+    }
+
+
+async def review_leave(
+    db: AsyncSession,
+    current_user: User,
+    leave_id: int,
+    decision: LeaveReview,
+) -> LeaveRequest:
+    leave = await leave_repository.get_leave_by_id(db, leave_id)
+
+    if leave is None:
+        raise LeaveNotFoundError("Leave request not found.")
+
+    await check_employee_access(db, current_user, leave.employee_id)
+
+    if leave.employee_id == current_user.employee_id:
+        raise ValueError("You cannot review your own leave application.")
+
+    if leave.status != "pending":
+        raise ValueError("This leave application was already reviewed.")
+
+    if decision.status == "approved":
+        used = await leave_repository.sum_leave_days(
+            db,
+            leave.employee_id,
+            leave.leave_type,
+            leave.from_date.year,
+            ("approved",),
+        )
+        allowance = LEAVE_ALLOWANCE[LeaveType(leave.leave_type)]
+
+        if used + leave.total_days > allowance:
+            raise ValueError(
+                "Approving this leave would exceed the yearly allowance."
+            )
+
+    return await leave_repository.update_leave(
+        db,
+        leave,
+        {
+            "status": decision.status,
+            "reviewed_by_id": current_user.id,
+            "reviewed_at": datetime.now(timezone.utc),
+            "review_note": decision.review_note,
+        },
+    )

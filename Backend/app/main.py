@@ -15,7 +15,7 @@ from app.routes.payroll_routes import router as payroll_router
 from app.routes.user_routes import router as user_router
 from app.routes.attendance_routes import router as attendance_router
 from app.routes.holiday_routes import router as holiday_router
-
+from app.routes.leave_routes import router as leave_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -58,7 +58,7 @@ app.include_router(payroll_router, prefix="/api")
 app.include_router(user_router, prefix="/api")
 app.include_router(attendance_router, prefix="/api")
 app.include_router(holiday_router, prefix="/api")
-
+app.include_router(leave_router, prefix="/api")
 
 @app.get("/health")
 async def health_check():

@@ -452,6 +452,10 @@ async def get_records(
     from_date=None,
     to_date=None,
     status=None,
+    work_mode=None,
+    search=None,
+    sort_by="work_date",
+    sort_order="desc",
     offset=0,
     limit=50,
 ):
