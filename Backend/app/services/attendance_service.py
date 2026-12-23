@@ -172,6 +172,10 @@ async def get_records(
     from_date=None,
     to_date=None,
     status=None,
+    work_mode=None,
+    search=None,
+    sort_by="work_date",
+    sort_order="desc",
     offset=0,
     limit=50,
 ):
@@ -182,12 +186,14 @@ async def get_records(
         company_id = own_company
 
     items = await attendance_repository.list_records(
-        db, company_id, employee_id, from_date, to_date, status, offset, limit
+        db, company_id, employee_id, from_date, to_date, status,
+        work_mode, search, sort_by, sort_order, offset, limit,
     )
     total = await attendance_repository.count_records(
-        db, company_id, employee_id, from_date, to_date, status
+        db, company_id, employee_id, from_date, to_date, status, work_mode, search,
     )
-    return {"items": items, "total": total, "offset": offset, "limit": limit}
+    pages = (total + limit - 1) // limit if limit else 0
+    return {"items": items, "total": total, "offset": offset, "limit": limit, "pages": pages}
 
 
 async def get_record(db, current_user, record_id: int):

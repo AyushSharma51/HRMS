@@ -125,15 +125,30 @@ async def get_records(
     from_date: date | None = None,
     to_date: date | None = None,
     record_status: str | None = Query(default=None, alias="status"),
-    offset: int = 0,
+    work_mode: str | None = None,
+    search: str | None = None,
+    sort_by: str = Query(default="work_date"),
+    sort_order: str = Query(default="desc", pattern="^(asc|desc)$"),
+    offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles(Role.ADMIN, Role.HR)),
 ):
     try:
         return await attendance_service.get_records(
-            db, current_user, company_id, employee_id,
-            from_date, to_date, record_status, offset, limit,
+            db,
+            current_user,
+            company_id=company_id,
+            employee_id=employee_id,
+            from_date=from_date,
+            to_date=to_date,
+            status=record_status,
+            work_mode=work_mode,
+            search=search,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            offset=offset,
+            limit=limit,
         )
     except PermissionError as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error

@@ -125,3 +125,4 @@ class AttendanceList(BaseModel):
     total: int
     offset: int
     limit: int
+    pages: int = 0
