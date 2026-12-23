@@ -139,8 +139,11 @@ async def get_payroll_records(
         raise ValueError("sort_order must be 'asc' or 'desc'.")
 
     # Validate pagination
-    if page < 1 or page_size < 1:
-        raise ValueError("Page and page_size must be greater than zero.")
+    if page < 1:
+        raise ValueError("Page must be greater than zero.")
+
+    if not 1 <= page_size <= 100:
+        raise ValueError("Page size must be between 1 and 100.")
 
     # Validate individual period filters
     if month is not None and not 1 <= month <= 12:
@@ -171,6 +174,15 @@ async def get_payroll_records(
 
         if (from_year, from_month) > (to_year, to_month):
             raise ValueError("Start period cannot be after end period.")
+
+    if (
+        min_net_payable is not None
+        and max_net_payable is not None
+        and min_net_payable > max_net_payable
+    ):
+        raise ValueError(
+            "Minimum net payable cannot exceed maximum net payable."
+        )
 
     # Base query
     query = (
@@ -234,14 +246,7 @@ async def get_payroll_records(
             Payroll.total_net_payable <= max_net_payable
         )
 
-    if (
-        min_net_payable is not None
-        and max_net_payable is not None
-        and min_net_payable > max_net_payable
-    ):
-        raise ValueError(
-            "Minimum net payable cannot exceed maximum net payable."
-        )
+
 
     # Count total matching records before pagination
     count_query = select(func.count()).select_from(

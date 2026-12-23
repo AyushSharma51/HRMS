@@ -44,6 +44,22 @@ class Payroll(Base):
             "paid_days >= 0 AND lop_days >= 0",
             name="ck_payroll_days",
         ),
+        CheckConstraint(
+            """
+            basic >= 0
+            AND house_rent_allowance >= 0
+            AND special_allowance >= 0
+            AND income_tax >= 0
+            AND provident_fund >= 0
+            AND employee_esi >= 0
+            AND professional_tax >= 0
+            AND other_deductions >= 0
+            AND employer_pf >= 0
+            AND employer_esi >= 0
+            AND reimbursements >= 0
+            """,
+            name="ck_payroll_non_negative_amounts",
+        ),
     )
 
     id: Mapped[int] = mapped_column(
@@ -120,6 +136,31 @@ class Payroll(Base):
     )
     employer_esi: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+
+    # Net salary and reimbursements
+    total_net_pay: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+    )
+
+    reimbursements: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+    )
+
+    total_net_payable: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+    )
+
+    amount_in_words: Mapped[str] = mapped_column(
+        String(500),
+        nullable=False,
+        default="Zero Rupees Only",
     )
 
     # Record timestamps
