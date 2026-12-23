@@ -1,12 +1,19 @@
 from __future__ import annotations
-
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
-                        DateTime,ForeignKey, Integer, Numeric,
-                        UniqueConstraint, func,
-                        )
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -23,53 +30,112 @@ class Payroll(Base):
             "employee_id",
             "month",
             "year",
-            name="uq_employee_payroll_month_year",
+            name="uq_payroll_employee_month_year",
+        ),
+        CheckConstraint(
+            "month BETWEEN 1 AND 12",
+            name="ck_payroll_month",
+        ),
+        CheckConstraint(
+            "year >= 2000",
+            name="ck_payroll_year",
+        ),
+        CheckConstraint(
+            "paid_days >= 0 AND lop_days >= 0",
+            name="ck_payroll_days",
         ),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        index=True,
+    )
 
+    # Employee and company details
     employee_id: Mapped[int] = mapped_column(
         ForeignKey("employees.id"),
         nullable=False,
+        index=True,
     )
 
-    basic_salary: Mapped[float] = mapped_column(
-        Numeric(12, 2),
-        nullable=False,
-    )
+    company_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    company_address: Mapped[str] = mapped_column(String(500), nullable=False)
 
-    pf: Mapped[float] = mapped_column(
-        Numeric(12, 2),
-        default=0,
-        nullable=False,
-    )
+    employee_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    employee_code: Mapped[str] = mapped_column(String(50), nullable=False)
+    designation: Mapped[str] = mapped_column(String(150), nullable=False)
+    grade_level: Mapped[str] = mapped_column(String(50), nullable=False)
+    location: Mapped[str] = mapped_column(String(150), nullable=False)
 
-    esi: Mapped[float] = mapped_column(
-        Numeric(12, 2),
-        default=0,
-        nullable=False,
-    )
-
-    gross_salary: Mapped[float | None] = mapped_column(
-        Numeric(12, 2),
-        nullable=True,
-    )
-
-    net_salary: Mapped[float | None] = mapped_column(
-        Numeric(12, 2),
-        nullable=True,
-    )
-
+    # Pay period details
     month: Mapped[int] = mapped_column(Integer, nullable=False)
     year: Mapped[int] = mapped_column(Integer, nullable=False)
+    pay_date: Mapped[date] = mapped_column(Date, nullable=False)
+    paid_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    lop_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
+    # Employee bank and tax details
+    bank_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    account_number: Mapped[str] = mapped_column(String(50), nullable=False)
+    pan_number: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    # Earnings
+    basic: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    house_rent_allowance: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    special_allowance: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    gross_earnings: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+
+    # Deductions
+    income_tax: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    provident_fund: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    employee_esi: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    professional_tax: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    other_deductions: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    total_deductions: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+
+    # Employer contributions (not deducted from employee salary)
+    employer_pf: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    employer_esi: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+
+    # Record timestamps
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
 
+    # Relationship
     employee: Mapped["Employee"] = relationship(
         "Employee",
         back_populates="payrolls",

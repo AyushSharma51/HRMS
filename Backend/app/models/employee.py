@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from app.models.company import Company
     from app.models.designation import Designation
     from app.models.user import User
+    from app.models.attendance import AttendanceCorrection, AttendanceRecord
 
 
 class Employee(Base):
@@ -167,13 +168,49 @@ class Employee(Base):
     )
 
     payrolls: Mapped[list["Payroll"]] = relationship(
-    "Payroll",
-    back_populates="employee",
-    cascade="all, delete-orphan",
+        "Payroll",
+        back_populates="employee",
+        cascade="all, delete-orphan",
     )
+
+    attendance_records: Mapped[list["AttendanceRecord"]] = relationship(
+        "AttendanceRecord",
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
+
+    attendance_corrections: Mapped[list["AttendanceCorrection"]] = relationship(
+        "AttendanceCorrection",
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
+
+
 
     user: Mapped["User | None"] = relationship(
         "User",
         back_populates="employee",
         uselist=False,
+    )
+    
+    # Employment information
+    grade_level: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    # Bank and tax information
+    bank_name: Mapped[str | None] = mapped_column(
+        String(150),
+        nullable=True,
+    )
+
+    account_number: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    pan_number: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
     )

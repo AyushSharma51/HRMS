@@ -16,22 +16,25 @@
 .rail .logo {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: var(--header);
-  padding: 0 14px;
+  padding: 0 8px 0 12px;
 }
 
 .rail .brand-logo {
   display: block;
-  height: 40px;
+  flex: 0 1 auto;
+  height: 34px;
   width: auto;
-  max-width: 150px;
+  min-width: 0;
+  max-width: 124px;
   object-fit: contain;
   border-radius: 6px;
 }
 
 .rail .logo small {
-  padding: 4px 0 4px 12px;
+  flex: none;
+  padding: 4px 0 4px 10px;
   border-left: 1px solid var(--line);
   font: 600 11px var(--font-body);
   letter-spacing: 0.04em;
@@ -40,6 +43,7 @@
 
 .rail-close {
   display: none;
+  flex: none;
   margin-left: auto;
 }
 
