@@ -1,10 +1,9 @@
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, X } from "lucide-react";
 
 import { initials, longDate, statusTone, toneFor } from "../../utils/format";
 import { ICON } from "../../utils/icons";
-
 
 // Page title row with optional breadcrumb and right-side actions.
 export function PageHead({ title, crumb, onHome, actions }) {
@@ -14,7 +13,10 @@ export function PageHead({ title, crumb, onHome, actions }) {
         <h1>{title}</h1>
         {crumb && (
           <div className="crumb">
-            <button type="button" onClick={onHome}>Home</button> / {crumb}
+            <button type="button" onClick={onHome}>
+              Home
+            </button>{" "}
+            / {crumb}
           </div>
         )}
       </div>
@@ -34,7 +36,10 @@ export function DateLabel() {
 
 export function Avatar({ name, seed, className = "" }) {
   return (
-    <span className={`avatar tone${toneFor(seed ?? name)} ${className}`.trim()} aria-hidden="true">
+    <span
+      className={`avatar tone${toneFor(seed ?? name)} ${className}`.trim()}
+      aria-hidden="true"
+    >
       {initials(name)}
     </span>
   );
@@ -53,7 +58,9 @@ export function Person({ name, detail, seed }) {
 }
 
 export function Pill({ children, tone }) {
-  return <span className={`pill ${tone || statusTone(children)}`}>{children}</span>;
+  return (
+    <span className={`pill ${tone || statusTone(children)}`}>{children}</span>
+  );
 }
 
 // Clickable metric tile (renders a plain card when no onClick is given).
@@ -82,16 +89,34 @@ export function Metric({ label, value, note, icon: Icon, tone = 0, onClick }) {
   );
 }
 
-// Accessible modal: Escape and backdrop click close it.
+// Keyboard-accessible horizontal scroll wrapper for wide tables.
+export function TableScroll({ label = "Data table", children }) {
+  return (
+    <div className="table-scroll" tabIndex={0} aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
+// Accessible modal: Escape and backdrop click close it, focus is managed on open/close.
 export function Modal({ title, onClose, wide, children }) {
   const titleId = useId();
+  const dialogRef = useRef(null);
 
   useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    dialogRef.current?.focus();
+
     function onKey(event) {
       if (event.key === "Escape") onClose();
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (previouslyFocused instanceof HTMLElement) {
+        previouslyFocused.focus();
+      }
+    };
   }, [onClose]);
 
   // Rendered into <body> so printing can hide the app shell behind it.
@@ -102,10 +127,22 @@ export function Modal({ title, onClose, wide, children }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className={`modal${wide ? " wide" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="icon-btn no-print" aria-label="Close" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-btn no-print"
+            aria-label="Close"
+            onClick={onClose}
+          >
             <X {...ICON} />
           </button>
         </div>

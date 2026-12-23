@@ -1,7 +1,13 @@
 export const ROLES = ["HR", "Admin", "Manager", "Employee"];
 
-export const CAN_CREATE_EMPLOYEE = (role) => role === "HR" || role === "Admin";
-export const CAN_EDIT_ANY_EMPLOYEE = (role) => role === "HR" || role === "Admin";
+const ADMIN_HR_ROLES = new Set(["admin", "hr", "admin_hr"]);
+
+function normalizeRole(role) {
+  return String(role || "").trim().toLowerCase();
+}
+
+export const CAN_CREATE_EMPLOYEE = (role) => ADMIN_HR_ROLES.has(normalizeRole(role));
+export const CAN_EDIT_ANY_EMPLOYEE = (role) => ADMIN_HR_ROLES.has(normalizeRole(role));
 
 // Fields that require HR/Admin approval when modified by a regular Employee
 export const SENSITIVE_FIELDS = new Set([
@@ -91,7 +97,7 @@ export const INITIAL_EMPLOYEES = [
 
 export function generateNextEmployeeId(employees) {
   const maxNum = employees.reduce((max, emp) => {
-    const num = parseInt(emp.id.replace(/\D/g, ""), 10);
+    const num = parseInt(String(emp.id || "").replace(/\D/g, ""), 10);
     return Number.isNaN(num) ? max : Math.max(max, num);
   }, 142);
   return `EMP-${String(maxNum + 1).padStart(4, "0")}`;

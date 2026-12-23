@@ -21,12 +21,10 @@ import { useAuth } from "./auth/AuthContext";
 import { ICON } from "../utils/icons";
 import "./Sidebar.css";
 
-// Navigation model. Paths match the routes declared in App.jsx.
-const NAV = [
+const ADMIN_HR_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
   { to: "/employees", icon: Users, label: "Employees" },
   { to: "/attendance", icon: Clock3, label: "Attendance & Leave" },
-  { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
   {
     group: "Payroll",
     icon: Wallet,
@@ -35,15 +33,32 @@ const NAV = [
       { to: "/payslips", label: "Payslips" },
     ],
   },
+  { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
   { to: "/notices", icon: Megaphone, label: "Notices" },
   { to: "/profile", icon: CircleUserRound, label: "My profile" },
 ];
 
-export default function Sidebar({ onClose, theme, onToggleTheme }) {
+const EMPLOYEE_NAV = [
+  { to: "/", icon: LayoutDashboard, label: "Dashboard" },
+  { to: "/attendance", icon: Clock3, label: "Attendance & Leave" },
+  { to: "/payslips", icon: Wallet, label: "My payroll" },
+  { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
+  { to: "/notices", icon: Megaphone, label: "Notices" },
+  { to: "/profile", icon: CircleUserRound, label: "My profile" },
+];
+
+export default function Sidebar({
+  onClose,
+  theme,
+  onToggleTheme,
+  currentRole = "employee",
+}) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const activeGroup = NAV.find((entry) => entry.items?.some((item) => item.to === pathname))?.group;
+  const isEmployeeView = currentRole === "employee";
+  const navItems = isEmployeeView ? EMPLOYEE_NAV : ADMIN_HR_NAV;
+  const activeGroup = navItems.find((entry) => entry.items?.some((item) => item.to === pathname))?.group;
   const [openGroup, setOpenGroup] = useState(activeGroup || "");
   const dark = theme === "dark";
 
@@ -86,7 +101,7 @@ export default function Sidebar({ onClose, theme, onToggleTheme }) {
 
       <nav>
         <div className="label">Workspace</div>
-        {NAV.map((entry) => {
+        {navItems.map((entry) => {
           if (!entry.group) return navLink(entry);
           const GroupIcon = entry.icon;
           const expanded = openGroup === entry.group || activeGroup === entry.group;

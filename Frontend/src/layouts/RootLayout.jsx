@@ -8,7 +8,7 @@ import { INITIAL_EMPLOYEES } from "../data/employeesData";
 import useHolidays from "../hooks/useHolidays";
 import "./RootLayout.css";
 
-import { getEmployee } from "../api/records";
+import { getEmployee, getEmployees } from "../api/records";
 
 // Signed-in app shell: fixed rail on desktop, drawer with overlay at <= 1023px.
 // Shared page state is passed to routed pages through the Outlet context.
@@ -16,9 +16,32 @@ export default function RootLayout() {
   const { user } = useAuth();
   const [theme, setTheme] = useState("light");
   const [navOpen, setNavOpen] = useState(false);
-  const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
+  const [employees, setEmployees] = useState([]);
   const currentRole = user?.role || "employee";
   const [employeeProfile, setEmployeeProfile] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getEmployees()
+      .then((rows) => {
+        if (!cancelled) {
+          setEmployees(
+            Array.isArray(rows) ? rows : Array.isArray(rows?.items) ? rows.items : []
+          );
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load employees directory:", error);
+        if (!cancelled) {
+          setEmployees(INITIAL_EMPLOYEES);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +80,7 @@ export default function RootLayout() {
   }, [pathname]);
 
   const activeUser = useMemo(() => {
-    const demoUser = employees[0];
+    const demoUser = employees[0] || INITIAL_EMPLOYEES[0];
 
     const fullName = employeeProfile
       ? `${employeeProfile.first_name} ${employeeProfile.last_name}`.trim()
@@ -85,7 +108,7 @@ export default function RootLayout() {
   }, [navOpen]);
 
   return (
-    <div className={`shell${navOpen ? " nav-open" : ""}`}>
+    <div className={`sf-ui shell${navOpen ? " nav-open" : ""}`}>
       <div className="navmask" aria-hidden="true" onClick={() => setNavOpen(false)} />
       <Sidebar
         onClose={() => setNavOpen(false)}
