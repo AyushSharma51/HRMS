@@ -99,14 +99,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Close the frontend session and clear authentication state.
-    const logout = useCallback(async () => {
+  const logout = useCallback(async () => {
     try {
-        await authApi.logout();
+      await authApi.logout();
     } finally {
-        clearToken();
-        setUser(null);
+      clearToken();
+      setUser(null);
     }
-    }, []);
+  }, []);
 
     
   const value = useMemo(
