@@ -12,6 +12,7 @@ from app.schemas.payroll import (
     PayrollUpdate,
     PayrollResponse,
     EmployeePayrollResponse,
+    PayrollListResponse,
 )
 
 from app.services import payroll_service
@@ -44,9 +45,9 @@ async def create_payroll(
         current_user,
     )
 
-
 @router.get(
     "/",
+    response_model=PayrollListResponse,  # Add this
     summary="Get payroll records",
     description=(
         "Retrieve payroll records with pagination, searching, "
