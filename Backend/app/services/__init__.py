@@ -6,3 +6,4 @@ from app.services import payroll_service
 from app.services import user_service
 from app.services import attendance_service
 from app.services import holiday_service
+from app.services import leave_service
