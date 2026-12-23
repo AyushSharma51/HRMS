@@ -167,24 +167,33 @@
   background: var(--bg);
 }
 
-.seg button {
+.seg > button {
   min-height: 30px;
   padding: 4px 10px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: none;
-  color: var(--muted);
+  background: transparent;
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.seg button:hover {
+.seg > button:hover {
+  background: var(--hover);
   color: var(--action);
 }
 
-.seg button.on {
+.seg > button.on {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--action);
+  box-shadow: var(--shadow-card);
+}
+
+:root[data-theme="dark"] .seg > button.on {
   background: var(--current);
+  border-color: var(--line);
   color: var(--current-ink);
 }
 

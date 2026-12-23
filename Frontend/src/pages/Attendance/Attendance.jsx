@@ -30,6 +30,7 @@ export default function Attendance() {
         <Metric label="Leave balance" value="12 days" note="CL 6 · SL 4 · EL 2" icon={CalendarDays} tone={2} />
       </div>
 
+
       <section className="card">
         <div className="card-head">
           <div>

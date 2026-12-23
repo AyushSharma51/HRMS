@@ -13,6 +13,7 @@
   gap: 14px 24px;
   margin: 16px 0;
   padding: 16px;
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -25,6 +26,7 @@
 .pay-sheet dd {
   margin: 3px 0 0;
   font-weight: 600;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
