@@ -1,14 +1,15 @@
+
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000",
+  baseURL: (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, ""),
   timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-// Attach JWT to every authenticated API request.
+// Attach JWT to authenticated API requests.
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("sofsure_hrms_token");
 

@@ -92,5 +92,3 @@ async def delete_cache_pattern(pattern: str):
         await memory_cache.delete_pattern(pattern)
     except Exception:
         logger.exception("Memory cache invalidation failed.")
- 
- 

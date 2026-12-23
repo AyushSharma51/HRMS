@@ -6,6 +6,7 @@ from app.models.notice import Notice
 from app.models.user import User
 from app.models.attendance import AttendanceCorrection, AttendanceRecord
 from app.models.holiday import Holiday
+from app.models.leave import LeaveRequest
 
 __all__ = [
     "Company",
@@ -17,6 +18,7 @@ __all__ = [
     "AttendanceCorrection",
     "AttendanceRecord",
     "Holiday",
+    "LeaveRequest",
 ]
     
 

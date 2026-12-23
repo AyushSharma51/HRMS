@@ -399,6 +399,24 @@ async def get_payroll_records(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="To month must be between 1 and 12.",
         )
+        
+    if year is not None and year < 2000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Year must be at least 2000.",
+    )
+
+    if from_year is not None and from_year < 2000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="From year must be at least 2000.",
+        )
+
+    if to_year is not None and to_year < 2000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="To year must be at least 2000.",
+        )
 
     range_values = [
         from_month,
