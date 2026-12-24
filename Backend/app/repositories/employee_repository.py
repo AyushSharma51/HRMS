@@ -1,10 +1,23 @@
 from datetime import datetime, timezone
-
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-
 from app.models import Employee
+
+# Only these columns can be used for sorting.
+EMPLOYEE_SORT_FIELDS = {
+    "id": Employee.id,
+    "employee_code": Employee.employee_code,
+    "first_name": Employee.first_name,
+    "last_name": Employee.last_name,
+    "email": Employee.email,
+    "joining_date": Employee.joining_date,
+    "employment_status": Employee.employment_status,
+    "employment_type": Employee.employment_type,
+    "city": Employee.city,
+    "created_at": Employee.created_at,
+    "updated_at": Employee.updated_at,
+}
 
 
 async def create_employee(
@@ -76,7 +89,9 @@ async def get_employees_by_company(
 ) -> list[Employee]:
     result = await db.execute(
         select(Employee)
-        .options(selectinload(Employee.designation))
+        .options(
+            selectinload(Employee.designation)
+        )
         .where(Employee.company_id == company_id)
         .order_by(Employee.first_name)
     )
@@ -117,6 +132,147 @@ async def get_active_employees_by_company(
     return list(result.scalars().all())
 
 
+async def get_employee_records(
+    db: AsyncSession,
+    *,
+    is_deleted: bool = False,
+    company_id: int | None = None,
+    designation_id: int | None = None,
+    employment_status: str | None = None,
+    employment_type: str | None = None,
+    city: str | None = None,
+    state: str | None = None,
+    search: str | None = None,
+    joining_from=None,
+    joining_to=None,
+    sort_by: str = "first_name",
+    sort_order: str = "asc",
+    page: int = 1,
+    page_size: int = 10,
+) -> tuple[list[Employee], int]:
+
+    statement = (
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(
+            Employee.is_deleted.is_(is_deleted)
+        )
+    )
+
+    # -----------------------------
+    # Filters
+    # -----------------------------
+
+    if company_id is not None:
+        statement = statement.where(
+            Employee.company_id == company_id
+        )
+
+    if designation_id is not None:
+        statement = statement.where(
+            Employee.designation_id == designation_id
+        )
+
+    if employment_status:
+        statement = statement.where(
+            Employee.employment_status == employment_status
+        )
+
+    if employment_type:
+        statement = statement.where(
+            Employee.employment_type == employment_type
+        )
+
+    if city:
+        statement = statement.where(
+            Employee.city.ilike(f"%{city.strip()}%")
+        )
+
+    if state:
+        statement = statement.where(
+            Employee.state.ilike(f"%{state.strip()}%")
+        )
+
+    if joining_from is not None:
+        statement = statement.where(
+            Employee.joining_date >= joining_from
+        )
+
+    if joining_to is not None:
+        statement = statement.where(
+            Employee.joining_date <= joining_to
+        )
+
+    if search:
+        search_term = f"%{search.strip()}%"
+
+        statement = statement.where(
+            or_(
+                Employee.employee_code.ilike(search_term),
+                Employee.first_name.ilike(search_term),
+                Employee.last_name.ilike(search_term),
+                Employee.email.ilike(search_term),
+                Employee.phone.ilike(search_term),
+            )
+        )
+
+    # -----------------------------
+    # Total count before pagination
+    # -----------------------------
+
+    count_statement = (
+        select(func.count())
+        .select_from(
+            statement.order_by(None).subquery()
+        )
+    )
+
+    total = await db.scalar(count_statement) or 0
+
+    # -----------------------------
+    # Sorting
+    # -----------------------------
+
+    sort_column = EMPLOYEE_SORT_FIELDS.get(sort_by)
+
+    if sort_column is None:
+        raise ValueError(
+            f"Invalid sort field: {sort_by}"
+        )
+
+    if sort_order == "desc":
+        statement = statement.order_by(
+            sort_column.desc().nullslast(),
+            Employee.id.desc(),
+        )
+    else:
+        statement = statement.order_by(
+            sort_column.asc().nullslast(),
+            Employee.id.asc(),
+        )
+
+    # -----------------------------
+    # Pagination
+    # -----------------------------
+
+    offset = (page - 1) * page_size
+
+    statement = (
+        statement
+        .offset(offset)
+        .limit(page_size)
+    )
+
+    result = await db.execute(statement)
+
+    employees = list(result.scalars().all())
+
+    return employees, total
+
+
 async def soft_delete_employee(
     db: AsyncSession,
     employee: Employee,
@@ -154,6 +310,7 @@ async def get_deleted_employees(
     result = await db.execute(
         statement.order_by(Employee.first_name)
     )
+
     return list(result.scalars().all())
 
 
