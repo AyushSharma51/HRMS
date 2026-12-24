@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   Check,
+  Eye,
   LayoutGrid,
   List,
   Lock,
@@ -29,6 +30,7 @@ import {
   updateEmployee,
 } from "../../api/records";
 import "./Employees.css";
+import { employeeApi } from "../../api/modules/employee.api";
 
 const AVAILABLE_DOCS = [
   "Aadhaar Card",
@@ -72,12 +74,17 @@ function splitFullName(fullName) {
 
 // Map a backend EmployeeResponse to the shape this page renders.
 function toRow(emp, designations = []) {
-  const designation = designations.find((d) => d.id === emp.designation_id);
+  const designation = designations.find(
+    (d) => d.id === emp.designation_id
+  );
+
   const normalizedRole = emp.role || emp.user_role || "";
+
   return {
-    id: emp.employee_code,
+    // Existing frontend fields
+    id: emp.employee_code || `EMP-${emp.id}`,
     apiId: emp.id,
-    fullName: `${emp.first_name} ${emp.last_name || ""}`.trim(),
+    fullName: `${emp.first_name || ""} ${emp.last_name || ""}`.trim(),
     email: emp.email || "",
     phone: emp.phone || "",
     address: emp.address || "",
@@ -86,7 +93,11 @@ function toRow(emp, designations = []) {
       : "",
     designationId: emp.designation_id ? String(emp.designation_id) : "",
     jobTitle: designation?.title || emp.designation_title || "",
-    department: emp.department || emp.department_name || designation?.department || "",
+    department:
+      emp.department ||
+      emp.department_name ||
+      designation?.department ||
+      "",
     joiningDate: emp.joining_date || "",
     reportingManager: emp.reporting_manager_name || "",
     employmentType: emp.employment_type || "Full-time",
@@ -101,8 +112,28 @@ function toRow(emp, designations = []) {
     uanNumber: "",
     documents: [],
     pendingApproval: null,
+
+    // Additional backend fields
+    firstName: emp.first_name || "",
+    lastName: emp.last_name || "",
+    dateOfBirth: emp.date_of_birth || "",
+    gender: emp.gender || "",
+    city: emp.city || "",
+    state: emp.state || "",
+    postalCode: emp.postal_code || "",
+    companyId: emp.company_id ?? null,
+    reportingManagerId: emp.reporting_manager_id ?? null,
+    emergencyContactName: emp.emergency_contact_name || "",
+    emergencyContactPhone: emp.emergency_contact_phone || "",
+    profilePhotoPath: emp.profile_photo_path || "",
+    createdAt: emp.created_at || "",
+    updatedAt: emp.updated_at || "",
+
+    // Keep the complete original API response
+    backendData: emp,
   };
 }
+
 
 export default function EmployeesPage() {
   const { currentRole, activeUser, setEmployees: setSharedEmployees } = useOutletContext();
@@ -123,6 +154,9 @@ export default function EmployeesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState(null);
+  const [viewingEmployee, setViewingEmployee] = useState(null);
+  const [employeePhoto, setEmployeePhoto] = useState("");
+  const [photoLoading, setPhotoLoading] = useState(false);
 
   useEffect(() => {
     Promise.all([getEmployees(), getDesignations()])
@@ -208,6 +242,45 @@ export default function EmployeesPage() {
       documents: emp.documents || [],
     });
     setModalMode("edit");
+  }
+
+  async function openViewModal(emp) {
+    setViewingEmployee(emp);
+    setEmployeePhoto("");
+
+    if (!emp.profilePhotoPath || !emp.apiId) {
+      console.warn("Employee has no profile photo path or API ID:", emp);
+      return;
+    }
+
+    setPhotoLoading(true);
+
+    try {
+      const response = await employeeApi.getEmployeePhoto(emp.apiId);
+
+      // Diagnostic: inspect the exact backend response.
+      console.log("Employee photo API response:", response);
+
+      const photoUrl =
+        typeof response === "string"
+          ? response
+          : response?.photo_url ||
+            response?.signed_url ||
+            response?.url ||
+            response?.data?.photo_url ||
+            response?.data?.signed_url ||
+            response?.data?.url ||
+            "";
+
+      console.log("Resolved employee photo URL:", photoUrl);
+
+      setEmployeePhoto(photoUrl);
+    } catch (error) {
+      console.error("Failed to load employee photo:", error);
+      setEmployeePhoto("");
+    } finally {
+      setPhotoLoading(false);
+    }
   }
 
   function handleChange(field, value) {
@@ -533,13 +606,27 @@ export default function EmployeesPage() {
                   <span className="mode-tag">
                     <ShieldCheck {...ICON} size={13} /> {emp.role || "Employee"}
                   </span>
-                  {canEditRow ? (
-                    <button type="button" className="btn row-btn" onClick={() => openEditModal(emp)}>
-                      <Pencil {...ICON} size={14} /> {canEditAny ? "Edit" : "Update profile"}
+
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn row-btn"
+                      onClick={() => openViewModal(emp)}
+                    >
+                      <Eye {...ICON} size={14} /> View
                     </button>
-                  ) : (
-                    <small>View only</small>
-                  )}
+
+                    {canEditRow && (
+                      <button
+                        type="button"
+                        className="btn row-btn"
+                        onClick={() => openEditModal(emp)}
+                      >
+                        <Pencil {...ICON} size={14} />
+                        {canEditAny ? "Edit" : "Update profile"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -592,13 +679,26 @@ export default function EmployeesPage() {
                         </div>
                       </td>
                       <td>
-                        {canEditRow ? (
-                          <button type="button" className="btn row-btn" onClick={() => openEditModal(emp)}>
-                            <Pencil {...ICON} size={14} /> {canEditAny ? "Edit" : "Update profile"}
+                        <div className="row">
+                          <button
+                            type="button"
+                            className="btn row-btn"
+                            onClick={() => openViewModal(emp)}
+                          >
+                            <Eye {...ICON} size={14} /> View
                           </button>
-                        ) : (
-                          <small>View only</small>
-                        )}
+
+                          {canEditRow && (
+                            <button
+                              type="button"
+                              className="btn row-btn"
+                              onClick={() => openEditModal(emp)}
+                            >
+                              <Pencil {...ICON} size={14} />
+                              {canEditAny ? "Edit" : "Update profile"}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -767,6 +867,165 @@ export default function EmployeesPage() {
           </form>
         </Modal>
       )}
+
+      {viewingEmployee && (
+        <Modal
+          wide
+          title={`Employee Profile · ${viewingEmployee.fullName}`}
+          onClose={() => setViewingEmployee(null)}
+        >
+          {(() => {
+            const emp = viewingEmployee.backendData || {};
+            const designation = designations.find(
+              (d) => d.id === emp.designation_id
+            );
+
+            const formatDate = (value) => {
+              if (!value) return "—";
+
+              const date = new Date(value);
+
+              if (Number.isNaN(date.getTime())) return value;
+
+              return date.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                ...(String(value).includes("T")
+                  ? { hour: "2-digit", minute: "2-digit" }
+                  : {}),
+              });
+            };
+
+            const Detail = ({ label, value }) => (
+              <div className="employee-detail-item">
+                <dt>{label}</dt>
+                <dd>
+                  {value !== null && value !== undefined && value !== ""
+                    ? value
+                    : "—"}
+                </dd>
+              </div>
+            );
+
+            return (
+              <div className="employee-details">
+                <section className="employee-details-section">
+                  <h3>Personal Information</h3>
+                  <dl className="employee-details-grid">
+                    <Detail label="Employee ID" value={emp.id} />
+                    <Detail label="Employee Code" value={emp.employee_code} />
+                    <Detail label="First Name" value={emp.first_name} />
+                    <Detail label="Last Name" value={emp.last_name} />
+                    <Detail
+                      label="Date of Birth"
+                      value={formatDate(emp.date_of_birth)}
+                    />
+                    <Detail label="Gender" value={emp.gender} />
+                  </dl>
+                </section>
+
+                <section className="employee-details-section">
+                  <h3>Contact Information</h3>
+                  <dl className="employee-details-grid">
+                    <Detail label="Email" value={emp.email} />
+                    <Detail label="Phone" value={emp.phone} />
+                    <Detail label="Address" value={emp.address} />
+                    <Detail label="City" value={emp.city} />
+                    <Detail label="State" value={emp.state} />
+                    <Detail label="Postal Code" value={emp.postal_code} />
+                  </dl>
+                </section>
+
+                <section className="employee-details-section">
+                  <h3>Employment Information</h3>
+                  <dl className="employee-details-grid">
+                    <Detail label="Company ID" value={emp.company_id} />
+                    <Detail
+                      label="Designation"
+                      value={
+                        designation?.title ||
+                        (emp.designation_id
+                          ? `Designation ID: ${emp.designation_id}`
+                          : "—")
+                      }
+                    />
+                    <Detail
+                      label="Designation ID"
+                      value={emp.designation_id}
+                    />
+                    <Detail
+                      label="Joining Date"
+                      value={formatDate(emp.joining_date)}
+                    />
+                    <Detail
+                      label="Employment Type"
+                      value={emp.employment_type}
+                    />
+                    <Detail
+                      label="Employment Status"
+                      value={emp.employment_status}
+                    />
+                    <Detail
+                      label="Reporting Manager ID"
+                      value={emp.reporting_manager_id}
+                    />
+                  </dl>
+                </section>
+
+                <section className="employee-details-section">
+                  <h3>Profile Photo</h3>
+
+                  <div className="employee-photo-container">
+                    {photoLoading ? (
+                      <p>Loading employee photo...</p>
+                    ) : employeePhoto ? (
+                      <img
+                        src={employeePhoto}
+                        alt={`${viewingEmployee.fullName} profile`}
+                        className="employee-profile-photo"
+                        onError={(event) => {
+                          console.error("Employee image failed to load:", event.currentTarget.src);
+                          setEmployeePhoto("");
+                        }}
+                      />
+                    ) : (
+                      <Person
+                        name={viewingEmployee.fullName}
+                        detail="No profile photo available"
+                        seed={viewingEmployee.id}
+                      />
+                    )}
+                  </div>
+
+                  <dl className="employee-details-grid">
+                    <Detail
+                      label="Stored Photo Path"
+                      value={emp.profile_photo_path}
+                    />
+                  </dl>
+                </section>
+
+                <div className="employee-details-footer">
+                  <span>Created: {formatDate(emp.created_at)}</span>
+                  <span>Last Updated: {formatDate(emp.updated_at)}</span>
+                </div>
+
+                <div className="modal-foot">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setViewingEmployee(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
+
     </>
   );
 }
