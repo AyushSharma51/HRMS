@@ -6,8 +6,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.permissions import get_current_user
 from app.database import get_db
 from app.models.user import User
-from app.schemas.auth import TokenResponse, UserResponse
-from app.services import auth_service
+from app.repositories import user_repository
+from app.schemas.auth import (
+    TokenResponse,
+    TotpSetupResponse,
+    TotpVerifySetupRequest,
+    UserResponse,
+)
+from app.services import auth_service, totp_service
+from app.services.user_service import delete_cache_pattern  # not needed here, skip
+
+from app.repositories import user_repository
+from app.schemas.auth import (
+    TokenResponse,
+    TotpSetupResponse,
+    TotpVerifySetupRequest,
+    UserResponse,
+)
+from app.services import auth_service, totp_service
 
 
 router = APIRouter(
@@ -52,3 +68,90 @@ async def get_me(
     current_user: User = Depends(get_current_user),
 ):
     return current_user
+
+# --------------------------------------------------
+# TOTP enrollment (requires login)
+# --------------------------------------------------
+
+@router.post(
+    "/totp/setup",
+    response_model=TotpSetupResponse,
+)
+async def totp_setup(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.totp_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authenticator is already enabled.",
+        )
+
+    # Clean up any previous unconfirmed enrollment
+    await db.execute(
+        # remove old backup codes for this user
+        __import__("sqlalchemy").delete(
+            __import__("app.models.user_backup_code", fromlist=["UserBackupCode"]).UserBackupCode
+        ).where(
+            __import__("app.models.user_backup_code", fromlist=["UserBackupCode"]).UserBackupCode.user_id == current_user.id
+        )
+    )
+
+    secret = totp_service.generate_secret()
+    current_user.totp_secret = secret
+    current_user.totp_enabled = False
+    current_user.totp_last_used_counter = None
+    await db.commit()
+
+    backup_codes = totp_service.generate_backup_codes()
+    from app.models.user_backup_code import UserBackupCode
+    for code in backup_codes:
+        db.add(UserBackupCode(
+            user_id=current_user.id,
+            code_hash=totp_service.hash_backup_code(code),
+        ))
+    await db.commit()
+
+    uri = totp_service.provisioning_uri(secret, current_user.email)
+    return TotpSetupResponse(
+        secret=secret,
+        provisioning_uri=uri,
+        qr_code_base64=totp_service.qr_code_base64(uri),
+        backup_codes=backup_codes,
+    )
+
+
+@router.post(
+    "/totp/verify-setup",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def totp_verify_setup(
+    payload: TotpVerifySetupRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.totp_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authenticator is already enabled.",
+        )
+    if not current_user.totp_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Run /totp/setup first.",
+        )
+
+    ok, counter = totp_service.verify_totp(
+        current_user.totp_secret,
+        payload.code,
+        current_user.totp_last_used_counter,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid authenticator code.",
+        )
+
+    current_user.totp_enabled = True
+    current_user.totp_last_used_counter = counter
+    await db.commit()
