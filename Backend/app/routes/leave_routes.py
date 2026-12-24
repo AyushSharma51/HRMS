@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,10 +59,27 @@ async def apply_for_leave(
 async def get_my_leaves(
     year: int | None = Query(default=None, ge=2000),
     leave_status: str | None = Query(default=None, alias="status"),
+    leave_type: LeaveType | None = None,
+    sort_by: Literal[
+        "from_date", "to_date", "total_days", "created_at"
+    ] = "from_date",
+    sort_order: Literal["asc", "desc"] = "desc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return await leave_service.get_my_leaves(db, current_user, year, leave_status)
+    return await leave_service.get_my_leaves(
+        db,
+        current_user,
+        year,
+        leave_status,
+        leave_type=leave_type.value if leave_type else None,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get("/", response_model=LeaveListResponse)
@@ -72,6 +91,10 @@ async def get_all_leaves(
     year: int | None = Query(default=None, ge=2000),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Literal[
+        "from_date", "to_date", "total_days", "created_at"
+    ] = "created_at",
+    sort_order: Literal["asc", "desc"] = "desc",
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles(Role.ADMIN, Role.HR)),
 ):
@@ -86,6 +109,8 @@ async def get_all_leaves(
             year=year,
             page=page,
             page_size=page_size,
+            sort_by=sort_by,
+            sort_order=sort_order,
         )
     except PermissionError as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
