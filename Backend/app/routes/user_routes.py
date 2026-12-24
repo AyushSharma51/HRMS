@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import (
@@ -9,8 +11,9 @@ from app.database import get_db
 from app.models.user import User
 from app.schemas.user import (
     UserCreate,
-    UserUpdate,
+    UserListResponse,
     UserResponse,
+    UserUpdate,
 )
 from app.services import user_service
 
@@ -56,9 +59,18 @@ async def create_user(
 
 @router.get(
     "/",
-    response_model=list[UserResponse],
+    response_model=UserListResponse,
 )
 async def get_users(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    search: str | None = Query(default=None, min_length=1, max_length=200),
+    role: str | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    sort_by: Literal[
+        "id", "email", "role", "is_active", "created_at", "updated_at"
+    ] = "id",
+    sort_order: Literal["asc", "desc"] = "asc",
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(
         require_roles(Role.ADMIN, Role.HR)
@@ -67,6 +79,13 @@ async def get_users(
     return await user_service.get_users(
         db,
         current_user,
+        page=page,
+        page_size=page_size,
+        search=search,
+        role=role,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_order=sort_order,
     )
 
 

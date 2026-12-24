@@ -18,12 +18,16 @@ import {
   CAN_EDIT_ANY_EMPLOYEE,
   SENSITIVE_FIELDS,
   ROLES,
-  generateNextEmployeeId,
-  generateLoginId,
 } from "../../data/employeesData";
 import { Modal, PageHead, Person, Pill, TableScroll } from "../../components/UI/UI";
 import { ICON } from "../../utils/icons";
-import { getDesignations, getEmployees } from "../../api/records";
+import {
+  COMPANY_ID,
+  createEmployee,
+  getDesignations,
+  getEmployees,
+  updateEmployee,
+} from "../../api/records";
 import "./Employees.css";
 
 const AVAILABLE_DOCS = [
@@ -41,10 +45,12 @@ const EMPTY_FORM = {
   phone: "",
   address: "",
   emergencyContact: "",
+  designationId: "",
   jobTitle: "",
   department: "Engineering",
   joiningDate: new Date().toISOString().slice(0, 10),
   reportingManager: "",
+  employmentType: "Full-time",
   workMode: "WFO",
   role: "Employee",
   status: "Active",
@@ -56,13 +62,21 @@ const EMPTY_FORM = {
   documents: ["Offer Letter"],
 };
 
+function splitFullName(fullName) {
+  const parts = String(fullName || "").trim().split(/\s+/);
+  return {
+    first_name: parts[0] || "",
+    last_name: parts.slice(1).join(" ") || "-",
+  };
+}
+
 // Map a backend EmployeeResponse to the shape this page renders.
 function toRow(emp, designations = []) {
   const designation = designations.find((d) => d.id === emp.designation_id);
   const normalizedRole = emp.role || emp.user_role || "";
   return {
-    id: emp.employee_code, // display id, e.g. EMP-0001
-    apiId: emp.id, // numeric id used by PATCH/DELETE later
+    id: emp.employee_code,
+    apiId: emp.id,
     fullName: `${emp.first_name} ${emp.last_name || ""}`.trim(),
     email: emp.email || "",
     phone: emp.phone || "",
@@ -70,18 +84,20 @@ function toRow(emp, designations = []) {
     emergencyContact: emp.emergency_contact_name
       ? `${emp.emergency_contact_name} (${emp.emergency_contact_phone || "—"})`
       : "",
+    designationId: emp.designation_id ? String(emp.designation_id) : "",
     jobTitle: designation?.title || emp.designation_title || "",
     department: emp.department || emp.department_name || designation?.department || "",
     joiningDate: emp.joining_date || "",
     reportingManager: emp.reporting_manager_name || "",
+    employmentType: emp.employment_type || "Full-time",
     workMode: emp.work_mode || "WFO",
     role: normalizedRole,
     loginId: "",
-    status: emp.employment_status || "",
+    status: emp.employment_status || "Active",
     lastWorkingDay: "",
-    bankAccountNumber: "",
+    bankAccountNumber: emp.account_number || "",
     ifscCode: "",
-    panNumber: "",
+    panNumber: emp.pan_number || "",
     uanNumber: "",
     documents: [],
     pendingApproval: null,
@@ -89,32 +105,36 @@ function toRow(emp, designations = []) {
 }
 
 export default function EmployeesPage() {
-  const { currentRole, activeUser } = useOutletContext();
+  const { currentRole, activeUser, setEmployees: setSharedEmployees } = useOutletContext();
   const [employees, setEmployees] = useState([]);
+  const [designations, setDesignations] = useState([]);
   const currentUserId = activeUser?.id;
   const navigate = useNavigate();
   const onHome = () => navigate("/");
 
-  const [viewMode, setViewMode] = useState("table"); // "table" | "cards"
+  const [viewMode, setViewMode] = useState("table");
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [modeFilter, setModeFilter] = useState("all");
 
-  const [modalMode, setModalMode] = useState(null); // "create" | "edit" | null
+  const [modalMode, setModalMode] = useState(null);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [banner, setBanner] = useState(null); // { type: "ok" | "warn", text: string }
+  const [saving, setSaving] = useState(false);
+  const [banner, setBanner] = useState(null);
 
   useEffect(() => {
     Promise.all([getEmployees(), getDesignations()])
       .then(([rows, titles]) => {
         const list = Array.isArray(rows) ? rows : Array.isArray(rows?.items) ? rows.items : [];
         const desigs = Array.isArray(titles) ? titles : Array.isArray(titles?.items) ? titles.items : [];
+        setDesignations(desigs);
         setEmployees(list.map((row) => toRow(row, desigs)));
+        setSharedEmployees?.(list);
       })
       .catch((error) => setBanner({ type: "warn", text: error.message }));
-  }, []);
+  }, [setSharedEmployees]);
 
   const canCreate = CAN_CREATE_EMPLOYEE(currentRole);
   const canEditAny = CAN_EDIT_ANY_EMPLOYEE(currentRole);
@@ -171,13 +191,15 @@ export default function EmployeesPage() {
       phone: emp.phone,
       address: emp.address,
       emergencyContact: emp.emergencyContact,
+      designationId: emp.designationId || "",
       jobTitle: emp.jobTitle,
       department: emp.department,
       joiningDate: emp.joiningDate,
       reportingManager: emp.reportingManager,
+      employmentType: emp.employmentType || "Full-time",
       workMode: emp.workMode || "WFO",
-      role: emp.role,
-      status: emp.status,
+      role: emp.role || "Employee",
+      status: emp.status || "Active",
       lastWorkingDay: emp.lastWorkingDay || "",
       bankAccountNumber: emp.bankAccountNumber,
       ifscCode: emp.ifscCode,
@@ -204,99 +226,122 @@ export default function EmployeesPage() {
     });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    setSaving(true);
+    setBanner(null);
 
-    if (modalMode === "create") {
-      if (!canCreate) {
+    try {
+      if (modalMode === "create") {
+        if (!canCreate) {
+          setBanner({
+            type: "warn",
+            text: "Unauthorized action: Only HR or Admin can create employees.",
+          });
+          setModalMode(null);
+          return;
+        }
+
+        const { first_name, last_name } = splitFullName(form.fullName);
+        const payload = {
+          first_name,
+          last_name,
+          email: form.email.trim() || null,
+          phone: form.phone.trim() || null,
+          address: form.address.trim() || null,
+          company_id: COMPANY_ID,
+          designation_id: form.designationId ? Number(form.designationId) : null,
+          joining_date: form.joiningDate,
+          employment_type: form.employmentType || "Full-time",
+          employment_status: "Active",
+          emergency_contact_name: form.emergencyContact.trim() || null,
+        };
+
+        const created = await createEmployee(payload);
+        const row = toRow(created, designations);
+        setEmployees((prev) => [row, ...prev]);
+        setSharedEmployees?.((prev) => [created, ...(Array.isArray(prev) ? prev : [])]);
         setBanner({
-          type: "warn",
-          text: "Unauthorized action: Only HR or Admin can create employees.",
+          type: "ok",
+          text: `Created ${row.fullName} (${row.id}).`,
         });
         setModalMode(null);
         return;
       }
 
-      const newId = generateNextEmployeeId(employees);
-      const loginId = generateLoginId(form.fullName, employees);
+      if (modalMode === "edit" && editingEmployee) {
+        if (canEditAny && editingEmployee.apiId != null) {
+          const { first_name, last_name } = splitFullName(form.fullName);
+          const payload = {
+            first_name,
+            last_name,
+            email: form.email.trim() || null,
+            phone: form.phone.trim() || null,
+            address: form.address.trim() || null,
+            designation_id: form.designationId ? Number(form.designationId) : null,
+            joining_date: form.joiningDate,
+            employment_type: form.employmentType || "Full-time",
+            employment_status: form.status === "Inactive" ? "Inactive" : "Active",
+            emergency_contact_name: form.emergencyContact.trim() || null,
+          };
 
-      const newRecord = {
-        ...form,
-        id: newId,
-        loginId,
-        status: "Active",
-        lastWorkingDay: "",
-        pendingApproval: null,
-      };
+          const updated = await updateEmployee(editingEmployee.apiId, payload);
+          const updatedRow = toRow(updated, designations);
+          setEmployees((prev) =>
+            prev.map((emp) => (emp.id === editingEmployee.id ? { ...emp, ...updatedRow } : emp))
+          );
+          setBanner({
+            type: "ok",
+            text: `Updated employee record for ${updatedRow.fullName} (${updatedRow.id}).`,
+          });
+        } else {
+          const immediateUpdates = {};
+          const sensitiveChanges = {};
 
-      setEmployees((prev) => [newRecord, ...prev]);
-      setBanner({
-        type: "ok",
-        text: `Created ${newRecord.fullName} (${newId}) · Login: ${loginId} · Role: ${newRecord.role}`,
-      });
-      setModalMode(null);
-      return;
-    }
-
-    if (modalMode === "edit" && editingEmployee) {
-      if (canEditAny) {
-        setEmployees((prev) =>
-          prev.map((emp) =>
-            emp.id === editingEmployee.id
-              ? {
-                  ...emp,
-                  ...form,
-                  lastWorkingDay: form.status === "Inactive" ? form.lastWorkingDay : "",
-                }
-              : emp
-          )
-        );
-        setBanner({
-          type: "ok",
-          text: `Updated employee record for ${form.fullName} (${editingEmployee.id}).`,
-        });
-      } else {
-        const immediateUpdates = {};
-        const sensitiveChanges = {};
-
-        Object.keys(form).forEach((key) => {
-          if (form[key] !== editingEmployee[key]) {
-            if (SENSITIVE_FIELDS.has(key)) {
-              sensitiveChanges[key] = form[key];
-            } else {
-              immediateUpdates[key] = form[key];
+          Object.keys(form).forEach((key) => {
+            if (form[key] !== editingEmployee[key]) {
+              if (SENSITIVE_FIELDS.has(key)) {
+                sensitiveChanges[key] = form[key];
+              } else {
+                immediateUpdates[key] = form[key];
+              }
             }
-          }
-        });
+          });
 
-        const hasSensitive = Object.keys(sensitiveChanges).length > 0;
+          const hasSensitive = Object.keys(sensitiveChanges).length > 0;
+          setEmployees((prev) =>
+            prev.map((emp) =>
+              emp.id === editingEmployee.id
+                ? {
+                    ...emp,
+                    ...immediateUpdates,
+                    pendingApproval: hasSensitive
+                      ? {
+                          requestedAt: new Date().toLocaleDateString("en-IN"),
+                          changes: sensitiveChanges,
+                        }
+                      : emp.pendingApproval,
+                  }
+                : emp
+            )
+          );
+          setBanner({
+            type: hasSensitive ? "warn" : "ok",
+            text: hasSensitive
+              ? "Contact details saved. Sensitive field changes have been sent to HR for approval."
+              : "Your profile details have been updated.",
+          });
+        }
 
-        setEmployees((prev) =>
-          prev.map((emp) =>
-            emp.id === editingEmployee.id
-              ? {
-                  ...emp,
-                  ...immediateUpdates,
-                  pendingApproval: hasSensitive
-                    ? {
-                        requestedAt: new Date().toLocaleDateString("en-IN"),
-                        changes: sensitiveChanges,
-                      }
-                    : emp.pendingApproval,
-                }
-              : emp
-          )
-        );
-
-        setBanner({
-          type: hasSensitive ? "warn" : "ok",
-          text: hasSensitive
-            ? "Contact details saved. Sensitive field changes have been sent to HR for approval."
-            : "Your profile details have been updated.",
-        });
+        setModalMode(null);
       }
-
-      setModalMode(null);
+    } catch (err) {
+      setBanner({
+        type: "warn",
+        text: err?.message || "Failed to save employee record.",
+      });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -306,15 +351,8 @@ export default function EmployeesPage() {
       prev.map((emp) => {
         if (emp.id !== empId || !emp.pendingApproval) return emp;
         return approve
-          ? {
-              ...emp,
-              ...emp.pendingApproval.changes,
-              pendingApproval: null,
-            }
-          : {
-              ...emp,
-              pendingApproval: null,
-            };
+          ? { ...emp, ...emp.pendingApproval.changes, pendingApproval: null }
+          : { ...emp, pendingApproval: null };
       })
     );
     setBanner({
@@ -633,34 +671,34 @@ export default function EmployeesPage() {
               </label>
             </div>
 
-            <div className="form-section">Role, department &amp; reporting</div>
+            <div className="form-section">Role, designation &amp; joining</div>
             <div className="form-grid">
               <label>
-                Job title *
-                <input required value={form.jobTitle} onChange={(e) => handleChange("jobTitle", e.target.value)} />
+                Designation
+                <select value={form.designationId} onChange={(e) => handleChange("designationId", e.target.value)}>
+                  <option value="">Select designation</option>
+                  {designations.map((d) => (
+                    <option key={d.id} value={String(d.id)}>
+                      {d.title}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
-                Department *
-                <input required value={form.department} onChange={(e) => handleChange("department", e.target.value)} />
+                Employment type
+                <select value={form.employmentType} onChange={(e) => handleChange("employmentType", e.target.value)}>
+                  <option value="Full-time">Full-time</option>
+                  <option value="Part-time">Part-time</option>
+                  <option value="Intern">Intern</option>
+                  <option value="Contract">Contract</option>
+                </select>
               </label>
               <label>
                 Joining date *
                 <input type="date" required value={form.joiningDate} onChange={(e) => handleChange("joiningDate", e.target.value)} />
               </label>
               <label>
-                Reporting manager
-                <input value={form.reportingManager} onChange={(e) => handleChange("reportingManager", e.target.value)} />
-              </label>
-              <label>
-                Work mode
-                <select value={form.workMode} onChange={(e) => handleChange("workMode", e.target.value)}>
-                  <option value="WFO">WFO</option>
-                  <option value="WFH">WFH</option>
-                  <option value="Hybrid">Hybrid</option>
-                </select>
-              </label>
-              <label>
-                System role *
+                System role
                 <select value={form.role} disabled={!canEditAny} onChange={(e) => handleChange("role", e.target.value)}>
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
@@ -681,10 +719,9 @@ export default function EmployeesPage() {
                   </label>
                   {form.status === "Inactive" && (
                     <label>
-                      Last working day *
+                      Last working day
                       <input
                         type="date"
-                        required
                         disabled={!canEditAny}
                         value={form.lastWorkingDay}
                         onChange={(e) => handleChange("lastWorkingDay", e.target.value)}
@@ -693,26 +730,6 @@ export default function EmployeesPage() {
                   )}
                 </>
               )}
-            </div>
-
-            <div className="form-section">Bank &amp; statutory details</div>
-            <div className="form-grid">
-              <label>
-                Bank account number
-                <input value={form.bankAccountNumber} onChange={(e) => handleChange("bankAccountNumber", e.target.value)} />
-              </label>
-              <label>
-                IFSC code
-                <input value={form.ifscCode} onChange={(e) => handleChange("ifscCode", e.target.value)} />
-              </label>
-              <label>
-                PAN number
-                <input value={form.panNumber} onChange={(e) => handleChange("panNumber", e.target.value)} />
-              </label>
-              <label>
-                UAN (PF) number
-                <input value={form.uanNumber} onChange={(e) => handleChange("uanNumber", e.target.value)} />
-              </label>
             </div>
 
             <div className="form-section">Submitted documents</div>
@@ -737,12 +754,14 @@ export default function EmployeesPage() {
               <button type="button" className="btn" onClick={() => setModalMode(null)}>
                 Cancel
               </button>
-              <button type="submit" className="btn-primary">
-                {modalMode === "create"
-                  ? "Create employee & generate ID"
-                  : canEditAny
-                    ? "Save employee changes"
-                    : "Submit profile update"}
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving
+                  ? "Saving..."
+                  : modalMode === "create"
+                    ? "Create employee"
+                    : canEditAny
+                      ? "Save employee changes"
+                      : "Submit profile update"}
               </button>
             </div>
           </form>
