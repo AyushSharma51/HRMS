@@ -364,7 +364,7 @@ export default function ProfilePage() {
                           {monthName(record.month)} {record.year}
                         </b>
                         <small>
-                          Net {formatINR(record.net_salary)}
+                          Net {formatINR(record.total_net_payable)}
                         </small>
                       </div>
 

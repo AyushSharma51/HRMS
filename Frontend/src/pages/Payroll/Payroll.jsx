@@ -72,8 +72,8 @@ export default function Payroll() {
         net: 0,
         gross: 0,
       };
-      existing.net += Number(r.net_salary || 0);
-      existing.gross += Number(r.gross_salary || 0);
+      existing.net += Number(r.total_net_payable ?? r.total_net_pay ?? 0);
+      existing.gross += Number(r.gross_earnings ?? 0);
       byPeriod.set(key, existing);
     }
 
@@ -120,13 +120,29 @@ export default function Payroll() {
     const headers = [
       "id",
       "employee_id",
+      "employee_code",
+      "employee_name",
+      "designation",
       "month",
       "year",
-      "basic_salary",
-      "gross_salary",
-      "pf",
-      "esi",
-      "net_salary",
+      "pay_date",
+      "paid_days",
+      "lop_days",
+      "basic",
+      "house_rent_allowance",
+      "special_allowance",
+      "gross_earnings",
+      "income_tax",
+      "provident_fund",
+      "employee_esi",
+      "professional_tax",
+      "other_deductions",
+      "total_deductions",
+      "total_net_pay",
+      "reimbursements",
+      "total_net_payable",
+      "employer_pf",
+      "employer_esi",
     ];
     const csvRows = [
       headers.join(","),

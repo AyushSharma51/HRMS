@@ -267,7 +267,7 @@ export default function HolidayCalendar({
               ))}
             </div>
             <small>
-              Source: indian-festival-api and the Punjab Government Gazette
+              Source: Punjab Government Gazette / company calendar
               (2027).
             </small>
           </section>

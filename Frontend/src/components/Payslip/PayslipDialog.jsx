@@ -5,30 +5,46 @@ import { displayDate, formatINR, monthName } from "../../utils/format";
 import { ICON } from "../../utils/icons";
 import "./PayslipDialog.css";
 
-// Payslip built only from a real payroll record (GET /api/payroll/...)
-// plus the employee and designation records it references.
+// Payslip backed by GET /api/payroll/ (redesigned PayrollResponse / EmployeePayrollResponse).
 export default function PayslipDialog({ record, employee, designation, onClose }) {
   const period = `${monthName(record.month)} ${record.year}`;
-  const basic = Number(record.basic_salary);
-  const gross = record.gross_salary === null || record.gross_salary === undefined ? null : Number(record.gross_salary);
-  const pf = Number(record.pf || 0);
-  const esi = Number(record.esi || 0);
-  const name = employee ? `${employee.first_name} ${employee.last_name}` : `Employee #${record.employee_id}`;
+  const name =
+    record.employee_name ||
+    (employee ? `${employee.first_name} ${employee.last_name || ""}`.trim() : `Employee #${record.employee_id ?? "—"}`);
 
   const info = [
     ["Employee", name],
-    ["Employee code", employee?.employee_code || "—"],
-    ["Designation", designation || "—"],
+    ["Employee code", record.employee_code || employee?.employee_code || "—"],
+    ["Designation", record.designation || designation || "—"],
+    ["Grade / Level", record.grade_level || employee?.grade_level || "—"],
+    ["Location", record.location || "—"],
     ["Pay period", period],
-    ["Employment type", employee?.employment_type || "—"],
-    ["Joining date", displayDate(employee?.joining_date) || "—"],
+    ["Pay date", displayDate(record.pay_date) || "—"],
+    ["Paid days / LOP", `${record.paid_days ?? "—"} / ${record.lop_days ?? 0}`],
+  ];
+
+  const earnings = [
+    ["Basic", record.basic],
+    ["House rent allowance", record.house_rent_allowance],
+    ["Special allowance", record.special_allowance],
+  ];
+
+  const deductions = [
+    ["Income tax (TDS)", record.income_tax],
+    ["Provident fund", record.provident_fund],
+    ["Employee ESI", record.employee_esi],
+    ["Professional tax", record.professional_tax],
+    ["Other deductions", record.other_deductions],
   ];
 
   return (
     <Modal wide title={`Payslip · ${period}`} onClose={onClose}>
       <article className="pay-sheet">
         <div className="between wrap">
-          <h2 className="pay-brand">Sofsure</h2>
+          <div>
+            <h2 className="pay-brand">{record.company_name || "Sofsure"}</h2>
+            {record.company_address && <small>{record.company_address}</small>}
+          </div>
           <span className="pill ok">Generated</span>
         </div>
 
@@ -44,42 +60,46 @@ export default function PayslipDialog({ record, employee, designation, onClose }
         <div className="pay-cols">
           <section>
             <h3>Earnings</h3>
-            <div className="rule">
-              <span>Basic salary</span>
-              <b>{formatINR(basic)}</b>
-            </div>
-            {gross !== null && (
-              <div className="rule">
-                <span>Allowances</span>
-                <b>{formatINR(gross - basic)}</b>
+            {earnings.map(([label, value]) => (
+              <div className="rule" key={label}>
+                <span>{label}</span>
+                <b>{formatINR(value)}</b>
               </div>
-            )}
+            ))}
             <div className="rule total">
-              <span>Gross pay</span>
-              <b>{formatINR(gross)}</b>
+              <span>Gross earnings</span>
+              <b>{formatINR(record.gross_earnings)}</b>
             </div>
           </section>
           <section>
             <h3>Deductions</h3>
-            <div className="rule">
-              <span>Provident fund</span>
-              <b>{formatINR(pf)}</b>
-            </div>
-            <div className="rule">
-              <span>ESI</span>
-              <b>{formatINR(esi)}</b>
-            </div>
+            {deductions.map(([label, value]) => (
+              <div className="rule" key={label}>
+                <span>{label}</span>
+                <b>{formatINR(value)}</b>
+              </div>
+            ))}
             <div className="rule total">
               <span>Total deductions</span>
-              <b>{formatINR(pf + esi)}</b>
+              <b>{formatINR(record.total_deductions)}</b>
             </div>
           </section>
         </div>
 
-        <div className="take-home">
-          <strong>Net pay (INR)</strong>
-          <strong>{formatINR(record.net_salary)}</strong>
+        <div className="rule">
+          <span>Total net pay</span>
+          <b>{formatINR(record.total_net_pay)}</b>
         </div>
+        <div className="rule">
+          <span>Reimbursements</span>
+          <b>{formatINR(record.reimbursements)}</b>
+        </div>
+
+        <div className="take-home">
+          <strong>Total net payable (INR)</strong>
+          <strong>{formatINR(record.total_net_payable)}</strong>
+        </div>
+        {record.amount_in_words && <small>{record.amount_in_words}</small>}
         <small>Payroll record #{record.id}</small>
       </article>
 
