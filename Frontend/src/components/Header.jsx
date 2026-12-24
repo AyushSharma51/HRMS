@@ -46,7 +46,13 @@ export default function Header({
           <Settings {...ICON} size={19} />
         </button>
 
-        <div className="topbar-user">
+        <button
+          type="button"
+          className="topbar-user"
+          aria-label="Open My Profile"
+          title="My Profile"
+          onClick={() => navigate("/profile")}
+        >
           <Avatar name={activeUser.fullName} seed={activeUser.id} />
           <div>
             <b>{activeUser.fullName}</b>
@@ -54,7 +60,7 @@ export default function Header({
               {activeUser.id} · {currentRole}
             </small>
           </div>
-        </div>
+        </button>
       </div>
     </header>
   );

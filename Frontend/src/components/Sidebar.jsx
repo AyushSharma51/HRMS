@@ -23,8 +23,25 @@ import "./Sidebar.css";
 
 const ADMIN_HR_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
-  { to: "/employees", icon: Users, label: "Employees" },
-  { to: "/attendance", icon: Clock3, label: "Attendance & Leave" },
+  {
+    group: "Employees",
+    icon: Users,
+    defaultTo: "/employees",
+    items: [
+      { to: "/employees", label: "Manage Employees" },
+      { to: "/employees/org-chart", label: "Org Chart" },
+      { to: "/employees/documents", label: "Employee Documents" },
+    ],
+  },
+  {
+    group: "Attendance",
+    icon: Clock3,
+    defaultTo: "/attendance",
+    items: [
+      { to: "/attendance", label: "Daily Logs" },
+      { to: "/attendance/leave-requests", label: "Leave Requests" },
+    ],
+  },
   {
     group: "Payroll",
     icon: Wallet,
@@ -40,7 +57,20 @@ const ADMIN_HR_NAV = [
 
 const EMPLOYEE_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
-  { to: "/attendance", icon: Clock3, label: "Attendance & Leave" },
+
+  {
+    group: "Attendance",
+    icon: Clock3,
+    defaultTo: "/attendance",
+    items: [
+      { to: "/attendance", label: "Daily Logs" },
+      {
+        to: "/attendance/leave-requests",
+        label: "Leave Requests",
+      },
+    ],
+  },
+
   { to: "/payslips", icon: Wallet, label: "My payroll" },
   { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
   { to: "/notices", icon: Megaphone, label: "Notices" },
@@ -111,7 +141,15 @@ export default function Sidebar({
                 type="button"
                 className={`railbtn group${activeGroup === entry.group ? " in-group" : ""}`}
                 aria-expanded={expanded}
-                onClick={() => setOpenGroup(expanded && activeGroup !== entry.group ? "" : entry.group)}
+                onClick={() => {
+                  if (entry.defaultTo) {
+                    navigate(entry.defaultTo);
+                    setOpenGroup(entry.group);
+                    onClose?.();
+                  } else {
+                    setOpenGroup(expanded && activeGroup !== entry.group ? "" : entry.group);
+                  }
+                }}
               >
                 <GroupIcon {...ICON} size={18} />
                 <span>{entry.group}</span>
