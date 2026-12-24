@@ -1,8 +1,5 @@
-
 from datetime import date, datetime
-
 from pydantic import BaseModel, ConfigDict, Field
-
 
 class EmployeeCreate(BaseModel):
     first_name: str = Field(min_length=2, max_length=100)
@@ -96,3 +93,13 @@ class EmployeeResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class EmployeeListResponse(BaseModel):
+    items: list[EmployeeResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    has_next: bool
+    has_previous: bool
