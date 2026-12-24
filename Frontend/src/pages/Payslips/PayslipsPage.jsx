@@ -55,8 +55,8 @@ export default function PayslipsPage() {
     setError("");
 
     const payrollPromise =
-      isEmployeeView && user?.employee_id != null
-        ? getEmployeePayroll(user.employee_id).catch(() => getPayrolls())
+      isEmployeeView
+        ? getEmployeePayroll(user?.employee_id)
         : getPayrolls();
 
     const employeesPromise = isEmployeeView

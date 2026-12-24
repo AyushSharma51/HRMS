@@ -88,7 +88,12 @@ export default function Sidebar({
   const { pathname } = useLocation();
   const isEmployeeView = currentRole === "employee";
   const navItems = isEmployeeView ? EMPLOYEE_NAV : ADMIN_HR_NAV;
-  const activeGroup = navItems.find((entry) => entry.items?.some((item) => item.to === pathname))?.group;
+  const activeGroup = navItems.find((entry) =>
+    entry.items?.some(
+      (item) => pathname === item.to || pathname.startsWith(`${item.to}/`)
+    )
+  )?.group;
+
   const [openGroup, setOpenGroup] = useState(activeGroup || "");
   const dark = theme === "dark";
 
@@ -134,7 +139,8 @@ export default function Sidebar({
         {navItems.map((entry) => {
           if (!entry.group) return navLink(entry);
           const GroupIcon = entry.icon;
-          const expanded = openGroup === entry.group || activeGroup === entry.group;
+          const expanded = openGroup === entry.group;
+
           return (
             <div key={entry.group}>
               <button
@@ -142,20 +148,25 @@ export default function Sidebar({
                 className={`railbtn group${activeGroup === entry.group ? " in-group" : ""}`}
                 aria-expanded={expanded}
                 onClick={() => {
-                  if (entry.defaultTo) {
-                    navigate(entry.defaultTo);
-                    setOpenGroup(entry.group);
-                    onClose?.();
-                  } else {
-                    setOpenGroup(expanded && activeGroup !== entry.group ? "" : entry.group);
-                  }
+                  setOpenGroup((current) =>
+                    current === entry.group ? "" : entry.group
+                  );
                 }}
               >
                 <GroupIcon {...ICON} size={18} />
                 <span>{entry.group}</span>
-                <ChevronDown {...ICON} size={15} className="chev" />
+                <ChevronDown
+                  {...ICON}
+                  size={15}
+                  className="chev"
+                />
               </button>
-              {expanded && <div className="subgroup">{entry.items.map((item) => navLink(item, true))}</div>}
+
+              {expanded && (
+                <div className="subgroup">
+                  {entry.items.map((item) => navLink(item, true))}
+                </div>
+              )}
             </div>
           );
         })}
