@@ -1,9 +1,17 @@
+import hashlib
+import json
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
 from app.core.access_control import get_user_company_id
 from app.core.security import hash_password
+from app.core.cache import (
+    get_cache,
+    set_cache,
+    delete_cache_pattern,
+)
 from app.models.employee import Employee
 from app.models.user import User
 from app.repositories import (
@@ -11,6 +19,59 @@ from app.repositories import (
     user_repository,
 )
 from app.schemas.user import UserCreate, UserUpdate
+
+
+USER_CACHE_TTL = 120
+
+
+def user_cache_key(
+    current_user: User,
+    *,
+    company_id: int | None = None,
+) -> str:
+    """Generate a user-specific cache key."""
+
+    payload = {
+        "user_id": current_user.id,
+        "role": current_user.role,
+        "company_id": company_id,
+    }
+
+    serialized = json.dumps(
+        payload,
+        sort_keys=True,
+        default=str,
+    )
+
+    key_hash = hashlib.sha256(
+        serialized.encode()
+    ).hexdigest()
+
+    return f"user:list:{key_hash}"
+
+
+async def invalidate_user_cache() -> None:
+    """Invalidate all cached user lists."""
+
+    await delete_cache_pattern("user:list:*")
+
+
+def serialize_users_for_cache(
+    users: list[User],
+) -> list[dict]:
+    """
+    Serialize users without storing password hashes
+    in the cache.
+    """
+
+    return [
+        {
+            column.name: getattr(user, column.name)
+            for column in User.__table__.columns
+            if column.name != "hashed_password"
+        }
+        for user in users
+    ]
 
 
 async def verify_user_access(
@@ -111,7 +172,7 @@ async def create_user(
             "An account with this email already exists."
         )
 
-    return await user_repository.create_user(
+    user = await user_repository.create_user(
         db,
         {
             "employee_id": employee.id,
@@ -122,36 +183,73 @@ async def create_user(
         },
     )
 
+    await invalidate_user_cache()
+
+    return user
+
 
 async def get_users(
     db: AsyncSession,
     current_user: User,
-) -> list[User]:
-    if current_user.role == Role.ADMIN.value:
-        return await user_repository.get_all_users(db)
+) -> list[User] | list[dict]:
+    company_id = None
 
-    if current_user.role != Role.HR.value:
+    if current_user.role == Role.ADMIN.value:
+        pass
+
+    elif current_user.role == Role.HR.value:
+        company_id = await get_user_company_id(
+            db, current_user
+        )
+
+        if company_id is None:
+            raise PermissionError(
+                "Your account is not associated with a company."
+            )
+
+    else:
         raise PermissionError(
             "You are not allowed to view user accounts."
         )
 
-    company_id = await get_user_company_id(
-        db, current_user
+    # Generate cache key after resolving the user's access scope.
+    cache_key = user_cache_key(
+        current_user,
+        company_id=company_id,
     )
 
-    statement = (
-        select(User)
-        .join(Employee, User.employee_id == Employee.id)
-        .where(
-            Employee.company_id == company_id,
-            Employee.is_deleted.is_(False),
-            User.role == Role.EMPLOYEE.value,
+    cached_users = await get_cache(cache_key)
+
+    if cached_users is not None:
+        return cached_users
+
+    if current_user.role == Role.ADMIN.value:
+        users = await user_repository.get_all_users(db)
+
+    else:
+        statement = (
+            select(User)
+            .join(Employee, User.employee_id == Employee.id)
+            .where(
+                Employee.company_id == company_id,
+                Employee.is_deleted.is_(False),
+                User.role == Role.EMPLOYEE.value,
+            )
+            .order_by(User.id)
         )
-        .order_by(User.id)
+
+        result = await db.execute(statement)
+        users = list(result.scalars().all())
+
+    cache_data = serialize_users_for_cache(users)
+
+    await set_cache(
+        cache_key,
+        cache_data,
+        ttl=USER_CACHE_TTL,
     )
 
-    result = await db.execute(statement)
-    return list(result.scalars().all())
+    return users
 
 
 async def get_user(
@@ -213,9 +311,13 @@ async def update_user(
             "Password cannot be changed through this endpoint."
         )
 
-    return await user_repository.update_user(
+    updated_user = await user_repository.update_user(
         db, user, update_data
     )
+
+    await invalidate_user_cache()
+
+    return updated_user
 
 
 async def deactivate_user(
@@ -232,6 +334,10 @@ async def deactivate_user(
             "You cannot deactivate your own account."
         )
 
-    return await user_repository.deactivate_user(
+    deactivated_user = await user_repository.deactivate_user(
         db, user
     )
+
+    await invalidate_user_cache()
+
+    return deactivated_user
