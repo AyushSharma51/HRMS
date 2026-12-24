@@ -4,75 +4,31 @@ import json
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import delete_cache_pattern, get_cache, set_cache
 from app.core.permissions import Role
 from app.core.access_control import get_user_company_id
 from app.core.security import hash_password
-from app.core.cache import (
-    get_cache,
-    set_cache,
-    delete_cache_pattern,
-)
 from app.models.employee import Employee
 from app.models.user import User
 from app.repositories import (
     employee_repository,
     user_repository,
 )
-from app.schemas.user import UserCreate, UserUpdate
-
-
-USER_CACHE_TTL = 120
-
+from app.schemas.user import UserCreate, UserResponse, UserUpdate
 
 def user_cache_key(
+    operation: str,
     current_user: User,
-    *,
-    company_id: int | None = None,
+    **filters,
 ) -> str:
-    """Generate a user-specific cache key."""
-
     payload = {
         "user_id": current_user.id,
         "role": current_user.role,
-        "company_id": company_id,
+        **filters,
     }
-
-    serialized = json.dumps(
-        payload,
-        sort_keys=True,
-        default=str,
-    )
-
-    key_hash = hashlib.sha256(
-        serialized.encode()
-    ).hexdigest()
-
-    return f"user:list:{key_hash}"
-
-
-async def invalidate_user_cache() -> None:
-    """Invalidate all cached user lists."""
-
-    await delete_cache_pattern("user:list:*")
-
-
-def serialize_users_for_cache(
-    users: list[User],
-) -> list[dict]:
-    """
-    Serialize users without storing password hashes
-    in the cache.
-    """
-
-    return [
-        {
-            column.name: getattr(user, column.name)
-            for column in User.__table__.columns
-            if column.name != "hashed_password"
-        }
-        for user in users
-    ]
-
+    serialized = json.dumps(payload, sort_keys=True, default=str)
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return f"user:{operation}:{digest}"
 
 async def verify_user_access(
     db: AsyncSession,
@@ -182,74 +138,79 @@ async def create_user(
             "is_active": True,
         },
     )
-
-    await invalidate_user_cache()
-
+    await delete_cache_pattern("user:*")
     return user
 
 
 async def get_users(
     db: AsyncSession,
     current_user: User,
-) -> list[User] | list[dict]:
-    company_id = None
-
+    *,
+    page: int = 1,
+    page_size: int = 10,
+    search: str | None = None,
+    role: str | None = None,
+    is_active: bool | None = None,
+    sort_by: str = "id",
+    sort_order: str = "asc",
+) -> dict:
     if current_user.role == Role.ADMIN.value:
-        pass
-
+        company_id = None
     elif current_user.role == Role.HR.value:
-        company_id = await get_user_company_id(
-            db, current_user
-        )
-
-        if company_id is None:
-            raise PermissionError(
-                "Your account is not associated with a company."
-            )
-
+        company_id = await get_user_company_id(db, current_user)
     else:
         raise PermissionError(
             "You are not allowed to view user accounts."
         )
 
-    # Generate cache key after resolving the user's access scope.
+    # HR accounts may only see employee accounts in their own company.
+    if current_user.role == Role.HR.value:
+        role = Role.EMPLOYEE.value
+
     cache_key = user_cache_key(
+        "list",
         current_user,
+        page=page,
+        page_size=page_size,
+        search=search,
+        role=role,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_order=sort_order,
         company_id=company_id,
     )
 
-    cached_users = await get_cache(cache_key)
+    cached = await get_cache(cache_key)
+    if cached is not None:
+        return cached
 
-    if cached_users is not None:
-        return cached_users
-
-    if current_user.role == Role.ADMIN.value:
-        users = await user_repository.get_all_users(db)
-
-    else:
-        statement = (
-            select(User)
-            .join(Employee, User.employee_id == Employee.id)
-            .where(
-                Employee.company_id == company_id,
-                Employee.is_deleted.is_(False),
-                User.role == Role.EMPLOYEE.value,
-            )
-            .order_by(User.id)
-        )
-
-        result = await db.execute(statement)
-        users = list(result.scalars().all())
-
-    cache_data = serialize_users_for_cache(users)
-
-    await set_cache(
-        cache_key,
-        cache_data,
-        ttl=USER_CACHE_TTL,
+    users, total = await user_repository.get_users(
+        db,
+        role=role,
+        is_active=is_active,
+        search=search,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+        company_id=company_id,
     )
 
-    return users
+    result = {
+        "items": [
+            UserResponse.model_validate(user).model_dump(mode="json")
+            for user in users
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size,
+        "has_next": page * page_size < total,
+        "has_previous": page > 1,
+    }
+
+    await set_cache(cache_key, result, ttl=120)
+    return result
 
 
 async def get_user(
@@ -311,13 +272,11 @@ async def update_user(
             "Password cannot be changed through this endpoint."
         )
 
-    updated_user = await user_repository.update_user(
+    user = await user_repository.update_user(
         db, user, update_data
     )
-
-    await invalidate_user_cache()
-
-    return updated_user
+    await delete_cache_pattern("user:*")
+    return user
 
 
 async def deactivate_user(
@@ -334,10 +293,8 @@ async def deactivate_user(
             "You cannot deactivate your own account."
         )
 
-    deactivated_user = await user_repository.deactivate_user(
+    user = await user_repository.deactivate_user(
         db, user
     )
-
-    await invalidate_user_cache()
-
-    return deactivated_user
+    await delete_cache_pattern("user:*")
+    return user
