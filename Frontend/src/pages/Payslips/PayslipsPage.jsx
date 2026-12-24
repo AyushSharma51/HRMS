@@ -10,7 +10,7 @@ import {
   getPayrolls,
 } from "../../api/records";
 import PayslipDialog from "../../components/Payslip/PayslipDialog";
-import { Metric, PageHead, Person } from "../../components/UI/UI";
+import { Metric, PageHead, Person, TableScroll } from "../../components/UI/UI";
 import { formatINR, monthName } from "../../utils/format";
 import { ICON } from "../../utils/icons";
 import "./PayslipsPage.css";
@@ -22,7 +22,6 @@ const sum = (rows, pick) =>
 function toRecords(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.items)) return payload.items;
-  if (Array.isArray(payload?.records)) return payload.records;
   return [];
 }
 
@@ -33,7 +32,6 @@ function toList(payload, key) {
   return [];
 }
 
-// Payslips backed by GET /api/payroll/ joined with the employee directory.
 export default function PayslipsPage() {
   const navigate = useNavigate();
   const onHome = () => navigate("/");
@@ -102,9 +100,9 @@ export default function PayslipsPage() {
   const activePeriod = period || periods[0] || "all";
 
   const nameOf = (r) => {
+    if (r.employee_name) return r.employee_name;
     const e = employeeById[r.employee_id];
     if (e) return `${e.first_name} ${e.last_name || ""}`.trim();
-    if (r.employee_name) return r.employee_name;
     return `Employee #${r.employee_id ?? "—"}`;
   };
 
@@ -118,10 +116,10 @@ export default function PayslipsPage() {
       const e = employeeById[r.employee_id];
       return [
         nameOf(r),
-        e?.employee_code,
         r.employee_code,
-        designationById[e?.designation_id],
+        e?.employee_code,
         r.designation,
+        designationById[e?.designation_id],
       ]
         .filter(Boolean)
         .join(" ")
@@ -160,8 +158,8 @@ export default function PayslipsPage() {
         <>
           <div className="metrics">
             <Metric
-              label="Total net pay"
-              value={formatINR(sum(inPeriod, (r) => r.net_salary))}
+              label="Total net payable"
+              value={formatINR(sum(inPeriod, (r) => r.total_net_payable))}
               icon={Wallet}
             />
             <Metric
@@ -172,15 +170,13 @@ export default function PayslipsPage() {
             />
             <Metric
               label="Gross earnings"
-              value={formatINR(sum(inPeriod, (r) => r.gross_salary))}
+              value={formatINR(sum(inPeriod, (r) => r.gross_earnings))}
               icon={WalletCards}
               tone={2}
             />
             <Metric
-              label="Deductions"
-              value={formatINR(
-                sum(inPeriod, (r) => Number(r.pf || 0) + Number(r.esi || 0))
-              )}
+              label="Total deductions"
+              value={formatINR(sum(inPeriod, (r) => r.total_deductions))}
               icon={Receipt}
               tone={3}
             />
@@ -215,7 +211,7 @@ export default function PayslipsPage() {
             </div>
 
             {rows.length ? (
-              <div className="table-scroll" tabIndex={0} aria-label="Payslips table">
+              <TableScroll label="Payslips table">
                 <table>
                   <thead>
                     <tr>
@@ -225,16 +221,17 @@ export default function PayslipsPage() {
                       <th className="num">Gross</th>
                       <th className="num">PF</th>
                       <th className="num">ESI</th>
-                      <th className="num">Net pay</th>
+                      <th className="num">Deductions</th>
+                      <th className="num">Net payable</th>
                       <th className="num">Payslip</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => {
                       const e = employeeById[r.employee_id];
-                      const code = e?.employee_code || r.employee_code;
+                      const code = r.employee_code || e?.employee_code;
                       const roleTitle =
-                        designationById[e?.designation_id] || r.designation;
+                        r.designation || designationById[e?.designation_id];
                       return (
                         <tr key={r.id}>
                           <td>
@@ -245,12 +242,13 @@ export default function PayslipsPage() {
                             />
                           </td>
                           <td>{periodLabel(periodKey(r))}</td>
-                          <td className="num">{formatINR(r.basic_salary)}</td>
-                          <td className="num">{formatINR(r.gross_salary)}</td>
-                          <td className="num">{formatINR(r.pf)}</td>
-                          <td className="num">{formatINR(r.esi)}</td>
+                          <td className="num">{formatINR(r.basic)}</td>
+                          <td className="num">{formatINR(r.gross_earnings)}</td>
+                          <td className="num">{formatINR(r.provident_fund)}</td>
+                          <td className="num">{formatINR(r.employee_esi)}</td>
+                          <td className="num">{formatINR(r.total_deductions)}</td>
                           <td className="num">
-                            <b>{formatINR(r.net_salary)}</b>
+                            <b>{formatINR(r.total_net_payable)}</b>
                           </td>
                           <td className="num">
                             <button
@@ -267,7 +265,7 @@ export default function PayslipsPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             ) : (
               <p className="empty">
                 {records.length
@@ -284,7 +282,7 @@ export default function PayslipsPage() {
           record={open}
           employee={openEmployee}
           designation={
-            designationById[openEmployee?.designation_id] || open.designation
+            open.designation || designationById[openEmployee?.designation_id]
           }
           onClose={() => setOpen(null)}
         />

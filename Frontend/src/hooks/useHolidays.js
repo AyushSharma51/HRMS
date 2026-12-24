@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getHolidays } from "../api/records";
 
 // Official Punjab Government 2027 gazetted public holidays only.
 // Source: Punjab Government Gazette, Notification No. 06/03/2026-2PP3/551,
@@ -38,12 +39,46 @@ const VERIFIED_PUNJAB_2027 = [
   states: ["Punjab"],
 }));
 
+function mapApiHoliday(h) {
+  return {
+    id: h.id,
+    name: h.name,
+    date: h.holiday_date || h.date,
+    type: h.is_optional ? "Optional holiday" : h.description || "Company holiday",
+    is_optional: Boolean(h.is_optional),
+    description: h.description || "",
+    fromApi: true,
+  };
+}
+
+function mergeHolidays(apiHolidays) {
+  const byKey = new Map();
+
+  for (const item of VERIFIED_PUNJAB_2027) {
+    byKey.set(`${item.date}::${item.name.toLowerCase()}`, item);
+  }
+
+  for (const item of apiHolidays) {
+    // Replace same-date gazetted entry if backend explicitly defines that date,
+    // while keeping other gazetted dates intact.
+    for (const [key, existing] of byKey.entries()) {
+      if (!existing.fromApi && existing.date === item.date) {
+        byKey.delete(key);
+      }
+    }
+    byKey.set(`api-${item.id ?? `${item.date}-${item.name}`}`, item);
+  }
+
+  return Array.from(byKey.values());
+}
+
 export default function useHolidays() {
   const [holidays, setHolidays] = useState([]);
   const [loadingHolidays, setLoadingHolidays] = useState(true);
   const [holidayError, setHolidayError] = useState("");
 
   useEffect(() => {
+    let alive = true;
     const now = new Date();
     const today = [
       now.getFullYear(),
@@ -51,14 +86,33 @@ export default function useHolidays() {
       String(now.getDate()).padStart(2, "0"),
     ].join("-");
 
-    const upcoming = VERIFIED_PUNJAB_2027
-      .filter((holiday) => holiday.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date));
+    getHolidays()
+      .then((rows) => {
+        if (!alive) return;
+        const apiHolidays = Array.isArray(rows) ? rows.map(mapApiHoliday) : [];
+        const merged = mergeHolidays(apiHolidays);
+        const upcoming = merged
+          .filter((holiday) => holiday.date >= today)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        setHolidays(upcoming);
+        setHolidayError(upcoming.length ? "" : "No upcoming holidays found.");
+      })
+      .catch(() => {
+        if (!alive) return;
+        const upcoming = VERIFIED_PUNJAB_2027
+          .filter((holiday) => holiday.date >= today)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        setHolidays(upcoming);
+        setHolidayError(upcoming.length ? "" : "No upcoming holidays found.");
+      })
+      .finally(() => {
+        if (alive) setLoadingHolidays(false);
+      });
 
-    setHolidays(upcoming);
-    setHolidayError(upcoming.length ? "" : "No upcoming holidays found.");
-    setLoadingHolidays(false);
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  return { holidays, loadingHolidays, holidayError };
+  return { holidays, setHolidays, loadingHolidays, holidayError };
 }
