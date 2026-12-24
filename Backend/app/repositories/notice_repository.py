@@ -1,22 +1,31 @@
+# Notice repository: database queries for the Notice model.
+
+# Used to get the current time in UTC.
 from datetime import datetime, timezone
 
+# or_ combines conditions with OR; select builds SQL SELECT statements.
 from sqlalchemy import or_, select
+# Database session type, used to run queries.
 from sqlalchemy.orm import Session
 
+# Notice database model.
 from app.models.notice import Notice
 
 
+# Inserts a new notice and returns the saved record.
 def create_notice(db: Session, notice_data: dict) -> Notice:
     # Create a notice object from the provided data.
     notice = Notice(**notice_data)
 
     db.add(notice)
     db.commit()
+    # Reload to get database-generated values such as the ID.
     db.refresh(notice)
 
     return notice
 
 
+# Returns a non-deleted notice by ID, or None.
 def get_notice_by_id(db: Session, notice_id: int) -> Notice | None:
     # Retrieve a notice by ID, treating soft-deleted notices as missing.
     statement = select(Notice).where(
@@ -27,6 +36,7 @@ def get_notice_by_id(db: Session, notice_id: int) -> Notice | None:
     return db.scalar(statement)
 
 
+# Returns notices, applying only the filters that were given.
 def get_notices(
     db: Session,
     company_id: int | None = None,
@@ -49,6 +59,7 @@ def get_notices(
     if not include_scheduled:
         statement = statement.where(
             or_(
+                # No schedule means the notice is published immediately.
                 Notice.scheduled_at.is_(None),
                 Notice.scheduled_at <= datetime.now(timezone.utc),
             )
@@ -62,6 +73,7 @@ def get_notices(
     return list(db.scalars(statement).all())
 
 
+# Applies the given changes to a notice and saves them.
 def update_notice(db: Session, notice: Notice, update_data: dict) -> Notice:
     # Update only the fields provided by the caller.
     for field, value in update_data.items():
@@ -73,6 +85,7 @@ def update_notice(db: Session, notice: Notice, update_data: dict) -> Notice:
     return notice
 
 
+# Soft deletes a notice.
 def delete_notice(db: Session, notice: Notice) -> None:
     # Soft delete: keep the row but hide it from all queries.
     notice.is_deleted = True
