@@ -14,3 +14,16 @@ class UserResponse(BaseModel):
     is_active: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+from pydantic import Field
+
+
+class TotpSetupResponse(BaseModel):
+    secret: str
+    provisioning_uri: str
+    qr_code_base64: str
+    backup_codes: list[str]
+
+
+class TotpVerifySetupRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6)

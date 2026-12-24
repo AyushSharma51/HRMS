@@ -4,13 +4,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
 if TYPE_CHECKING:
     from app.models.employee import Employee
+    from app.models.user_backup_code import UserBackupCode
 
 
 class User(Base):
@@ -63,7 +64,24 @@ class User(Base):
         nullable=False,
     )
 
+    # TOTP (Microsoft Authenticator) — nullable until enrolled
+    totp_secret: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    totp_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    totp_last_used_counter: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+
+    backup_codes: Mapped[list["UserBackupCode"]] = relationship(
+        "UserBackupCode",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
     employee: Mapped["Employee"] = relationship(
-    "Employee",
-    back_populates="user",
-)
+        "Employee",
+        back_populates="user",
+    )
