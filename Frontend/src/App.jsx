@@ -6,6 +6,7 @@ import Home from "./pages/Home/Home";
 import Employees from "./pages/Employees/Employees";
 import OrgChart from "./pages/Employees/OrgChart";
 import EmployeeDocuments from "./pages/Employees/EmployeeDocuments";
+import MyAttendance from "./pages/Attendance/MyAttendance";
 import Attendance from "./pages/Attendance/Attendance";
 import LeaveRequests from "./pages/Attendance/LeaveRequests";
 import Calendar from "./pages/Calendar/Calendar";
@@ -50,6 +51,7 @@ function AppRoutes() {
         <Route path="employees" element={<Employees />} />
         <Route path="employees/org-chart" element={<OrgChart />} />
         <Route path="employees/documents" element={<EmployeeDocuments />} />
+        <Route path="attendance/my-attendance" element={<MyAttendance />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="attendance/leave-requests" element={<LeaveRequests />} />
         <Route path="calendar" element={<Calendar />} />

@@ -33,15 +33,16 @@ const ADMIN_HR_NAV = [
       { to: "/employees/documents", label: "Employee Documents" },
     ],
   },
-  {
-    group: "Attendance",
-    icon: Clock3,
-    defaultTo: "/attendance",
-    items: [
-      { to: "/attendance", label: "Daily Logs" },
-      { to: "/attendance/leave-requests", label: "Leave Requests" },
-    ],
-  },
+{
+  group: "Attendance",
+  icon: Clock3,
+  defaultTo: "/attendance/my-attendance",
+  items: [
+    { to: "/attendance/my-attendance", label: "My Attendance" },
+    { to: "/attendance", label: "Daily Logs" },
+    { to: "/attendance/leave-requests", label: "Leave Requests" },
+  ],
+},
   {
     group: "Payroll",
     icon: Wallet,
@@ -58,18 +59,16 @@ const ADMIN_HR_NAV = [
 const EMPLOYEE_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
 
-  {
-    group: "Attendance",
-    icon: Clock3,
-    defaultTo: "/attendance",
-    items: [
-      { to: "/attendance", label: "Daily Logs" },
-      {
-        to: "/attendance/leave-requests",
-        label: "Leave Requests",
-      },
-    ],
-  },
+{
+  group: "Attendance",
+  icon: Clock3,
+  defaultTo: "/attendance/my-attendance",
+  items: [
+    { to: "/attendance/my-attendance", label: "My Attendance" },
+    { to: "/attendance", label: "Daily Logs" },
+    { to: "/attendance/leave-requests", label: "Leave Requests" },
+  ],
+},
 
   { to: "/payslips", icon: Wallet, label: "My payroll" },
   { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
