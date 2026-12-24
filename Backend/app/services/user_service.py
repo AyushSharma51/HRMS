@@ -1,6 +1,10 @@
+import hashlib
+import json
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import delete_cache_pattern, get_cache, set_cache
 from app.core.permissions import Role
 from app.core.access_control import get_user_company_id
 from app.core.security import hash_password
@@ -10,8 +14,21 @@ from app.repositories import (
     employee_repository,
     user_repository,
 )
-from app.schemas.user import UserCreate, UserUpdate
+from app.schemas.user import UserCreate, UserResponse, UserUpdate
 
+def user_cache_key(
+    operation: str,
+    current_user: User,
+    **filters,
+) -> str:
+    payload = {
+        "user_id": current_user.id,
+        "role": current_user.role,
+        **filters,
+    }
+    serialized = json.dumps(payload, sort_keys=True, default=str)
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return f"user:{operation}:{digest}"
 
 async def verify_user_access(
     db: AsyncSession,
