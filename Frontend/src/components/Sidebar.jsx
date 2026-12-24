@@ -3,13 +3,13 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarRange,
   ChevronDown,
+  CircleHelp,
   CircleUserRound,
   Clock3,
   Lamp,
   LayoutDashboard,
   LogOut,
   Megaphone,
-  Settings,
   Users,
   Wallet,
   X,
@@ -126,8 +126,12 @@ export default function Sidebar({
       <div className="spacer" />
 
       <div className="rail-foot">
-        {navLink({ to: "/settings", icon: Settings, label: "Settings" })}
 
+        {navLink({
+          to: "/help-centre",
+          icon: CircleHelp,
+          label: "Help Centre",
+        })}
         <button
           type="button"
           className="railbtn light-switch"

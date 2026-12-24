@@ -11,7 +11,9 @@ import PayslipsPage from "./pages/Payslips/PayslipsPage";
 import ProfilePage from "./pages/Profile/ProfilePage";
 import Notices from "./pages/Notices/Notices";
 import Settings from "./pages/Settings/Settings";
+import HelpCentre from "./pages/HelpCentre/HelpCentre";
 import Logout from "./pages/Logout/Logout";
+
 
 function RequireAuth({ children }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -49,6 +51,7 @@ function AppRoutes() {
         <Route path="payslips" element={<PayslipsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="notices" element={<Notices />} />
+        <Route path="help-centre" element={<HelpCentre />} />
         <Route path="settings" element={<Settings />} />
         <Route path="logout" element={<Logout />} />
       </Route>
