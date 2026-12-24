@@ -71,7 +71,7 @@ export default function RootLayout() {
 
   // Selected attendance chart range (shared by Home and Attendance)
   const [range, setRange] = useState("6 month");
-  const { holidays, loadingHolidays, holidayError } = useHolidays();
+  const { holidays, setHolidays, loadingHolidays, holidayError } = useHolidays();
   const { pathname } = useLocation();
 
   // Start each page at the top.
@@ -131,6 +131,7 @@ export default function RootLayout() {
               currentRole,
               activeUser,
               holidays,
+              setHolidays,
               loadingHolidays,
               holidayError,
               range,
