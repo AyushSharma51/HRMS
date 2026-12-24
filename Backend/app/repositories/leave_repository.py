@@ -5,7 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Employee, LeaveRequest
-
+# Whitelist of sortable columns (same pattern as attendance_repository.py).
+# Keys are the API strings; values are column objects, never user input.
+SORTABLE_COLUMNS = {
+    "from_date": LeaveRequest.from_date,
+    "to_date": LeaveRequest.to_date,
+    "total_days": LeaveRequest.total_days,
+    "created_at": LeaveRequest.created_at,
+}
 
 async def create_leave_request(
     db: AsyncSession,
@@ -76,9 +83,16 @@ async def list_my_leaves(
     employee_id: int,
     year: int | None = None,
     status: str | None = None,
+    leave_type: str | None = None,
+    sort_by: str = "from_date",
+    sort_order: str = "desc",
+    offset: int = 0,
+    limit: int | None = None,
 ) -> list[LeaveRequest]:
-    statement = select(LeaveRequest).where(
-        LeaveRequest.employee_id == employee_id
+    statement = (
+        select(LeaveRequest)
+        .options(selectinload(LeaveRequest.employee))
+        .where(LeaveRequest.employee_id == employee_id)
     )
 
     if year is not None:
@@ -90,12 +104,20 @@ async def list_my_leaves(
     if status is not None:
         statement = statement.where(LeaveRequest.status == status)
 
-    result = await db.execute(
-        statement.order_by(
-            LeaveRequest.from_date.desc(),
-            LeaveRequest.id.desc(),
-        )
+    if leave_type is not None:
+        statement = statement.where(LeaveRequest.leave_type == leave_type)
+
+    sort_column = SORTABLE_COLUMNS.get(sort_by, LeaveRequest.from_date)
+    ordering = (
+        sort_column.asc() if sort_order == "asc" else sort_column.desc()
     )
+
+    statement = statement.order_by(ordering, LeaveRequest.id.desc())
+
+    if limit is not None:
+        statement = statement.offset(offset).limit(limit)
+
+    result = await db.execute(statement)
     return list(result.scalars().all())
 
 
@@ -108,6 +130,8 @@ async def list_leaves(
     year: int | None = None,
     offset: int = 0,
     limit: int = 50,
+    sort_by: str = "created_at",
+    sort_order: str = "desc",
 ) -> tuple[list[LeaveRequest], int]:
     conditions = []
 
@@ -145,11 +169,13 @@ async def list_leaves(
     if conditions:
         statement = statement.where(*conditions)
 
+    sort_column = SORTABLE_COLUMNS.get(sort_by, LeaveRequest.created_at)
+    ordering = (
+        sort_column.asc() if sort_order == "asc" else sort_column.desc()
+    )
+
     result = await db.execute(
-        statement.order_by(
-            LeaveRequest.created_at.desc(),
-            LeaveRequest.id.desc(),
-        )
+        statement.order_by(ordering, LeaveRequest.id.desc())
         .offset(offset)
         .limit(limit)
     )

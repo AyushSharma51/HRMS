@@ -1,8 +1,18 @@
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
 from app.models.employee import Employee
+
+
+SORTABLE_COLUMNS = {
+    "id": User.id,
+    "email": User.email,
+    "role": User.role,
+    "is_active": User.is_active,
+    "created_at": User.created_at,
+    "updated_at": User.updated_at,
+}
 
 async def create_user(
     db: AsyncSession,
@@ -48,13 +58,76 @@ async def get_user_by_employee_id(
     return result.scalar_one_or_none()
 
 
-async def get_all_users(
+async def get_users(
     db: AsyncSession,
-) -> list[User]:
-    statement = select(User).order_by(User.id)
+    *,
+    role: str | None = None,
+    is_active: bool | None = None,
+    search: str | None = None,
+    sort_by: str = "id",
+    sort_order: str = "asc",
+    page: int = 1,
+    page_size: int = 10,
+    company_id: int | None = None,
+) -> tuple[list[User], int]:
+    # Join Employee only when filtering by company or searching by name/code.
+    need_join = bool(search and search.strip()) or company_id is not None
+
+    conditions = []
+
+    if role is not None:
+        conditions.append(User.role == role)
+
+    if is_active is not None:
+        conditions.append(User.is_active.is_(is_active))
+
+    if company_id is not None:
+        conditions.append(Employee.company_id == company_id)
+        conditions.append(Employee.is_deleted.is_(False))
+        conditions.append(User.role == "employee")
+
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        if need_join:
+            conditions.append(
+                or_(
+                    User.email.ilike(term),
+                    Employee.first_name.ilike(term),
+                    Employee.last_name.ilike(term),
+                    Employee.employee_code.ilike(term),
+                )
+            )
+        else:
+            conditions.append(User.email.ilike(term))
+
+    if need_join:
+        statement = select(User).join(
+            Employee, User.employee_id == Employee.id
+        )
+        count_statement = select(func.count()).select_from(User).join(
+            Employee, User.employee_id == Employee.id
+        )
+    else:
+        statement = select(User)
+        count_statement = select(func.count()).select_from(User)
+
+    if conditions:
+        statement = statement.where(*conditions)
+        count_statement = count_statement.where(*conditions)
+
+    total = await db.scalar(count_statement) or 0
+
+    sort_column = SORTABLE_COLUMNS.get(sort_by, User.id)
+    ordering = (
+        sort_column.asc() if sort_order == "asc" else sort_column.desc()
+    )
+    statement = statement.order_by(ordering, User.id.desc())
+
+    offset = (page - 1) * page_size
+    statement = statement.offset(offset).limit(page_size)
 
     result = await db.execute(statement)
-    return list(result.scalars().all())
+    return list(result.scalars().all()), total
 
 
 async def update_user(
