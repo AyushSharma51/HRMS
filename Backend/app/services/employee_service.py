@@ -1,20 +1,27 @@
+# Employee service: business rules for employee codes, create, read, update, delete and restore.
 
+# Database session type, used to run queries.
 from sqlalchemy.orm import Session
 
+# Data access layer for company, designation and employee queries.
 from app.repositories import (
     company_repository,
     designation_repository,
     employee_repository,
 )
+# Request schemas for creating and updating an employee.
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 
 
+# Builds the next employee code: company code + number padded to at least 3 digits.
 def generate_employee_code(db: Session, company_code: str) -> str:
     # Get existing employees to determine the next employee number.
     employees = employee_repository.get_all_employees(db)
 
+    # Numbers already used with this company code.
     existing_numbers = []
 
+    # Collect the numeric part of each matching employee code.
     for employee in employees:
         if employee.employee_code.startswith(company_code):
             suffix = employee.employee_code[len(company_code):]
@@ -22,11 +29,13 @@ def generate_employee_code(db: Session, company_code: str) -> str:
             if suffix.isdigit():
                 existing_numbers.append(int(suffix))
 
+    # Next number is the highest used + 1, or 1 if none exist.
     next_number = max(existing_numbers, default=0) + 1
 
     return f"{company_code}{next_number:03d}"
 
 
+# Creates an employee after validating company, designation and manager.
 def create_employee(db: Session, employee_data: EmployeeCreate):
     # Verify that the company exists.
     company = company_repository.get_company_by_id(
@@ -60,6 +69,7 @@ def create_employee(db: Session, employee_data: EmployeeCreate):
         if manager.company_id != company.id:
             raise ValueError("Reporting manager must belong to the same company.")
 
+    # Convert the schema to a dictionary so the code can be added.
     data = employee_data.model_dump()
 
     # Generate the employee code automatically.
@@ -68,6 +78,7 @@ def create_employee(db: Session, employee_data: EmployeeCreate):
     return employee_repository.create_employee(db, data)
 
 
+# Returns active employees, for one company or for all companies.
 def get_employees(db: Session, company_id: int | None = None):
     if company_id is not None:
         return employee_repository.get_active_employees_by_company(
@@ -77,6 +88,7 @@ def get_employees(db: Session, company_id: int | None = None):
     return employee_repository.get_active_employees(db)
 
 
+# Returns one employee by ID. Missing and soft-deleted employees raise ValueError.
 def get_employee(db: Session, employee_id: int):
     employee = employee_repository.get_employee_by_id(db, employee_id)
 
@@ -85,13 +97,16 @@ def get_employee(db: Session, employee_id: int):
 
     return employee
 
+# Updates only the fields sent in the request.
 def update_employee(
     db: Session,
     employee_id: int,
     employee_data: EmployeeUpdate
 ):
+    # Raises an error if the employee is missing or deleted.
     employee = get_employee(db, employee_id)
 
+    # exclude_unset=True skips fields the client did not send.
     update_data = employee_data.model_dump(exclude_unset=True)
 
     # Determine the company after the update.
@@ -126,6 +141,7 @@ def update_employee(
     )
 
     if manager_id is not None:
+        # Block an employee from reporting to themselves.
         if manager_id == employee.id:
             raise ValueError("An employee cannot be their own reporting manager.")
 
@@ -141,6 +157,7 @@ def update_employee(
         db, employee, update_data
     )
 
+# Soft delete: the record is kept and only marked as deleted.
 def delete_employee(db: Session, employee_id: int):
     employee = get_employee(db, employee_id)
 
@@ -150,6 +167,7 @@ def delete_employee(db: Session, employee_id: int):
     return employee_repository.soft_delete_employee(db, employee)
 
 
+# Returns soft-deleted employees, optionally for one company.
 def get_deleted_employees(
     db: Session,
     company_id: int | None = None
@@ -159,6 +177,7 @@ def get_deleted_employees(
     )
 
 
+# Restores a soft-deleted employee.
 def restore_employee(db: Session, employee_id: int):
     employee = employee_repository.get_deleted_employee_by_id(
         db, employee_id
