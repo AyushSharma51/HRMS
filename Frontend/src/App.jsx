@@ -66,6 +66,8 @@ function AppRoutes() {
   );
 }
 
+// The main App component that wraps the application with authentication and routing context.
+
 export default function App() {
   return (
     <AuthProvider>
