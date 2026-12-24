@@ -58,7 +58,7 @@ async def get_user_by_employee_id(
     return result.scalar_one_or_none()
 
 
-async def get_all_users(
+async def get_users(
     db: AsyncSession,
     *,
     role: str | None = None,
@@ -66,10 +66,13 @@ async def get_all_users(
     search: str | None = None,
     sort_by: str = "id",
     sort_order: str = "asc",
-    offset: int = 0,
-    limit: int | None = None,
+    page: int = 1,
+    page_size: int = 10,
+    company_id: int | None = None,
 ) -> tuple[list[User], int]:
-    statement = select(User)
+    # Join Employee only when filtering by company or searching by name/code.
+    need_join = bool(search and search.strip()) or company_id is not None
+
     conditions = []
 
     if role is not None:
@@ -78,39 +81,40 @@ async def get_all_users(
     if is_active is not None:
         conditions.append(User.is_active.is_(is_active))
 
+    if company_id is not None:
+        conditions.append(Employee.company_id == company_id)
+        conditions.append(Employee.is_deleted.is_(False))
+        conditions.append(User.role == "employee")
+
     if search and search.strip():
         term = f"%{search.strip()}%"
-        conditions.append(
-            or_(
-                User.email.ilike(term),
-                # join employee for name/code search
+        if need_join:
+            conditions.append(
+                or_(
+                    User.email.ilike(term),
+                    Employee.first_name.ilike(term),
+                    Employee.last_name.ilike(term),
+                    Employee.employee_code.ilike(term),
+                )
             )
-        )
+        else:
+            conditions.append(User.email.ilike(term))
 
-    # Employee name/code search requires a join; do it only when needed.
-    if search and search.strip():
-        statement = statement.join(
+    if need_join:
+        statement = select(User).join(
             Employee, User.employee_id == Employee.id
         )
-        term = f"%{search.strip()}%"
-        conditions = [
-            c for c in conditions
-            if not isinstance(c, str)
-        ]  # placeholder guard, replaced below
-    # (see Change 3b for the clean version)
-    ...
+        count_statement = select(func.count()).select_from(User).join(
+            Employee, User.employee_id == Employee.id
+        )
+    else:
+        statement = select(User)
+        count_statement = select(func.count()).select_from(User)
 
     if conditions:
         statement = statement.where(*conditions)
-
-    # Count before pagination.
-    count_statement = select(func.count()).select_from(User)
-    if search and search.strip():
-        count_statement = count_statement.join(
-            Employee, User.employee_id == Employee.id
-        )
-    if conditions:
         count_statement = count_statement.where(*conditions)
+
     total = await db.scalar(count_statement) or 0
 
     sort_column = SORTABLE_COLUMNS.get(sort_by, User.id)
@@ -119,8 +123,8 @@ async def get_all_users(
     )
     statement = statement.order_by(ordering, User.id.desc())
 
-    if limit is not None:
-        statement = statement.offset(offset).limit(limit)
+    offset = (page - 1) * page_size
+    statement = statement.offset(offset).limit(page_size)
 
     result = await db.execute(statement)
     return list(result.scalars().all()), total

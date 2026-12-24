@@ -128,7 +128,7 @@ async def create_user(
             "An account with this email already exists."
         )
 
-    return await user_repository.create_user(
+    user = await user_repository.create_user(
         db,
         {
             "employee_id": employee.id,
@@ -138,37 +138,79 @@ async def create_user(
             "is_active": True,
         },
     )
+    await delete_cache_pattern("user:*")
+    return user
 
 
 async def get_users(
     db: AsyncSession,
     current_user: User,
-) -> list[User]:
+    *,
+    page: int = 1,
+    page_size: int = 10,
+    search: str | None = None,
+    role: str | None = None,
+    is_active: bool | None = None,
+    sort_by: str = "id",
+    sort_order: str = "asc",
+) -> dict:
     if current_user.role == Role.ADMIN.value:
-        return await user_repository.get_all_users(db)
-
-    if current_user.role != Role.HR.value:
+        company_id = None
+    elif current_user.role == Role.HR.value:
+        company_id = await get_user_company_id(db, current_user)
+    else:
         raise PermissionError(
             "You are not allowed to view user accounts."
         )
 
-    company_id = await get_user_company_id(
-        db, current_user
+    # HR accounts may only see employee accounts in their own company.
+    if current_user.role == Role.HR.value:
+        role = Role.EMPLOYEE.value
+
+    cache_key = user_cache_key(
+        "list",
+        current_user,
+        page=page,
+        page_size=page_size,
+        search=search,
+        role=role,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        company_id=company_id,
     )
 
-    statement = (
-        select(User)
-        .join(Employee, User.employee_id == Employee.id)
-        .where(
-            Employee.company_id == company_id,
-            Employee.is_deleted.is_(False),
-            User.role == Role.EMPLOYEE.value,
-        )
-        .order_by(User.id)
+    cached = await get_cache(cache_key)
+    if cached is not None:
+        return cached
+
+    users, total = await user_repository.get_users(
+        db,
+        role=role,
+        is_active=is_active,
+        search=search,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+        company_id=company_id,
     )
 
-    result = await db.execute(statement)
-    return list(result.scalars().all())
+    result = {
+        "items": [
+            UserResponse.model_validate(user).model_dump(mode="json")
+            for user in users
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size,
+        "has_next": page * page_size < total,
+        "has_previous": page > 1,
+    }
+
+    await set_cache(cache_key, result, ttl=120)
+    return result
 
 
 async def get_user(
@@ -230,9 +272,11 @@ async def update_user(
             "Password cannot be changed through this endpoint."
         )
 
-    return await user_repository.update_user(
+    user = await user_repository.update_user(
         db, user, update_data
     )
+    await delete_cache_pattern("user:*")
+    return user
 
 
 async def deactivate_user(
@@ -249,6 +293,8 @@ async def deactivate_user(
             "You cannot deactivate your own account."
         )
 
-    return await user_repository.deactivate_user(
+    user = await user_repository.deactivate_user(
         db, user
     )
+    await delete_cache_pattern("user:*")
+    return user
