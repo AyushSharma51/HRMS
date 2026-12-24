@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict
+from pydantic import Field
 
 
 class TokenResponse(BaseModel):
@@ -27,3 +28,13 @@ class TotpSetupResponse(BaseModel):
 
 class TotpVerifySetupRequest(BaseModel):
     code: str = Field(min_length=6, max_length=6)
+    
+class ChangePasswordVerifyRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6)
+
+class ChangePasswordVerifyResponse(BaseModel):
+    change_token: str
+
+class ChangePasswordRequest(BaseModel):
+    change_token: str
+    new_password: str = Field(min_length=8, max_length=72)

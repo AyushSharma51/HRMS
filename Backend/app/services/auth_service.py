@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import create_access_token, verify_password
 from app.models.user import User
 from app.repositories import user_repository
-
+from app.core.security import create_scoped_token
 
 async def authenticate_user(
     db: AsyncSession,
@@ -32,4 +32,11 @@ def create_token_for_user(user: User) -> str:
             "role": user.role,
             "employee_id": user.employee_id,
         },
+    )
+
+def create_change_password_token(user: User) -> str:
+    return create_scoped_token(
+        subject=str(user.id),
+        purpose="change_password",
+        minutes=5,
     )

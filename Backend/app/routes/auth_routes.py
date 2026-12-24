@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.security import hash_password
 from app.core.permissions import get_current_user
 from app.database import get_db
 from app.models.user import User
@@ -22,6 +22,9 @@ from app.schemas.auth import (
     TotpSetupResponse,
     TotpVerifySetupRequest,
     UserResponse,
+    ChangePasswordRequest,
+    ChangePasswordVerifyRequest,
+    ChangePasswordVerifyResponse,
 )
 from app.services import auth_service, totp_service
 
@@ -154,4 +157,74 @@ async def totp_verify_setup(
 
     current_user.totp_enabled = True
     current_user.totp_last_used_counter = counter
+    await db.commit()
+    
+# --------------------------------------------------
+# Change password (logged-in, TOTP-gated)
+# --------------------------------------------------
+
+@router.post(
+    "/change-password/verify",
+    response_model=ChangePasswordVerifyResponse,
+)
+async def change_password_verify(
+    payload: ChangePasswordVerifyRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.totp_enabled or not current_user.totp_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authenticator is not enabled for this account.",
+        )
+
+    ok, counter = totp_service.verify_totp(
+        current_user.totp_secret,
+        payload.code,
+        current_user.totp_last_used_counter,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid authenticator code.",
+        )
+
+    current_user.totp_last_used_counter = counter
+    await db.commit()
+
+    token = auth_service.create_change_password_token(current_user)
+    return ChangePasswordVerifyResponse(change_token=token)
+
+
+@router.post(
+    "/change-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def change_password(
+    payload: ChangePasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from app.core.security import decode_access_token
+
+    decoded = decode_access_token(payload.change_token)
+    if not decoded or decoded.get("purpose") != "change_password":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired change token.",
+        )
+    if str(decoded.get("sub")) != str(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Token does not match this account.",
+        )
+
+    user = await user_repository.get_user_by_id(db, current_user.id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found.",
+        )
+
+    user.hashed_password = hash_password(payload.new_password)
     await db.commit()

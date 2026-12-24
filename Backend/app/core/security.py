@@ -60,3 +60,21 @@ def decode_access_token(token: str) -> dict | None:
         )
     except JWTError:
         return None
+
+def create_scoped_token(
+    subject: str,
+    purpose: str,
+    minutes: int = 5,
+) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": subject,
+        "purpose": purpose,
+        "iat": now,
+        "exp": now + timedelta(minutes=minutes),
+    }
+    return jwt.encode(
+        payload,
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
