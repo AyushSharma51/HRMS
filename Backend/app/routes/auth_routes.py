@@ -1,10 +1,10 @@
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import get_current_user
+from app.core.rate_limit import check_rate_limit, client_ip
 from app.core.security import decode_access_token, hash_password
 from app.database import get_db
 from app.models.user import User
@@ -30,20 +30,19 @@ router = APIRouter(
     tags=["Auth"],
 )
 
-router = APIRouter(
-    prefix="/auth",
-    tags=["Auth"],
-)
-
 
 @router.post(
     "/login",
     response_model=TokenResponse,
 )
 async def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
+    await check_rate_limit(
+        f"login:{client_ip(request)}", limit=5, window_seconds=900
+    )
     try:
         user = await auth_service.authenticate_user(
             db,
@@ -127,10 +126,14 @@ async def totp_setup(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def totp_verify_setup(
+    request: Request,
     payload: TotpVerifySetupRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await check_rate_limit(
+        f"totp-verify-setup:{current_user.id}", limit=5, window_seconds=900
+    )
     if current_user.totp_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -166,10 +169,14 @@ async def totp_verify_setup(
     response_model=ChangePasswordVerifyResponse,
 )
 async def change_password_verify(
+    request: Request,
     payload: ChangePasswordVerifyRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await check_rate_limit(
+        f"change-pw-verify:{current_user.id}", limit=5, window_seconds=900
+    )
     if not current_user.totp_enabled or not current_user.totp_secret:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -236,9 +243,13 @@ async def change_password(
     status_code=status.HTTP_200_OK,
 )
 async def forgot_password(
+    request: Request,
     payload: ForgotPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ):
+    await check_rate_limit(
+        f"forgot-pw:{client_ip(request)}", limit=5, window_seconds=900
+    )
     user = await user_repository.get_user_by_email(
         db, payload.email
     )
@@ -267,9 +278,13 @@ async def forgot_password(
     response_model=ForgotPasswordVerifyResponse,
 )
 async def forgot_password_verify(
+    request: Request,
     payload: ForgotPasswordVerifyRequest,
     db: AsyncSession = Depends(get_db),
 ):
+    await check_rate_limit(
+        f"forgot-pw-verify:{client_ip(request)}", limit=5, window_seconds=900
+    )
     decoded = decode_access_token(payload.challenge_token)
     if not decoded or decoded.get("purpose") != "reset_challenge":
         raise HTTPException(
