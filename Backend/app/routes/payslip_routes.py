@@ -10,7 +10,9 @@ from app.models.employee import Employee
 from app.models.payroll import Payroll
 from app.utils.payslip_generator import generate_payslip_pdf
 
-router = APIRouter()
+router = APIRouter(
+    tags=["Payroll"],
+)
 
 
 @router.get("/payslip/{year}/{month}", response_class=Response)
