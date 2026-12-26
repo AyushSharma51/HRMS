@@ -1,11 +1,18 @@
+from __future__ import annotations
+
 import base64
 import hashlib
 import io
 import secrets
 import time
+from typing import TYPE_CHECKING
 
 import pyotp
 import qrcode
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from app.models.user import User
 
 ISSUER = "Sofsure HRMS"
 BACKUP_CODE_COUNT = 10
@@ -77,3 +84,23 @@ def verify_backup_code(code: str, stored_hashes: list[str]) -> int | None:
         if sh == h:
             return i
     return None
+
+async def verify_and_consume_backup_code(
+    db: AsyncSession,
+    user: User,
+    code: str,
+) -> bool:
+    from app.repositories import user_repository
+
+    codes = await user_repository.get_backup_codes(db, user.id)
+    unused = [c for c in codes if c.used_at is None]
+    stored_hashes = [c.code_hash for c in unused]
+
+    idx = verify_backup_code(code, stored_hashes)
+    if idx is None:
+        return False
+
+    await user_repository.mark_backup_code_used(
+        db, unused[idx].id
+    )
+    return True
