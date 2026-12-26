@@ -1,5 +1,6 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
 import {
   Briefcase,
   Eye,
@@ -10,11 +11,9 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../components/auth/AuthContext";
-import {
-  getDesignations,
-  getEmployee,
-  getEmployeePayroll,
-} from "../../api/records";
+import { employeeApi } from "../../api/modules/employee.api";
+import { designationApi } from "../../api/modules/designation.api";
+import { payrollApi } from "../../api/modules/payroll.api";
 import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Avatar, PageHead, Pill } from "../../components/UI/UI";
 import {
@@ -35,11 +34,20 @@ const ROLE_LABEL = {
   admin_hr: "HR admin",
   admin: "Admin",
   manager: "Manager",
+  hr: "HR",
   employee: "Employee",
 };
 
-// In-memory cache shared across ProfilePage mounts.
-const profileCache = new Map();
+function toList(payload, key) {
+  if (Array.isArray(payload)) return payload;
+  if (key && Array.isArray(payload?.[key])) return payload[key];
+  if (Array.isArray(payload?.items)) return payload.items;
+  return [];
+}
+
+function toEmployee(payload) {
+  return payload?.employee ?? payload;
+}
 
 function Section({ icon: Icon, tone = 0, title, children }) {
   return (
@@ -70,155 +78,97 @@ function Fields({ rows }) {
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const onHome = () => navigate("/");
-
-  // Reuse the authenticated account already loaded by AuthContext.
   const { user: me } = useAuth();
 
-  const [employee, setEmployee] = useState(null);
-  const [manager, setManager] = useState(null);
-  const [designation, setDesignation] = useState("");
-  const [payroll, setPayroll] = useState([]);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const employeeId = me?.employee_id;
   const [open, setOpen] = useState(null);
 
-  useEffect(() => {
-    let alive = true;
+  // Employee profile
+  const employeeQuery = useQuery({
+    queryKey: ["employees", "detail", employeeId],
+    queryFn: () => employeeApi.getEmployee(employeeId),
+    select: toEmployee,
+    enabled: Boolean(employeeId),
+    staleTime: 5 * 60 * 1000,
+  });
 
-    async function loadProfile() {
-      setError("");
+  const employee = employeeQuery.data ?? null;
 
-      if (!me) {
-        setError("Unable to load your account details. Please log in again.");
-        setLoading(false);
-        return;
-      }
+  // Reporting manager
+  const managerId = employee?.reporting_manager_id;
 
-      if (me.employee_id == null) {
-        setEmployee(null);
-        setManager(null);
-        setDesignation("");
-        setPayroll([]);
-        setLoading(false);
-        return;
-      }
+  const managerQuery = useQuery({
+    queryKey: ["employees", "detail", managerId],
+    queryFn: () => employeeApi.getEmployee(managerId),
+    select: toEmployee,
+    enabled: Boolean(managerId),
+    staleTime: 5 * 60 * 1000,
+  });
 
-      // Each authenticated employee gets a separate cache entry.
-      const cacheKey = `${me.id}:${me.employee_id}`;
+  const manager = managerQuery.data ?? null;
 
-      // Return immediately when profile data is already cached.
-      const cachedProfile = profileCache.get(cacheKey);
+  // Designations
+  const designationsQuery = useQuery({
+    queryKey: ["designations", 1],
+    queryFn: async () => {
+      const response = await designationApi.getDesignations(1);
+      return toList(response, "designations");
+    },
+    enabled: Boolean(employeeId),
+    staleTime: 15 * 60 * 1000,
+  });
 
-      if (cachedProfile) {
-        setEmployee(cachedProfile.employee);
-        setManager(cachedProfile.manager);
-        setDesignation(cachedProfile.designation);
-        setPayroll(cachedProfile.payroll);
-        setLoading(false);
-        return;
-      }
+  const designations = designationsQuery.data ?? [];
 
-      setLoading(true);
+  const designation =
+    designations.find(
+      (item) =>
+        String(item.id) === String(employee?.designation_id)
+    )?.title || "";
 
-      try {
-        // Fetch independent resources concurrently.
-        const [emp, designations, payslips] = await Promise.all([
-          getEmployee(me.employee_id),
-          getDesignations(),
-          getEmployeePayroll(me.employee_id),
-        ]);
+  // Payslips
+  const payrollQuery = useQuery({
+    queryKey: ["payroll", "employee", employeeId],
+    queryFn: async () => {
+      const response = await payrollApi.getEmployeePayroll(employeeId);
 
-        if (!alive) return;
-
-        const designationTitle =
-          designations.find(
-            (item) => item.id === emp.designation_id
-          )?.title || "";
-
-        // Fetch reporting manager only when one is assigned.
-        let reportingManager = null;
-
-        if (emp.reporting_manager_id) {
-          reportingManager = await getEmployee(
-            emp.reporting_manager_id
-          ).catch(() => null);
-        }
-
-        if (!alive) return;
-
-        const sortedPayroll = [...payslips].sort(
-          (a, b) => b.year - a.year || b.month - a.month
+      return toList(response, "payslips")
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(b.year) - Number(a.year) ||
+            Number(b.month) - Number(a.month)
         );
+    },
+    enabled: Boolean(employeeId),
+    staleTime: 2 * 60 * 1000,
+  });
 
-        const profileData = {
-          employee: emp,
-          manager: reportingManager,
-          designation: designationTitle,
-          payroll: sortedPayroll,
-        };
+  const payroll = payrollQuery.data ?? [];
 
-        // Cache the completed profile for subsequent visits.
-        profileCache.set(cacheKey, profileData);
-
-        setEmployee(emp);
-        setManager(reportingManager);
-        setDesignation(designationTitle);
-        setPayroll(sortedPayroll);
-      } catch (err) {
-        if (alive) {
-          setError(
-            err?.response?.data?.detail ||
-              err.message ||
-              "Unable to load your profile."
-          );
-        }
-      } finally {
-        if (alive) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadProfile();
-
-    return () => {
-      alive = false;
-    };
-  }, [me]);
-
-  const heading = (
-    <PageHead
-      title="My profile"
-      crumb="My profile"
-      onHome={onHome}
-    />
-  );
-
-  if (loading) {
-    return (
-      <>
-        {heading}
-        <div className="card state">Loading your profile...</div>
-      </>
+  // Wait for all required profile data.
+  const loading =
+    Boolean(employeeId) &&
+    (
+      employeeQuery.isLoading ||
+      designationsQuery.isLoading ||
+      payrollQuery.isLoading ||
+      (Boolean(managerId) && managerQuery.isLoading)
     );
-  }
 
-  if (error) {
-    return (
-      <>
-        {heading}
-        <div className="card state error" role="status">
-          {error}
-        </div>
-      </>
-    );
-  }
+  const error =
+    employeeQuery.error ||
+    designationsQuery.error ||
+    payrollQuery.error ||
+    managerQuery.error;
 
   const fullName = employee
-    ? `${employee.first_name} ${employee.last_name}`
-    : me.email;
+    ? `${employee.first_name || ""} ${employee.last_name || ""}`.trim()
+    : me?.full_name ||
+      me?.name ||
+      [me?.first_name, me?.last_name].filter(Boolean).join(" ") ||
+      me?.email ||
+      "My profile";
 
   const location = employee
     ? [employee.city, employee.state].filter(Boolean).join(", ")
@@ -234,6 +184,47 @@ export default function ProfilePage() {
         .filter(Boolean)
         .join(", ")
     : "";
+
+  const heading = (
+    <PageHead
+      title="My profile"
+      crumb="My profile"
+      onHome={() => navigate("/")}
+    />
+  );
+
+  if (!me) {
+    return (
+      <>
+        {heading}
+        <div className="card state error" role="status">
+          Unable to load your account details. Please log in again.
+        </div>
+      </>
+    );
+  }
+
+  if (loading) {
+    return (
+      <>
+        {heading}
+        <div className="card state" role="status">
+          Loading your profile...
+        </div>
+      </>
+    );
+  }
+
+  if (error) {
+    return (
+      <>
+        {heading}
+        <div className="card state error" role="status">
+          {error.message || "Unable to load your profile."}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -260,7 +251,9 @@ export default function ProfilePage() {
         <div className="bio">
           <div className="row wrap">
             <h2>{fullName}</h2>
-            {employee && <Pill>{employee.employment_status}</Pill>}
+            {employee && (
+              <Pill>{employee.employment_status}</Pill>
+            )}
           </div>
 
           <p>
@@ -296,7 +289,7 @@ export default function ProfilePage() {
                     [
                       "Reporting manager",
                       manager
-                        ? `${manager.first_name} ${manager.last_name}`
+                        ? `${manager.first_name || ""} ${manager.last_name || ""}`.trim()
                         : "",
                     ],
                     ["Employee code", employee.employee_code],
@@ -304,11 +297,7 @@ export default function ProfilePage() {
                 />
               </Section>
 
-              <Section
-                icon={Phone}
-                tone={1}
-                title="Contact details"
-              >
+              <Section icon={Phone} tone={1} title="Contact details">
                 <Fields
                   rows={[
                     ["Work email", employee.email],
@@ -387,7 +376,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {open && (
+      {open && employee && (
         <PayslipDialog
           record={open}
           employee={employee}

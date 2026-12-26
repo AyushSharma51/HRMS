@@ -21,18 +21,19 @@ import Logout from "./pages/Logout/Logout";
 
 function RequireAuth({ children }) {
   const { isAuthenticated, isLoading } = useAuth();
-  const hasToken = Boolean(window.localStorage.getItem("sofsure_hrms_token"));
 
-  if (isLoading && !hasToken) {
+  if (isLoading) {
     return (
       <main className="sf-ui app-loading" role="status">
         Loading your workspace…
       </main>
     );
   }
-  if (!isLoading && !isAuthenticated) {
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+
   return children;
 }
 

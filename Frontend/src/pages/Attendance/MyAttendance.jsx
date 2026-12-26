@@ -1,5 +1,6 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
   Clock3,
@@ -23,8 +24,8 @@ function localDateString(date) {
   return `${year}-${month}-${day}`;
 }
 
-function getPeriodRange(period) {
-  const today = new Date();
+function getPeriodRange(period, currentDate = new Date()) {
+  const today = new Date(currentDate);
   const start = new Date(today);
   const end = new Date(today);
 
@@ -80,19 +81,22 @@ function statusLabel(status) {
   );
 }
 
+function normalizeRecords(response) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.items)) return response.items;
+  return [];
+}
+
 export default function MyAttendance() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const employeeId = user?.employee_id;
 
   const [period, setPeriod] = useState("Week");
-  const [todayRecord, setTodayRecord] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [summary, setSummary] = useState(null);
-
   const [workMode, setWorkMode] = useState("office");
   const [now, setNow] = useState(Date.now());
 
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -103,52 +107,64 @@ export default function MyAttendance() {
   const [correctionReason, setCorrectionReason] = useState("");
 
   const today = localDateString(new Date());
-  const range = useMemo(() => getPeriodRange(period), [period]);
+  const currentDate = new Date();
 
-  const loadAttendance = useCallback(async () => {
-    if (!user?.employee_id) {
-      setLoading(false);
-      return;
-    }
+  const currentMonth = currentDate.getMonth() + 1;
+  const currentYear = currentDate.getFullYear();
 
-    setLoading(true);
-    setError("");
+  const range = useMemo(
+    () => getPeriodRange(period, new Date(`${today}T00:00:00`)),
+    [period, today]
+  );
 
-    try {
-      const [todayRecords, historyRecords] = await Promise.all([
-        attendanceApi.getMyRecords(today, today),
-        attendanceApi.getMyRecords(range.from, range.to),
-      ]);
-
-      setTodayRecord(
-        todayRecords.find((record) => record.work_date === today) ?? null
+  // Shared attendance history cache for the selected date range.
+  const historyQuery = useQuery({
+    queryKey: [
+      "attendance",
+      "history",
+      employeeId,
+      range.from,
+      range.to,
+    ],
+    queryFn: async () => {
+      const response = await attendanceApi.getMyRecords(
+        range.from,
+        range.to
       );
 
-      setHistory(historyRecords);
+      return normalizeRecords(response);
+    },
+    enabled: Boolean(employeeId),
+    staleTime: 60 * 1000,
+  });
 
-      const currentDate = new Date();
+  // Monthly summary is cached independently from attendance history.
+  const summaryQuery = useQuery({
+    queryKey: [
+      "attendance",
+      "summary",
+      employeeId,
+      currentYear,
+      currentMonth,
+    ],
+    queryFn: () =>
+      attendanceApi.getMySummary(currentMonth, currentYear),
+    enabled: Boolean(employeeId),
+    staleTime: 2 * 60 * 1000,
+  });
 
-      try {
-        const monthlySummary = await attendanceApi.getMySummary(
-          currentDate.getMonth() + 1,
-          currentDate.getFullYear()
-        );
-        setSummary(monthlySummary);
-      } catch {
-        setSummary(null);
-      }
-    } catch (err) {
-      setError(err.message || "Unable to load attendance records.");
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.employee_id, today, range.from, range.to]);
+  const history = historyQuery.data ?? [];
 
-  useEffect(() => {
-    loadAttendance();
-  }, [loadAttendance]);
+  // Every available period includes today's date.
+  const todayRecord = history.find(
+    (record) => record.work_date === today
+  ) ?? null;
 
-  // Update the active working-hours display.
+  const summary = summaryQuery.data ?? null;
+
+  const loading = historyQuery.isLoading;
+
+  // Refresh the live working-hours display.
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
@@ -170,35 +186,80 @@ export default function MyAttendance() {
     );
   }, [todayRecord, now]);
 
+  // Refresh all attendance data for this employee after attendance changes.
+  const invalidateAttendance = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["attendance", "history", employeeId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["attendance", "summary", employeeId],
+      }),
+    ]);
+  };
+
+  const checkInMutation = useMutation({
+    mutationFn: () => attendanceApi.checkIn(workMode),
+    onSuccess: invalidateAttendance,
+  });
+
+  const checkOutMutation = useMutation({
+    mutationFn: () => attendanceApi.checkOut(),
+    onSuccess: invalidateAttendance,
+  });
+
+  const correctionMutation = useMutation({
+    mutationFn: (correctionData) =>
+      attendanceApi.requestCorrection(correctionData),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["attendance", "corrections", employeeId],
+      });
+    },
+  });
+
+  const checkInMutationPending = checkInMutation.isPending;
+  const checkOutMutationPending = checkOutMutation.isPending;
+  const correctionMutationPending = correctionMutation.isPending;
+  const actionLoading =
+  checkInMutationPending ||
+  checkOutMutationPending ||
+  correctionMutationPending;
+
   const handleCheckIn = async () => {
-    setActionLoading(true);
     setError("");
     setSuccess("");
 
     try {
-      await attendanceApi.checkIn(workMode);
+      await checkInMutation.mutateAsync();
       setSuccess("You have successfully checked in.");
-      await loadAttendance();
     } catch (err) {
       setError(err.message || "Unable to check in.");
-    } finally {
-      setActionLoading(false);
     }
   };
 
   const handleCheckOut = async () => {
-    setActionLoading(true);
     setError("");
     setSuccess("");
 
     try {
-      await attendanceApi.checkOut();
+      await checkOutMutation.mutateAsync();
       setSuccess("You have successfully checked out.");
-      await loadAttendance();
     } catch (err) {
       setError(err.message || "Unable to check out.");
-    } finally {
-      setActionLoading(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    setError("");
+
+    try {
+      await Promise.all([
+        historyQuery.refetch(),
+        summaryQuery.refetch(),
+      ]);
+    } catch (err) {
+      setError(err.message || "Unable to refresh attendance.");
     }
   };
 
@@ -210,12 +271,11 @@ export default function MyAttendance() {
       return;
     }
 
-    setActionLoading(true);
     setError("");
     setSuccess("");
 
     try {
-      await attendanceApi.requestCorrection({
+      await correctionMutation.mutateAsync({
         work_date: correctionDate,
         requested_check_in_at: correctionCheckIn
           ? new Date(correctionCheckIn).toISOString()
@@ -234,12 +294,10 @@ export default function MyAttendance() {
       setCorrectionReason("");
     } catch (err) {
       setError(err.message || "Unable to submit correction request.");
-    } finally {
-      setActionLoading(false);
     }
   };
 
-  if (!user?.employee_id) {
+  if (!employeeId) {
     return (
       <div className="my-attendance">
         <div className="ma-message">
@@ -280,6 +338,13 @@ export default function MyAttendance() {
       {error && <div className="ma-alert error">{error}</div>}
       {success && <div className="ma-alert success">{success}</div>}
 
+      {historyQuery.isError && (
+        <div className="ma-alert error">
+          {historyQuery.error?.message ||
+            "Unable to load attendance records."}
+        </div>
+      )}
+
       <section className="ma-card ma-today">
         <div className="ma-card-heading">
           <h2>Today</h2>
@@ -292,9 +357,7 @@ export default function MyAttendance() {
                   : "neutral"
             }`}
           >
-            {loading
-              ? "Loading"
-              : statusLabel(todayRecord?.status)}
+            {loading ? "Loading" : statusLabel(todayRecord?.status)}
           </span>
         </div>
 
@@ -375,8 +438,8 @@ export default function MyAttendance() {
           <button
             type="button"
             className="ma-refresh-button"
-            onClick={loadAttendance}
-            disabled={loading}
+            onClick={handleRefresh}
+            disabled={historyQuery.isFetching || actionLoading}
             title="Refresh attendance"
           >
             <RefreshCw size={17} />
@@ -477,6 +540,12 @@ export default function MyAttendance() {
             <strong>{formatHours(summary.total_minutes)}</strong>
           </div>
         </section>
+      )}
+
+      {summaryQuery.isError && (
+        <div className="ma-alert error">
+          Unable to load the monthly attendance summary.
+        </div>
       )}
 
       <button

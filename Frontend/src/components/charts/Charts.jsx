@@ -1,6 +1,5 @@
 import { useId } from "react";
-
-import { BASE, MONTHS, PAYROLL } from "../../data/dashboardData";
+import { BASE, MONTHS } from "../../data/dashboardData";
 import "./Charts.css";
 
 // Attendance trend drawn with SVG (same data and scale as before, restyled).
@@ -66,20 +65,32 @@ export function AreaChart({ data }) {
 }
 
 // Monthly payroll figures as vertical bars.
-export function Bars({ data }) {
-  const series =
-    Array.isArray(data) && data.length
-      ? data
-      : PAYROLL.map((v, i) => ({ label: MONTHS[i], value: v * 1000 }));
+
+// Monthly payroll figures as vertical bars.
+export function Bars({ data = [] }) {
+  const series = Array.isArray(data) ? data : [];
   const max = Math.max(...series.map((d) => Number(d.value) || 0), 1);
+
+  if (!series.length) {
+    return (
+      <div className="bars-empty">
+        No payroll data available for this period.
+      </div>
+    );
+  }
 
   return (
     <div className="bars" role="img" aria-label="Monthly payroll in rupees">
       {series.map((item, i) => {
         const value = Number(item.value) || 0;
-        const kLabel = value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`;
+        const kLabel =
+          value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`;
+
         return (
-          <div key={`${item.label}-${i}`} className={i === series.length - 1 ? "barcol hot" : "barcol"}>
+          <div
+            key={`${item.label}-${i}`}
+            className={i === series.length - 1 ? "barcol hot" : "barcol"}
+          >
             <span className="bl">{kLabel}</span>
             <div className="bar-track">
               <i style={{ height: `${(value / max) * 100}%` }} />
