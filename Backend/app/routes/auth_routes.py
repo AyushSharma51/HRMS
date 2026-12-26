@@ -1,33 +1,34 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.security import hash_password
+
 from app.core.permissions import get_current_user
+from app.core.security import decode_access_token, hash_password
 from app.database import get_db
 from app.models.user import User
+from app.models.user_backup_code import UserBackupCode
 from app.repositories import user_repository
 from app.schemas.auth import (
-    TokenResponse,
-    TotpSetupResponse,
-    TotpVerifySetupRequest,
-    UserResponse,
-)
-from app.services import auth_service, totp_service
-from app.services.user_service import delete_cache_pattern  # not needed here, skip
-
-from app.repositories import user_repository
-from app.schemas.auth import (
-    TokenResponse,
-    TotpSetupResponse,
-    TotpVerifySetupRequest,
-    UserResponse,
     ChangePasswordRequest,
     ChangePasswordVerifyRequest,
     ChangePasswordVerifyResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordVerifyRequest,
+    ForgotPasswordVerifyResponse,
+    ResetPasswordRequest,
+    TokenResponse,
+    TotpSetupResponse,
+    TotpVerifySetupRequest,
+    UserResponse,
 )
 from app.services import auth_service, totp_service
 
+router = APIRouter(
+    prefix="/auth",
+    tags=["Auth"],
+)
 
 router = APIRouter(
     prefix="/auth",
@@ -92,11 +93,8 @@ async def totp_setup(
 
     # Clean up any previous unconfirmed enrollment
     await db.execute(
-        # remove old backup codes for this user
-        __import__("sqlalchemy").delete(
-            __import__("app.models.user_backup_code", fromlist=["UserBackupCode"]).UserBackupCode
-        ).where(
-            __import__("app.models.user_backup_code", fromlist=["UserBackupCode"]).UserBackupCode.user_id == current_user.id
+        delete(UserBackupCode).where(
+            UserBackupCode.user_id == current_user.id
         )
     )
 
@@ -224,6 +222,116 @@ async def change_password(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found.",
+        )
+
+    user.hashed_password = hash_password(payload.new_password)
+    await db.commit()
+    
+# --------------------------------------------------
+# Forgot password (TOTP-gated, no email step)
+# --------------------------------------------------
+
+@router.post(
+    "/forgot-password",
+    status_code=status.HTTP_200_OK,
+)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    user = await user_repository.get_user_by_email(
+        db, payload.email
+    )
+
+    # Generic response shape regardless of whether the account exists.
+    if (
+        user is None
+        or not user.is_active
+        or not user.totp_enabled
+        or not user.totp_secret
+    ):
+        return {
+            "message": "If an account exists and is enrolled, you may proceed.",
+            "challenge_token": None,
+        }
+
+    token = auth_service.create_reset_challenge_token(user)
+    return {
+        "message": "If an account exists and is enrolled, you may proceed.",
+        "challenge_token": token,
+    }
+
+
+@router.post(
+    "/forgot-password/verify",
+    response_model=ForgotPasswordVerifyResponse,
+)
+async def forgot_password_verify(
+    payload: ForgotPasswordVerifyRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    decoded = decode_access_token(payload.challenge_token)
+    if not decoded or decoded.get("purpose") != "reset_challenge":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired challenge token.",
+        )
+
+    user = await user_repository.get_user_by_id(
+        db, int(decoded.get("sub"))
+    )
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired challenge token.",
+        )
+
+    if not user.totp_enabled or not user.totp_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authenticator is not enabled for this account.",
+        )
+
+    ok, counter = totp_service.verify_totp(
+        user.totp_secret,
+        payload.code,
+        user.totp_last_used_counter,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid authenticator code.",
+        )
+
+    user.totp_last_used_counter = counter
+    await db.commit()
+
+    reset_token = auth_service.create_reset_password_token(user)
+    return ForgotPasswordVerifyResponse(reset_token=reset_token)
+
+
+@router.post(
+    "/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    decoded = decode_access_token(payload.reset_token)
+    if not decoded or decoded.get("purpose") != "reset_password":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset token.",
+        )
+
+    user = await user_repository.get_user_by_id(
+        db, int(decoded.get("sub"))
+    )
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset token.",
         )
 
     user.hashed_password = hash_password(payload.new_password)

@@ -38,3 +38,20 @@ class ChangePasswordVerifyResponse(BaseModel):
 class ChangePasswordRequest(BaseModel):
     change_token: str
     new_password: str = Field(min_length=8, max_length=72)
+    
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class ForgotPasswordVerifyRequest(BaseModel):
+    challenge_token: str
+    code: str = Field(min_length=6, max_length=6)
+
+
+class ForgotPasswordVerifyResponse(BaseModel):
+    reset_token: str
+
+
+class ResetPasswordRequest(BaseModel):
+    reset_token: str
+    new_password: str = Field(min_length=8, max_length=72)

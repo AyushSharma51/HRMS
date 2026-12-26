@@ -40,3 +40,18 @@ def create_change_password_token(user: User) -> str:
         purpose="change_password",
         minutes=5,
     )
+    
+def create_reset_challenge_token(user: User) -> str:
+    return create_scoped_token(
+        subject=str(user.id),
+        purpose="reset_challenge",
+        minutes=5,
+    )
+
+
+def create_reset_password_token(user: User) -> str:
+    return create_scoped_token(
+        subject=str(user.id),
+        purpose="reset_password",
+        minutes=10,
+    )
