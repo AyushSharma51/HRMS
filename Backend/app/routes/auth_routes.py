@@ -239,7 +239,9 @@ async def change_password(
             detail="User not found.",
         )
 
+    from datetime import datetime, timezone
     user.hashed_password = hash_password(payload.new_password)
+    user.password_changed_at = datetime.now(timezone.utc)
     await db.commit()
     
 # --------------------------------------------------
@@ -358,7 +360,9 @@ async def reset_password(
             detail="Invalid or expired reset token.",
         )
 
+    from datetime import datetime, timezone
     user.hashed_password = hash_password(payload.new_password)
+    user.password_changed_at = datetime.now(timezone.utc)
     await db.commit()
     
 # --------------------------------------------------

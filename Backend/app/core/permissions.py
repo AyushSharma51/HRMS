@@ -63,6 +63,14 @@ async def get_current_user(
     if user.role not in {role.value for role in Role}:
         raise forbidden("Your account is not authorized to access this application.")
 
+    # Invalidate tokens issued before the last password change.
+    if user.password_changed_at is not None:
+        token_issued_at = payload.get("iat")
+        if token_issued_at is not None:
+            changed_ts = user.password_changed_at.timestamp()
+            if float(token_issued_at) < changed_ts:
+                raise unauthorized("Session expired. Please log in again.")
+
     return user
 
 
