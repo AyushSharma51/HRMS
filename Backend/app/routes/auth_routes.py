@@ -25,6 +25,12 @@ from app.schemas.auth import (
     BackupCodeVerifyRequest,
     ForgotPasswordVerifyBackupRequest,
 )
+from app.core.security import (
+    decode_access_token,
+    decrypt_totp_secret,
+    encrypt_totp_secret,
+    hash_password,
+)
 from app.services import auth_service, totp_service
 
 router = APIRouter(
@@ -100,19 +106,17 @@ async def totp_setup(
     )
 
     secret = totp_service.generate_secret()
-    current_user.totp_secret = secret
+    current_user.totp_secret = encrypt_totp_secret(secret)
     current_user.totp_enabled = False
     current_user.totp_last_used_counter = None
     await db.commit()
 
     backup_codes = totp_service.generate_backup_codes()
-    from app.models.user_backup_code import UserBackupCode
     for code in backup_codes:
         db.add(UserBackupCode(
             user_id=current_user.id,
             code_hash=totp_service.hash_backup_code(code),
         ))
-    await db.commit()
 
     uri = totp_service.provisioning_uri(secret, current_user.email)
     return TotpSetupResponse(
@@ -147,8 +151,9 @@ async def totp_verify_setup(
             detail="Run /totp/setup first.",
         )
 
+    plaintext_secret = decrypt_totp_secret(current_user.totp_secret)
     ok, counter = totp_service.verify_totp(
-        current_user.totp_secret,
+        plaintext_secret,
         payload.code,
         current_user.totp_last_used_counter,
     )
@@ -185,8 +190,9 @@ async def change_password_verify(
             detail="Authenticator is not enabled for this account.",
         )
 
+    plaintext_secret = decrypt_totp_secret(current_user.totp_secret)
     ok, counter = totp_service.verify_totp(
-        current_user.totp_secret,
+        plaintext_secret,
         payload.code,
         current_user.totp_last_used_counter,
     )
@@ -309,8 +315,9 @@ async def forgot_password_verify(
             detail="Authenticator is not enabled for this account.",
         )
 
+    plaintext_secret = decrypt_totp_secret(user.totp_secret)
     ok, counter = totp_service.verify_totp(
-        user.totp_secret,
+        plaintext_secret,
         payload.code,
         user.totp_last_used_counter,
     )

@@ -4,7 +4,7 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.core.config import settings
-
+from cryptography.fernet import Fernet, InvalidToken
 
 # bcrypt is the only supported password hashing scheme.
 password_context = CryptContext(
@@ -78,3 +78,19 @@ def create_scoped_token(
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
+    
+def encrypt_totp_secret(plaintext: str) -> str:
+    key = settings.TOTP_ENCRYPTION_KEY
+    f = Fernet(key.encode() if isinstance(key, str) else key)
+    return f.encrypt(plaintext.encode("utf-8")).decode("ascii")
+
+
+def decrypt_totp_secret(ciphertext: str) -> str:
+    key = settings.TOTP_ENCRYPTION_KEY
+    f = Fernet(key.encode() if isinstance(key, str) else key)
+    try:
+        return f.decrypt(ciphertext.encode("ascii")).decode("utf-8")
+    except InvalidToken:
+        # Backward compat: if the value is still plaintext
+        # (pre-encryption enrollment), return as-is.
+        return ciphertext
