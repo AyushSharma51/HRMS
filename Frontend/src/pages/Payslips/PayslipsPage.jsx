@@ -1,21 +1,29 @@
+
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
-import { Eye, FileText, Receipt, Search, Wallet, WalletCards } from "lucide-react";
+import {
+  Eye,
+  FileText,
+  Receipt,
+  Search,
+  Wallet,
+  WalletCards,
+} from "lucide-react";
 
 import { useAuth } from "../../components/auth/AuthContext";
-import {
-  getDesignations,
-  getEmployeePayroll,
-  getEmployees,
-  getPayrolls,
-} from "../../api/records";
+import { payrollApi } from "../../api/modules/payroll.api";
+import { employeeApi } from "../../api/modules/employee.api";
+import { designationApi } from "../../api/modules/designation.api";
 import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Metric, PageHead, Person, TableScroll } from "../../components/UI/UI";
 import { formatINR, monthName } from "../../utils/format";
 import { ICON } from "../../utils/icons";
 import "./PayslipsPage.css";
 
-const periodKey = (r) => `${r.year}-${String(r.month).padStart(2, "0")}`;
+const periodKey = (r) =>
+  `${r.year}-${String(r.month).padStart(2, "0")}`;
+
 const sum = (rows, pick) =>
   rows.reduce((total, r) => total + Number(pick(r) || 0), 0);
 
@@ -35,91 +43,125 @@ function toList(payload, key) {
 export default function PayslipsPage() {
   const navigate = useNavigate();
   const onHome = () => navigate("/");
+
   const { user } = useAuth();
   const outlet = useOutletContext() || {};
+
   const currentRole = outlet.currentRole || user?.role || "employee";
   const isEmployeeView = currentRole === "employee";
+  const employeeId = user?.employee_id;
 
-  const [records, setRecords] = useState([]);
-  const [employees, setEmployees] = useState([]);
-  const [designations, setDesignations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState("");
   const [open, setOpen] = useState(null);
 
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError("");
+  // Payroll records
+  const payrollQuery = useQuery({
+    queryKey: isEmployeeView
+      ? ["payroll", "employee", employeeId]
+      : ["payroll", "all"],
+    queryFn: async () => {
+      const data = isEmployeeView
+        ? await payrollApi.getEmployeePayroll(employeeId)
+        : await payrollApi.getPayrolls();
 
-    const payrollPromise =
-      isEmployeeView
-        ? getEmployeePayroll(user?.employee_id)
-        : getPayrolls();
+      return toRecords(data);
+    },
+    enabled: !isEmployeeView || Boolean(employeeId),
+    staleTime: 2 * 60 * 1000,
+  });
 
-    const employeesPromise = isEmployeeView
-      ? Promise.resolve([])
-      : getEmployees().catch(() => []);
+  // Employee directory: HR/Admin only
+  const employeesQuery = useQuery({
+    queryKey: ["employees", "directory", 1],
+    queryFn: async () => {
+      try {
+        const data = await employeeApi.getEmployees(1);
+        return toList(data, "employees");
+      } catch {
+        return [];
+      }
+    },
+    enabled: !isEmployeeView,
+    staleTime: 2 * 60 * 1000,
+  });
 
-    const designationsPromise = getDesignations().catch(() => []);
+  // Designations
+  const designationsQuery = useQuery({
+    queryKey: ["designations", 1],
+    queryFn: async () => {
+      try {
+        const data = await designationApi.getDesignations(1);
+        return toList(data, "designations");
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 15 * 60 * 1000,
+  });
 
-    Promise.all([payrollPromise, employeesPromise, designationsPromise])
-      .then(([pay, emps, desigs]) => {
-        if (!alive) return;
-        setRecords(toRecords(pay));
-        setEmployees(toList(emps, "employees"));
-        setDesignations(toList(desigs, "designations"));
-      })
-      .catch((e) => {
-        if (alive) setError(e?.message || "Failed to load payroll records.");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+  const records = payrollQuery.data || [];
+  const employees = employeesQuery.data || [];
+  const designations = designationsQuery.data || [];
 
-    return () => {
-      alive = false;
-    };
-  }, [isEmployeeView, user?.employee_id]);
+  const loading =
+    payrollQuery.isLoading ||
+    employeesQuery.isLoading ||
+    designationsQuery.isLoading;
 
+  const missingEmployeeId = isEmployeeView && !employeeId;
+
+  const error = payrollQuery.error;
+
+  // Lookup maps
   const employeeById = useMemo(
     () => Object.fromEntries(employees.map((e) => [e.id, e])),
     [employees]
   );
+
   const designationById = useMemo(
     () => Object.fromEntries(designations.map((d) => [d.id, d.title])),
     [designations]
   );
 
+  // Available payroll periods
   const periods = useMemo(
     () => [...new Set(records.map(periodKey))].sort().reverse(),
     [records]
   );
+
   const activePeriod = period || periods[0] || "all";
 
   const nameOf = (r) => {
     if (r.employee_name) return r.employee_name;
-    const e = employeeById[r.employee_id];
-    if (e) return `${e.first_name} ${e.last_name || ""}`.trim();
+
+    const employee = employeeById[r.employee_id];
+
+    if (employee) {
+      return `${employee.first_name} ${employee.last_name || ""}`.trim();
+    }
+
     return `Employee #${r.employee_id ?? "—"}`;
   };
 
   const inPeriod = records.filter(
     (r) => activePeriod === "all" || periodKey(r) === activePeriod
   );
+
   const q = query.trim().toLowerCase();
+
   const rows = inPeriod
     .filter((r) => {
       if (!q) return true;
-      const e = employeeById[r.employee_id];
+
+      const employee = employeeById[r.employee_id];
+
       return [
         nameOf(r),
         r.employee_code,
-        e?.employee_code,
+        employee?.employee_code,
         r.designation,
-        designationById[e?.designation_id],
+        designationById[employee?.designation_id],
       ]
         .filter(Boolean)
         .join(" ")
@@ -134,8 +176,9 @@ export default function PayslipsPage() {
 
   const periodLabel = (key) => {
     if (key === "all") return "All periods";
-    const [y, m] = key.split("-");
-    return `${monthName(m)} ${y}`;
+
+    const [year, month] = key.split("-");
+    return `${monthName(month)} ${year}`;
   };
 
   const openEmployee = open ? employeeById[open.employee_id] : null;
@@ -148,11 +191,18 @@ export default function PayslipsPage() {
         onHome={onHome}
       />
 
-      {loading ? (
-        <div className="card state">Loading payroll records...</div>
+      {missingEmployeeId ? (
+        <div className="card state error" role="status">
+          Your employee profile is not linked to this account.
+          Please contact HR.
+        </div>
+      ) : loading ? (
+        <div className="card state">
+          Loading payroll records...
+        </div>
       ) : error ? (
         <div className="card state error" role="status">
-          {error}
+          {error.message || "Failed to load payroll records."}
         </div>
       ) : (
         <>
@@ -162,18 +212,21 @@ export default function PayslipsPage() {
               value={formatINR(sum(inPeriod, (r) => r.total_net_payable))}
               icon={Wallet}
             />
+
             <Metric
               label="Payslips"
               value={inPeriod.length}
               icon={FileText}
               tone={1}
             />
+
             <Metric
               label="Gross earnings"
               value={formatINR(sum(inPeriod, (r) => r.gross_earnings))}
               icon={WalletCards}
               tone={2}
             />
+
             <Metric
               label="Total deductions"
               value={formatINR(sum(inPeriod, (r) => r.total_deductions))}
@@ -185,9 +238,11 @@ export default function PayslipsPage() {
           <section className="card pay-table">
             <div className="toolbar">
               <h2>{periodLabel(activePeriod)}</h2>
+
               {!isEmployeeView && (
                 <div className="search-field">
                   <Search {...ICON} size={16} />
+
                   <input
                     aria-label="Search payslips"
                     placeholder="Find employee, code or role"
@@ -196,6 +251,7 @@ export default function PayslipsPage() {
                   />
                 </div>
               )}
+
               <select
                 aria-label="Pay period"
                 value={activePeriod}
@@ -206,6 +262,7 @@ export default function PayslipsPage() {
                     {periodLabel(key)}
                   </option>
                 ))}
+
                 <option value="all">All periods</option>
               </select>
             </div>
@@ -226,30 +283,54 @@ export default function PayslipsPage() {
                       <th className="num">Payslip</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {rows.map((r) => {
-                      const e = employeeById[r.employee_id];
-                      const code = r.employee_code || e?.employee_code;
+                      const employee = employeeById[r.employee_id];
+                      const code = r.employee_code || employee?.employee_code;
+
                       const roleTitle =
-                        r.designation || designationById[e?.designation_id];
+                        r.designation ||
+                        designationById[employee?.designation_id];
+
                       return (
                         <tr key={r.id}>
                           <td>
                             <Person
                               name={nameOf(r)}
-                              detail={[code, roleTitle].filter(Boolean).join(" · ")}
+                              detail={[code, roleTitle]
+                                .filter(Boolean)
+                                .join(" · ")}
                               seed={r.employee_id ?? r.id}
                             />
                           </td>
+
                           <td>{periodLabel(periodKey(r))}</td>
-                          <td className="num">{formatINR(r.basic)}</td>
-                          <td className="num">{formatINR(r.gross_earnings)}</td>
-                          <td className="num">{formatINR(r.provident_fund)}</td>
-                          <td className="num">{formatINR(r.employee_esi)}</td>
-                          <td className="num">{formatINR(r.total_deductions)}</td>
+
+                          <td className="num">
+                            {formatINR(r.basic)}
+                          </td>
+
+                          <td className="num">
+                            {formatINR(r.gross_earnings)}
+                          </td>
+
+                          <td className="num">
+                            {formatINR(r.provident_fund)}
+                          </td>
+
+                          <td className="num">
+                            {formatINR(r.employee_esi)}
+                          </td>
+
+                          <td className="num">
+                            {formatINR(r.total_deductions)}
+                          </td>
+
                           <td className="num">
                             <b>{formatINR(r.total_net_payable)}</b>
                           </td>
+
                           <td className="num">
                             <button
                               type="button"
@@ -282,7 +363,8 @@ export default function PayslipsPage() {
           record={open}
           employee={openEmployee}
           designation={
-            open.designation || designationById[openEmployee?.designation_id]
+            open.designation ||
+            designationById[openEmployee?.designation_id]
           }
           onClose={() => setOpen(null)}
         />

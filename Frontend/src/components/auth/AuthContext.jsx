@@ -1,3 +1,6 @@
+
+import { queryClient } from "../../api/queryClient";
+
 import {
   createContext,
   useCallback,
@@ -13,10 +16,189 @@ import {
   getToken,
 } from "../../api/auth";
 
+import { employeeApi } from "../../api/modules/employee.api";
+import { designationApi } from "../../api/modules/designation.api";
+import { payrollApi } from "../../api/modules/payroll.api";
+import { attendanceApi } from "../../api/modules/attendance.api";
+import { noticeApi } from "../../api/modules/notice.api";
+
+import { holidaysQueryOptions } from "../../hooks/useHolidays";
+
 const AuthContext = createContext(null);
 
-// FastAPI /auth/me returns the user object directly.
 const toUser = (data) => data?.user ?? data ?? null;
+
+function toList(payload, key) {
+  if (Array.isArray(payload)) return payload;
+  if (key && Array.isArray(payload?.[key])) return payload[key];
+  if (Array.isArray(payload?.items)) return payload.items;
+  return [];
+}
+
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function getCurrentWeekRange() {
+  const today = new Date();
+  const start = new Date(today);
+  const end = new Date(today);
+
+  const day = (today.getDay() + 6) % 7;
+
+  start.setDate(today.getDate() - day);
+  end.setDate(start.getDate() + 6);
+
+  return {
+    from: localDateString(start),
+    to: localDateString(end),
+  };
+}
+
+// Must match the default query parameters used by Notices.jsx.
+const DEFAULT_NOTICE_PARAMS = {
+  page: 1,
+  page_size: 10,
+  search: "",
+  category: "all",
+  audience_type: "all",
+  sort_by: "created_at",
+  sort_order: "desc",
+};
+
+// Preload frequently used data after authentication.
+// Query keys must match the keys used by the respective pages.
+function preloadUserData(authenticatedUser) {
+  if (!authenticatedUser) return;
+
+  const employeeId = authenticatedUser.employee_id;
+  const role = String(authenticatedUser.role || "").toLowerCase();
+
+  const isHrOrAdmin = ["hr", "admin"].includes(role);
+
+  const tasks = [];
+
+  // Holidays are shared by all authenticated roles.
+  tasks.push(
+    queryClient.prefetchQuery(holidaysQueryOptions())
+  );
+
+  // Notices are also shared by all authenticated roles.
+  tasks.push(
+    queryClient.prefetchQuery({
+      queryKey: ["notices", DEFAULT_NOTICE_PARAMS],
+      queryFn: () => noticeApi.getNotices(DEFAULT_NOTICE_PARAMS),
+      staleTime: 60 * 1000,
+    })
+  );
+
+  if (employeeId) {
+    // Own employee profile.
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: ["employees", "detail", employeeId],
+        queryFn: () => employeeApi.getEmployee(employeeId),
+        staleTime: 5 * 60 * 1000,
+      })
+    );
+
+    // Own payroll.
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: ["payroll", "employee", employeeId],
+        queryFn: async () =>
+          toList(
+            await payrollApi.getEmployeePayroll(employeeId),
+            "payslips"
+          ),
+        staleTime: 2 * 60 * 1000,
+      })
+    );
+
+    // Current week's attendance.
+    const range = getCurrentWeekRange();
+
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: [
+          "attendance",
+          "history",
+          employeeId,
+          range.from,
+          range.to,
+        ],
+        queryFn: async () =>
+          toList(
+            await attendanceApi.getMyRecords(range.from, range.to)
+          ),
+        staleTime: 60 * 1000,
+      })
+    );
+
+    // Current month's attendance summary.
+    const today = new Date();
+
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: [
+          "attendance",
+          "summary",
+          employeeId,
+          today.getFullYear(),
+          today.getMonth() + 1,
+        ],
+        queryFn: () =>
+          attendanceApi.getMySummary(
+            today.getMonth() + 1,
+            today.getFullYear()
+          ),
+        staleTime: 2 * 60 * 1000,
+      })
+    );
+  }
+
+  if (isHrOrAdmin) {
+    // Shared employee directory.
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: ["employees", "directory", 1],
+        queryFn: async () =>
+          toList(await employeeApi.getEmployees(1), "employees"),
+        staleTime: 2 * 60 * 1000,
+      })
+    );
+
+    // Shared designations.
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: ["designations", 1],
+        queryFn: async () =>
+          toList(
+            await designationApi.getDesignations(1),
+            "designations"
+          ),
+        staleTime: 15 * 60 * 1000,
+      })
+    );
+
+    // HR/Admin payroll records.
+    tasks.push(
+      queryClient.prefetchQuery({
+        queryKey: ["payroll", "all"],
+        queryFn: async () =>
+          toList(await payrollApi.getPayrolls()),
+        staleTime: 2 * 60 * 1000,
+      })
+    );
+  }
+
+  // Background requests must never block login.
+  Promise.allSettled(tasks);
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -45,6 +227,7 @@ export function AuthProvider({ children }) {
             setUser(null);
           } else {
             setUser(authenticatedUser);
+            preloadUserData(authenticatedUser);
           }
         }
       } catch (error) {
@@ -52,8 +235,10 @@ export function AuthProvider({ children }) {
 
         if (status === 401 || status === 403) {
           clearToken();
+
           if (!cancelled) {
             setUser(null);
+            queryClient.clear();
           }
         }
       } finally {
@@ -72,13 +257,12 @@ export function AuthProvider({ children }) {
 
   // Authenticate using the FastAPI backend.
   const login = useCallback(async (email, password) => {
+    queryClient.clear();
     setIsLoading(true);
 
     try {
-      // Login stores the JWT in localStorage.
       await authApi.login({ email, password });
 
-      // Verify the token and retrieve the authenticated user.
       const data = await authApi.getSession();
       const authenticatedUser = toUser(data);
 
@@ -88,10 +272,14 @@ export function AuthProvider({ children }) {
 
       setUser(authenticatedUser);
 
+      // Start background data preloading.
+      preloadUserData(authenticatedUser);
+
       return authenticatedUser;
     } catch (error) {
       clearToken();
       setUser(null);
+      queryClient.clear();
       throw error;
     } finally {
       setIsLoading(false);
@@ -105,10 +293,10 @@ export function AuthProvider({ children }) {
     } finally {
       clearToken();
       setUser(null);
+      queryClient.clear();
     }
   }, []);
 
-    
   const value = useMemo(
     () => ({
       user,
@@ -127,7 +315,6 @@ export function AuthProvider({ children }) {
   );
 }
 
-// Custom hook for accessing authentication throughout the application.
 export function useAuth() {
   const context = useContext(AuthContext);
 
