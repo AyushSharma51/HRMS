@@ -1,77 +1,103 @@
-import { useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import { useAuth } from "../components/auth/AuthContext";
-import { INITIAL_EMPLOYEES } from "../data/employeesData";
 import useHolidays from "../hooks/useHolidays";
+import { employeeApi } from "../api/modules/employee.api";
 import "./RootLayout.css";
 
-import { getEmployee, getEmployees } from "../api/records";
+const COMPANY_ID = 1;
+const EMPLOYEES_QUERY_KEY = ["employees", "directory", COMPANY_ID];
 
-// Signed-in app shell: fixed rail on desktop, drawer with overlay at <= 1023px.
-// Shared page state is passed to routed pages through the Outlet context.
 export default function RootLayout() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+
   const [theme, setTheme] = useState("light");
   const [navOpen, setNavOpen] = useState(false);
-  const [employees, setEmployees] = useState([]);
-  const currentRole = user?.role || "employee";
-  const [employeeProfile, setEmployeeProfile] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getEmployees()
-      .then((rows) => {
-        if (!cancelled) {
-          setEmployees(
-            Array.isArray(rows) ? rows : Array.isArray(rows?.items) ? rows.items : []
-          );
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to load employees directory:", error);
-        if (!cancelled) {
-          setEmployees(INITIAL_EMPLOYEES);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (!user?.employee_id) {
-      setEmployeeProfile(null);
-      return;
-    }
-
-    getEmployee(user.employee_id)
-      .then((data) => {
-        if (!cancelled) {
-          setEmployeeProfile(data);
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to load employee profile:", error);
-        if (!cancelled) {
-          setEmployeeProfile(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.employee_id]);
-
-  // Selected attendance chart range (shared by Home and Attendance)
   const [range, setRange] = useState("6 month");
-  const { holidays, setHolidays, loadingHolidays, holidayError } = useHolidays();
+
+  const currentRole = user?.role || "employee";
+  const isHrOrAdmin = ["hr", "admin"].includes(
+    String(currentRole).toLowerCase()
+  );
+
+  // Only HR/Admin need the complete employee directory.
+  const employeesQuery = useQuery({
+    queryKey: EMPLOYEES_QUERY_KEY,
+    queryFn: async () => {
+      const rows = await employeeApi.getEmployees(COMPANY_ID);
+
+      return Array.isArray(rows)
+        ? rows
+        : Array.isArray(rows?.items)
+          ? rows.items
+          : [];
+    },
+    enabled: isHrOrAdmin,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  // Fetch the signed-in user's own employee profile.
+  const employeeProfileQuery = useQuery({
+    queryKey: ["employees", "detail", user?.employee_id],
+    queryFn: () => employeeApi.getEmployee(user.employee_id),
+    enabled: Boolean(user?.employee_id),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const employees = employeesQuery.data ?? [];
+  const employeeProfile = employeeProfileQuery.data ?? null;
+
+  // Keep the existing setter interface for pages using Outlet context.
+  // Updates now go directly into the shared React Query cache.
+  const setEmployees = useCallback(
+    (nextEmployees) => {
+      queryClient.setQueryData(EMPLOYEES_QUERY_KEY, (currentEmployees) => {
+        return typeof nextEmployees === "function"
+          ? nextEmployees(currentEmployees ?? [])
+          : nextEmployees;
+      });
+    },
+    [queryClient]
+  );
+
+  const activeUser = useMemo(() => {
+    const profileName = [
+      employeeProfile?.first_name,
+      employeeProfile?.last_name,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const userName =
+      [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+
+    return {
+      ...(employeeProfile || {}),
+      fullName:
+        profileName ||
+        user?.full_name ||
+        user?.name ||
+        userName ||
+        user?.email ||
+        "Loading profile...",
+      id:
+        employeeProfile?.id ??
+        user?.employee_id ??
+        user?.id ??
+        "—",
+      role: currentRole,
+    };
+  }, [employeeProfile, user, currentRole]);
+
+  const { holidays, setHolidays, loadingHolidays, holidayError } =
+    useHolidays();
+
   const { pathname } = useLocation();
 
   // Start each page at the top.
@@ -79,43 +105,38 @@ export default function RootLayout() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  const activeUser = useMemo(() => {
-    const demoUser = employees[0] || INITIAL_EMPLOYEES[0];
-
-    const fullName = employeeProfile
-      ? `${employeeProfile.first_name} ${employeeProfile.last_name}`.trim()
-      : user?.email || "Loading profile...";
-
-    return {
-      ...demoUser,
-      fullName,
-      id: employeeProfile?.id || user?.employee_id || user?.id || "—",
-      role: currentRole,
-    };
-  }, [employees, employeeProfile, user, currentRole]);
-
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
   useEffect(() => {
     if (!navOpen) return undefined;
+
     function onKey(event) {
       if (event.key === "Escape") setNavOpen(false);
     }
+
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [navOpen]);
 
   return (
     <div className={`sf-ui shell${navOpen ? " nav-open" : ""}`}>
-      <div className="navmask" aria-hidden="true" onClick={() => setNavOpen(false)} />
+      <div
+        className="navmask"
+        aria-hidden="true"
+        onClick={() => setNavOpen(false)}
+      />
+
       <Sidebar
         onClose={() => setNavOpen(false)}
         theme={theme}
-        onToggleTheme={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
+        onToggleTheme={() =>
+          setTheme((value) => (value === "dark" ? "light" : "dark"))
+        }
         currentRole={currentRole}
       />
+
       <div className="frame">
         <Header
           onOpenMenu={() => setNavOpen(true)}
@@ -123,6 +144,7 @@ export default function RootLayout() {
           currentRole={currentRole}
           theme={theme}
         />
+
         <main className="content">
           <Outlet
             context={{
@@ -136,6 +158,8 @@ export default function RootLayout() {
               holidayError,
               range,
               setRange,
+              loadingEmployees: employeesQuery.isLoading,
+              employeeDirectoryError: employeesQuery.error,
             }}
           />
         </main>
