@@ -1,33 +1,32 @@
 
-[project]
+[tool.poetry]
 name = "backend"
 version = "0.1.0"
-[tool.poetry]
-package-mode = false
 description = ""
 authors = [
-    { name = "Ayush", email = "sharmaayush9118@gmail.com" }
+    "Ayush <sharmaayush9118@gmail.com>"
 ]
-requires-python = ">=3.14"
-dependencies = [
-    "fastapi (>=0.166.0,<0.167.0)",
-    "uvicorn[standard] (>=0.56.0,<0.57.0)",
-    "sqlalchemy (>=2.1.10,<3.0.0)",
-    "alembic (>=1.20.1,<2.0.0)",
-    "pydantic-settings (>=2.16.4,<3.0.0)",
-    "python-multipart (>=0.0.34,<0.0.35)",
-    "psycopg[binary] (>=3.3.10,<4.0.0)",
-    "python-jose[cryptography] (>=3.5.0,<4.0.0)",
-    "passlib[bcrypt] (>=1.9.6,<2.0.0)",
-    "redis (>=8.2.1,<9.0.0)",
-    "asyncpg (>=0.32.0,<0.33.0)",
-    "greenlet (>=3.5.6,<4.0.0)",
-    "httpx (>=0.28.1,<0.29.0)",
-    "pyotp (>=2.9.0,<3.0.0)",
-    "qrcode[pil] (>=8.0,<9.0)",
-    "jinja2 (>=3.1.6,<4.0.0)",
-    "pymupdf (>=2.3,<3.0)"
-]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.14"
+fastapi = ">=0.166.0,<0.167.0"
+uvicorn = { version = ">=0.56.0,<0.57.0", extras = ["standard"] }
+sqlalchemy = ">=2.1.10,<3.0.0"
+alembic = ">=1.20.1,<2.0.0"
+pydantic-settings = ">=2.16.4,<3.0.0"
+python-multipart = ">=0.0.34,<0.0.35"
+psycopg = { version = ">=3.3.10,<4.0.0", extras = ["binary"] }
+python-jose = { version = ">=3.5.0,<4.0.0", extras = ["cryptography"] }
+passlib = { version = ">=1.9.6,<2.0.0", extras = ["bcrypt"] }
+redis = ">=8.2.1,<9.0.0"
+asyncpg = ">=0.32.0,<0.33.0"
+greenlet = ">=3.5.6,<4.0.0"
+httpx = ">=0.28.1,<0.29.0"
+pyotp = ">=2.9.0,<3.0.0"
+qrcode = { version = ">=8.0,<9.0", extras = ["pil"] }
+jinja2 = ">=3.1.6,<4.0.0"
+pymupdf = ">=2.3,<3.0"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
