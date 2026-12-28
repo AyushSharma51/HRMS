@@ -23,16 +23,21 @@ from app.services.attendance_service import AttendanceNotFoundError
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
+
+# Endpoint to mark the attendance check-in of the currently logged-in user.
 @router.post("/check-in", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED)
 async def check_in(
-    work_mode: str = "office",
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    work_mode: str = "office",  # Specifies the work mode, defaulting to office.
+    db: AsyncSession = Depends(get_db),  # Provides the database session.
+    current_user: User = Depends(get_current_user),  # Gets the authenticated user.
 ):
     try:
+        # Calls the attendance service to process the user's check-in.
         return await attendance_service.check_in(db, current_user, work_mode)
     except ValueError as error:
+        # Raises a conflict error if the check-in cannot be completed.
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
 
 @router.post("/check-out", response_model=AttendanceResponse)
 async def check_out(
