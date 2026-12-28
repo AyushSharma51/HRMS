@@ -62,6 +62,9 @@ class Settings:
         "SUPABASE_STORAGE_BUCKET",
         "employee-photos",
     )
+    TOTP_ENCRYPTION_KEY: str | None = os.getenv(
+        "TOTP_ENCRYPTION_KEY"
+    )
 
     def __init__(self) -> None:
         if not self.DATABASE_URL:
