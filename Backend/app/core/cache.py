@@ -62,22 +62,22 @@ memory_cache = MemoryCache()
  
  
 async def get_cache(key: str):
-    try:
-        return await memory_cache.get(key)
-    except Exception:
-        logger.exception("Memory cache read failed.")
-        return None
+    value = await memory_cache.get(key)
+
+    if value is not None:
+        print(f"[CACHE HIT] {key}")
+    else:
+        print(f"[CACHE MISS] {key}")
+
+    return value
+
+
+async def set_cache(key: str, value, ttl: int = 300):
+    await memory_cache.set(key, value, ttl)
+    print(f"[CACHE SET] {key}")
  
  
-async def set_cache(
-    key: str,
-    value: Any,
-    ttl: int = 300,
-):
-    try:
-        await memory_cache.set(key, value, ttl)
-    except Exception:
-        logger.exception("Memory cache write failed.")
+
  
  
 async def delete_cache(key: str):

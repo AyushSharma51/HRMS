@@ -43,9 +43,4 @@ npm run dev
 ```
 
 ## Configuration
-
 Copy the provided `.env.example` files and set your database URL, secret key, and API origin. Do not commit `.env` files.
-
-## License
-
-All rights reserved.

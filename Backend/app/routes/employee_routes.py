@@ -5,9 +5,10 @@ from fastapi import (
     HTTPException,
     UploadFile,
     status,
+    Query
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from datetime import date
 from app.core.permissions import (
     Role,
     get_current_user,
@@ -27,6 +28,7 @@ from app.schemas.employee import (
 )
 from app.services import employee_service
 from app.services.storage_service import storage_service
+from app.schemas.employee import EmployeeListResponse
 
 
 router = APIRouter(
@@ -68,23 +70,52 @@ async def create_employee(
         ) from error
 
 
-@router.get("/", response_model=list[EmployeeResponse])
+
+@router.get("/", response_model=EmployeeListResponse)
 async def get_employees(
-    company_id: int | None = None,
+    company_id: int | None = Query(default=None, gt=0),
+    designation_id: int | None = Query(default=None, gt=0),
+    employment_status: str | None = None,
+    employment_type: str | None = None,
+    city: str | None = None,
+    state: str | None = None,
+    search: str | None = Query(default=None, max_length=100),
+    joining_from: date | None = None,
+    joining_to: date | None = None,
+    sort_by: str = "first_name",
+    sort_order: str = "asc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # Employees can only access their own record.
     if current_user.role == Role.EMPLOYEE.value:
         employee = await check_employee_access(
             db,
             current_user,
             current_user.employee_id,
         )
-        return [employee]
 
+        return {
+            "items": [
+                EmployeeResponse.model_validate(employee).model_dump(
+                    mode="json"
+                )
+            ] if page == 1 else [],
+            "total": 1,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": 1,
+            "has_next": False,
+            "has_previous": page > 1,
+        }
+
+    # HR can only access employees from their own company.
     if current_user.role == Role.HR.value:
         own_company_id = await get_user_company_id(
-            db, current_user
+            db,
+            current_user,
         )
 
         if own_company_id is None:
@@ -101,27 +132,66 @@ async def get_employees(
 
         company_id = own_company_id
 
-    return await employee_service.get_employees(
-        db,
-        current_user,
-        company_id,
-    )
+    try:
+        return await employee_service.get_employees(
+            db,
+            current_user,
+            company_id=company_id,
+            designation_id=designation_id,
+            employment_status=employment_status,
+            employment_type=employment_type,
+            city=city,
+            state=state,
+            search=search,
+            joining_from=joining_from,
+            joining_to=joining_to,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            page=page,
+            page_size=page_size,
+        )
+
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(error),
+        ) from error
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
 
 
 @router.get(
     "/deleted",
-    response_model=list[EmployeeResponse],
+    response_model=EmployeeListResponse,
 )
 async def get_deleted_employees(
-    company_id: int | None = None,
+    company_id: int | None = Query(default=None, gt=0),
+    designation_id: int | None = Query(default=None, gt=0),
+    employment_status: str | None = None,
+    employment_type: str | None = None,
+    city: str | None = None,
+    state: str | None = None,
+    search: str | None = Query(default=None, max_length=100),
+    joining_from: date | None = None,
+    joining_to: date | None = None,
+    sort_by: str = "first_name",
+    sort_order: str = "asc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(
         require_roles(Role.ADMIN, Role.HR)
     ),
 ):
+    # HR can only access deleted employees from their company.
     if current_user.role == Role.HR.value:
         own_company_id = await get_user_company_id(
-            db, current_user
+            db,
+            current_user,
         )
 
         if own_company_id is None:
@@ -138,11 +208,37 @@ async def get_deleted_employees(
 
         company_id = own_company_id
 
-    return await employee_service.get_deleted_employees(
-        db,
-        current_user,
-        company_id,
-    )
+    try:
+        return await employee_service.get_deleted_employees(
+            db,
+            current_user,
+            company_id=company_id,
+            designation_id=designation_id,
+            employment_status=employment_status,
+            employment_type=employment_type,
+            city=city,
+            state=state,
+            search=search,
+            joining_from=joining_from,
+            joining_to=joining_to,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            page=page,
+            page_size=page_size,
+        )
+
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(error),
+        ) from error
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
+
 
 
 @router.get("/{employee_id}", response_model=EmployeeResponse)
