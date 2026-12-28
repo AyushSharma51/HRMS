@@ -170,6 +170,38 @@ function toRow(emp, designations = []) {
   };
 }
 
+function getPhotoUrl(response) {
+  return typeof response === "string"
+    ? response
+    : response?.photo_url ||
+        response?.signed_url ||
+        response?.url ||
+        response?.data?.photo_url ||
+        response?.data?.signed_url ||
+        response?.data?.url ||
+        "";
+}
+
+// Loads and caches each employee's signed photo URL independently.
+function EmployeeDirectoryPerson({ employee, detail }) {
+  const photoQuery = useQuery({
+    queryKey: ["employees", "photo", employee.apiId],
+    queryFn: () => employeeApi.getEmployeePhoto(employee.apiId),
+    enabled: employee.apiId != null && Boolean(employee.profilePhotoPath),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  return (
+    <Person
+      name={employee.fullName}
+      detail={detail}
+      seed={employee.id}
+      photo={getPhotoUrl(photoQuery.data)}
+    />
+  );
+}
+
 export default function EmployeesPage() {
   const { currentRole, activeUser } = useOutletContext();
 
@@ -906,10 +938,9 @@ export default function EmployeesPage() {
                 return (
                   <article className="card emp-card" key={emp.id}>
                     <div className="emp-card-top">
-                      <Person
-                        name={emp.fullName}
+                      <EmployeeDirectoryPerson
+                        employee={emp}
                         detail={emp.jobTitle || emp.email}
-                        seed={emp.id}
                       />
 
                       <span className="emp-code">{emp.id}</span>
@@ -1010,10 +1041,9 @@ export default function EmployeesPage() {
                           </td>
 
                           <td>
-                            <Person
-                              name={emp.fullName}
+                            <EmployeeDirectoryPerson
+                              employee={emp}
                               detail={emp.email}
-                              seed={emp.id}
                             />
                           </td>
 
