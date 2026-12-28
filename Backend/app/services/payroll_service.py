@@ -1,8 +1,13 @@
+# Payroll service: salary calculation, permissions, caching and payroll records.
+
+# Decimal avoids floating point errors in money calculations.
 from decimal import Decimal, ROUND_HALF_UP
 
+# HTTP errors and the async database session.
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Model, schemas, repository, cache helpers, roles and access control.
 from app.models.payroll import Payroll
 from app.schemas.payroll import EmployeePayrollResponse, PayrollCreate, PayrollResponse, PayrollUpdate
 from app.repositories import payroll_repository as payroll_repo
@@ -18,9 +23,11 @@ from app.core.permissions import Role
 from app.core.access_control import check_employee_access
 
 
+# Reusable money constants.
 ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
 
+# Builds a unique cache key from the user and the filters.
 def payroll_cache_key(
     operation: str,
     current_user,
@@ -61,6 +68,7 @@ def number_to_words(number: int) -> str:
     if number < 0:
         raise ValueError("Number cannot be negative.")
 
+    # Word lists: a tens entry's index is its tens digit.
     ones = [
         "", "One", "Two", "Three", "Four", "Five", "Six",
         "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
@@ -73,6 +81,7 @@ def number_to_words(number: int) -> str:
         "Sixty", "Seventy", "Eighty", "Ninety",
     ]
 
+    # Recursive helper that converts one part of the number.
     def convert(n: int) -> str:
         if n == 0:
             return ""
@@ -92,6 +101,7 @@ def number_to_words(number: int) -> str:
                 + (" " + convert(n % 100) if n % 100 else "")
             )
 
+        # Indian grouping: crore, lakh, thousand.
         for divisor, label in [
             (10_000_000, "Crore"),
             (100_000, "Lakh"),
@@ -120,6 +130,7 @@ def amount_in_words(amount: Decimal) -> str:
     if amount < ZERO:
         raise ValueError("Amount cannot be negative.")
 
+    # Split the amount into rupees and paise.
     rupees = int(amount)
     paise = int((amount - Decimal(rupees)) * 100)
 
@@ -147,6 +158,7 @@ def calculate_payroll_totals(
 ) -> dict:
     """Calculate payroll earnings, deductions and net payable."""
 
+    # Round every input to two decimal places.
     values = {
         "basic": money(basic),
         "house_rent_allowance": money(house_rent_allowance),
@@ -161,6 +173,7 @@ def calculate_payroll_totals(
         "employer_esi": money(employer_esi),
     }
 
+    # No component may be negative.
     for field, value in values.items():
         if value < ZERO:
             raise HTTPException(
@@ -168,12 +181,14 @@ def calculate_payroll_totals(
                 detail=f"{field.replace('_', ' ').title()} cannot be negative.",
             )
 
+    # Gross earnings = basic + HRA + special allowance.
     gross_earnings = money(
         values["basic"]
         + values["house_rent_allowance"]
         + values["special_allowance"]
     )
 
+    # Deductions: tax, PF, ESI, professional tax and others.
     total_deductions = money(
         values["income_tax"]
         + values["provident_fund"]
@@ -190,6 +205,7 @@ def calculate_payroll_totals(
             detail="Total deductions cannot exceed gross earnings.",
         )
 
+    # Reimbursements are added after deductions.
     total_net_payable = money(
         total_net_pay + values["reimbursements"]
     )
@@ -212,6 +228,7 @@ async def create_payroll(
 ) -> Payroll:
     """Create payroll for an employee. Admin and HR only."""
 
+    # Only Admin and HR may create payroll.
     if current_user.role not in {Role.ADMIN.value, Role.HR.value}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -235,6 +252,7 @@ async def create_payroll(
         payroll_data.employee_id,
     )
 
+    # One payroll per employee per month.
     existing = await payroll_repo.get_existing_employee_payroll(
         db,
         payroll_data.employee_id,
@@ -254,6 +272,7 @@ async def create_payroll(
             detail="LOP days cannot exceed paid days.",
         )
 
+    # Company and designation details come from the employee.
     company = employee.company
     designation = employee.designation
 
@@ -273,6 +292,7 @@ async def create_payroll(
         if part and part.strip()
     )
 
+    # These details must exist before a payslip can be created.
     required_fields = {
         "Company name": company.name,
         "Company address": company.address,
@@ -301,6 +321,7 @@ async def create_payroll(
             ),
         )
 
+    # Calculate earnings, deductions and net payable.
     totals = calculate_payroll_totals(
         basic=payroll_data.basic,
         house_rent_allowance=payroll_data.house_rent_allowance,
@@ -318,6 +339,7 @@ async def create_payroll(
     payroll = Payroll(
         employee_id=employee.id,
 
+        # Snapshots keep old payslips unchanged if employee or company details change.
         # Company snapshot
         company_name=company.name,
         company_address=company.address,
@@ -350,6 +372,7 @@ async def create_payroll(
     payroll,
 )
 
+    # Cached payroll data is now out of date.
     await delete_cache_pattern("payroll:*")
 
     return created_payroll
@@ -376,6 +399,7 @@ async def get_payroll_records(
 ) -> dict:
     """Retrieve payroll records according to the user's role."""
 
+    # Validate filters here too, not only in the route.
     if page < 1 or not 1 <= page_size <= 100:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -418,6 +442,7 @@ async def get_payroll_records(
             detail="To year must be at least 2000.",
         )
 
+    # A period range needs all four values.
     range_values = [
         from_month,
         from_year,
@@ -457,6 +482,7 @@ async def get_payroll_records(
             detail="Net payable filters cannot be negative.",
         )
 
+    # Apply the role-based scope: company for HR, own records for employees.
     # Initialize filters to prevent unbound variables.
     company_id = None
     filtered_employee_id = employee_id
@@ -524,6 +550,7 @@ async def get_payroll_records(
     if cached_result is not None:
         return cached_result
 
+    # Not cached: load from the database.
     records, total = await payroll_repo.get_payroll_records(
         db,
         employee_id=filtered_employee_id,
@@ -543,6 +570,7 @@ async def get_payroll_records(
         page_size=page_size,
     )
 
+    # Round up so a partly filled last page is counted.
     total_pages = (total + page_size - 1) // page_size
 
     result = {
@@ -603,6 +631,7 @@ async def get_employee_payroll(
         employee_id,
     )
 
+    # Uses the employee schema for every role.
     result = [
         EmployeePayrollResponse.model_validate(record).model_dump(
             mode="json"
@@ -655,6 +684,7 @@ async def update_payroll(
             detail="You are not authorized to update payroll.",
         )
 
+    # Loads the record and checks access to its employee.
     payroll = await get_payroll(
         db,
         payroll_id,
@@ -669,6 +699,7 @@ async def update_payroll(
             detail="No fields provided for update.",
         )
 
+    # Use new values where sent, otherwise keep the stored ones.
     paid_days = update_data.get("paid_days", payroll.paid_days)
     lop_days = update_data.get("lop_days", payroll.lop_days)
 
@@ -679,6 +710,7 @@ async def update_payroll(
         )
 
 
+    # Combine stored and new amounts so totals can be recalculated.
     values = {
         "basic": update_data.get("basic", payroll.basic),
 
@@ -736,6 +768,7 @@ async def update_payroll(
     totals = calculate_payroll_totals(**values)
 
 
+    # Save the changes, undoing them if anything fails.
     try:
         for field in ("pay_date", "paid_days", "lop_days"):
             if field in update_data:
