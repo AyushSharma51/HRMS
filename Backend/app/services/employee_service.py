@@ -1,21 +1,28 @@
+# Employee service: business rules and permission checks for employees and photos.
+
+# select builds queries; AsyncSession runs them.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Roles and access control helpers.
 from app.core.permissions import Role
 from app.core.access_control import (
     check_company_access,
     check_employee_access,
     get_user_company_id,
 )
+# Models, repository, request schemas and file storage.
 from app.models import Company, Designation, Employee
 from app.models.user import User
 from app.repositories import employee_repository
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 from app.services.storage_service import storage_service
 
+# Used to round the page count up.
 from math import ceil
 
 
+# Builds the next employee code: company code + number padded to at least 3 digits.
 async def generate_employee_code(
     db: AsyncSession,
     company_code: str,
@@ -25,6 +32,7 @@ async def generate_employee_code(
         db, company_id
     )
 
+    # Numbers already used with this company code.
     existing_numbers = []
 
     for employee in employees:
@@ -34,16 +42,19 @@ async def generate_employee_code(
             if suffix.isdigit():
                 existing_numbers.append(int(suffix))
 
+    # Highest used number + 1, or 1 if none exist.
     next_number = max(existing_numbers, default=0) + 1
 
     return f"{company_code}{next_number:03d}"
 
 
+# Creates an employee after validating company, designation and manager.
 async def create_employee(
     db: AsyncSession,
     employee_data: EmployeeCreate,
     current_user: User,
 ):
+    # The user must have access to the target company.
     await check_company_access(
         db, current_user, employee_data.company_id
     )
@@ -58,6 +69,7 @@ async def create_employee(
     if company is None:
         raise ValueError("Company not found.")
 
+    # The designation, if given, must belong to this company.
     if employee_data.designation_id is not None:
         designation_result = await db.execute(
             select(Designation).where(
@@ -74,6 +86,7 @@ async def create_employee(
                 "Designation does not belong to this company."
             )
 
+    # The reporting manager, if given, must belong to this company.
     if employee_data.reporting_manager_id is not None:
         manager = await employee_repository.get_employee_by_id(
             db, employee_data.reporting_manager_id
@@ -89,6 +102,7 @@ async def create_employee(
 
     data = employee_data.model_dump()
 
+    # The employee code is generated, not taken from the client.
     data["employee_code"] = await generate_employee_code(
         db,
         company.code,
@@ -99,6 +113,7 @@ async def create_employee(
 
 
 
+# Returns a paginated list of non-deleted employees based on the user's role.
 async def get_employees(
     db: AsyncSession,
     current_user: User,
@@ -154,6 +169,7 @@ async def get_employees(
             page_size=page_size,
         )
 
+    # Round up so a partly filled last page is counted.
     total_pages = ceil(total / page_size) if page_size > 0 else 0
 
     return {
@@ -168,6 +184,7 @@ async def get_employees(
 
 
 
+# Returns one employee; the access check also loads it.
 async def get_employee(
     db: AsyncSession,
     employee_id: int,
@@ -178,6 +195,7 @@ async def get_employee(
     )
 
 
+# Updates only the fields sent in the request.
 async def update_employee(
     db: AsyncSession,
     employee_id: int,
@@ -193,6 +211,7 @@ async def update_employee(
     if not update_data:
         raise ValueError("No update fields provided.")
 
+    # Values the employee will have after the update.
     new_company_id = update_data.get(
         "company_id",
         employee.company_id,
@@ -210,6 +229,7 @@ async def update_employee(
     if company is None:
         raise ValueError("Company not found.")
 
+    # Re-check the designation against the resulting company.
     designation_id = update_data.get(
         "designation_id",
         employee.designation_id,
@@ -231,6 +251,7 @@ async def update_employee(
                 "Designation does not belong to this company."
             )
 
+    # Re-check the reporting manager against the resulting company.
     manager_id = update_data.get(
         "reporting_manager_id",
         employee.reporting_manager_id,
@@ -259,6 +280,7 @@ async def update_employee(
     )
 
 
+# Soft deletes an employee.
 async def delete_employee(
     db: AsyncSession,
     employee_id: int,
@@ -273,6 +295,7 @@ async def delete_employee(
     )
 
 
+# Returns deleted employees; HR is limited to their own company.
 async def get_deleted_employees(
     db: AsyncSession,
     current_user: User,
@@ -293,6 +316,7 @@ async def get_deleted_employees(
     )
 
 
+# Restores a deleted employee after checking company access.
 async def restore_employee(
     db: AsyncSession,
     employee_id: int,
@@ -314,6 +338,7 @@ async def restore_employee(
     )
 
 
+# Uploads a new profile photo and removes the old one.
 async def upload_employee_photo(
     db: AsyncSession,
     employee_id: int,
@@ -332,6 +357,7 @@ async def upload_employee_photo(
         content_type=content_type,
     )
 
+    # Remember the old photo so it can be removed after saving.
     old_path = employee.profile_photo_path
 
     try:
@@ -340,6 +366,7 @@ async def upload_employee_photo(
         await db.refresh(employee)
 
     except Exception:
+        # Saving failed: undo, then try to remove the newly uploaded file.
         await db.rollback()
 
         try:
@@ -359,6 +386,7 @@ async def upload_employee_photo(
     return employee
 
 
+# Returns a temporary signed URL for the employee's photo.
 async def get_employee_photo_url(
     db: AsyncSession,
     employee_id: int,
@@ -376,6 +404,7 @@ async def get_employee_photo_url(
     )
 
 
+# Removes the photo reference first, then the stored file.
 async def delete_employee_photo(
     db: AsyncSession,
     employee_id: int,
