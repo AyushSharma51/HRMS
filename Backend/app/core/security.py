@@ -65,6 +65,7 @@ def create_scoped_token(
     subject: str,
     purpose: str,
     minutes: int = 5,
+    claims: dict | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     payload = {
@@ -73,11 +74,9 @@ def create_scoped_token(
         "iat": now,
         "exp": now + timedelta(minutes=minutes),
     }
-    return jwt.encode(
-        payload,
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM,
-    )
+    if claims:
+        payload.update(claims)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     
 def encrypt_totp_secret(plaintext: str) -> str:
     key = settings.TOTP_ENCRYPTION_KEY
