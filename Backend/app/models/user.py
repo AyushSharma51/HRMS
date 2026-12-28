@@ -67,6 +67,9 @@ class User(Base):
     password_changed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    password_reset_nonce: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
 
     # TOTP (Microsoft Authenticator) — nullable until enrolled
     totp_secret: Mapped[str | None] = mapped_column(

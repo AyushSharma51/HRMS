@@ -46,6 +46,7 @@ def create_reset_challenge_token(user: User) -> str:
         subject=str(user.id),
         purpose="reset_challenge",
         minutes=5,
+        claims={"nonce": user.password_reset_nonce},
     )
 
 
@@ -54,6 +55,7 @@ def create_reset_password_token(user: User) -> str:
         subject=str(user.id),
         purpose="reset_password",
         minutes=10,
+        claims={"nonce": user.password_reset_nonce},
     )
     
 async def log_audit(

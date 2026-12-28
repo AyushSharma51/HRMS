@@ -125,7 +125,6 @@ async def totp_setup(
     current_user.totp_secret = encrypt_totp_secret(secret)
     current_user.totp_enabled = False
     current_user.totp_last_used_counter = None
-    await db.commit()
 
     backup_codes = totp_service.generate_backup_codes()
     for code in backup_codes:
@@ -133,6 +132,8 @@ async def totp_setup(
             user_id=current_user.id,
             code_hash=totp_service.hash_backup_code(code),
         ))
+
+    await db.commit()
 
     uri = totp_service.provisioning_uri(secret, current_user.email)
     return TotpSetupResponse(
@@ -154,7 +155,7 @@ async def totp_verify_setup(
     current_user: User = Depends(get_current_user),
 ):
     await check_rate_limit(
-        f"totp-verify-setup:{current_user.id}", limit=5, window_seconds=900
+        f"login:{client_ip(request)}", limit=50, window_seconds=900
     )
     if current_user.totp_enabled:
         raise HTTPException(
@@ -265,11 +266,19 @@ async def change_password(
             detail="Token does not match this account.",
         )
 
-    user = await user_repository.get_user_by_id(db, current_user.id)
-    if user is None:
+    user = await user_repository.get_user_by_id(
+        db, int(decoded.get("sub"))
+    )
+    if user is None or not user.is_active:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired challenge token.",
+        )
+
+    if decoded.get("nonce") != user.password_reset_nonce:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired challenge token.",
         )
 
     from datetime import datetime, timezone
@@ -326,6 +335,9 @@ async def forgot_password(
             "challenge_token": None,
         }
 
+    import secrets as _secrets
+    user.password_reset_nonce = _secrets.token_hex(32)
+    await db.commit()
     token = auth_service.create_reset_challenge_token(user)
     await auth_service.log_audit(
         db,
@@ -436,8 +448,16 @@ async def reset_password(
         )
 
     from datetime import datetime, timezone
+
+    if decoded.get("nonce") != user.password_reset_nonce:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset token.",
+        )
+
     user.hashed_password = hash_password(payload.new_password)
     user.password_changed_at = datetime.now(timezone.utc)
+    user.password_reset_nonce = None
     await db.commit()
     
 # --------------------------------------------------
