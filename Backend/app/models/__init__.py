@@ -8,6 +8,7 @@ from app.models.user_backup_code import UserBackupCode
 from app.models.attendance import AttendanceCorrection, AttendanceRecord
 from app.models.holiday import Holiday
 from app.models.leave import LeaveRequest
+from app.models.audit_log import AuditLog
 
 __all__ = [
     "Company",
@@ -21,6 +22,7 @@ __all__ = [
     "AttendanceRecord",
     "Holiday",
     "LeaveRequest",
+    "AuditLog",
 ]
     
 

@@ -55,3 +55,32 @@ def create_reset_password_token(user: User) -> str:
         purpose="reset_password",
         minutes=10,
     )
+    
+async def log_audit(
+    db: AsyncSession,
+    action: str,
+    *,
+    user_id: int | None = None,
+    email: str | None = None,
+    ip: str | None = None,
+    success: bool = True,
+    detail: str | None = None,
+) -> None:
+    from app.repositories import audit_repository
+
+    try:
+        await audit_repository.create_audit_log(
+            db,
+            action=action,
+            user_id=user_id,
+            email=email,
+            ip_address=ip,
+            success=success,
+            detail=detail,
+        )
+    except Exception:
+        # Audit logging must never break the main flow.
+        import logging
+        logging.getLogger("audit").exception(
+            "Failed to write audit log for action=%s", action
+        )

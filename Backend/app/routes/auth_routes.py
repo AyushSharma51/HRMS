@@ -59,12 +59,28 @@ async def login(
         )
 
     except ValueError as error:
+        await auth_service.log_audit(
+            db,
+            "login",
+            email=form_data.username,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid credentials",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
 
+    await auth_service.log_audit(
+        db,
+        "login",
+        user_id=user.id,
+        email=user.email,
+        ip=client_ip(request),
+        success=True,
+    )
     return TokenResponse(
         access_token=auth_service.create_token_for_user(user),
         token_type="bearer",
@@ -158,6 +174,14 @@ async def totp_verify_setup(
         current_user.totp_last_used_counter,
     )
     if not ok:
+        await auth_service.log_audit(
+            db,
+            "totp_verify",
+            user_id=current_user.id,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid code",
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid authenticator code.",
@@ -166,6 +190,14 @@ async def totp_verify_setup(
     current_user.totp_enabled = True
     current_user.totp_last_used_counter = counter
     await db.commit()
+    await auth_service.log_audit(
+        db,
+        "totp_enrolled",
+        user_id=current_user.id,
+        email=current_user.email,
+        ip=client_ip(request),
+        success=True,
+    )
     
 # --------------------------------------------------
 # Change password (logged-in, TOTP-gated)
@@ -214,6 +246,7 @@ async def change_password_verify(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def change_password(
+    request: Request,
     payload: ChangePasswordRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -243,6 +276,14 @@ async def change_password(
     user.hashed_password = hash_password(payload.new_password)
     user.password_changed_at = datetime.now(timezone.utc)
     await db.commit()
+    await auth_service.log_audit(
+        db,
+        "change_password",
+        user_id=current_user.id,
+        email=current_user.email,
+        ip=client_ip(request),
+        success=True,
+    )
     
 # --------------------------------------------------
 # Forgot password (TOTP-gated, no email step)
@@ -271,12 +312,29 @@ async def forgot_password(
         or not user.totp_enabled
         or not user.totp_secret
     ):
+        await auth_service.log_audit(
+            db,
+            "forgot_password",
+            user_id=user.id if user else None,
+            email=payload.email,
+            ip=client_ip(request),
+            success=False,
+            detail="account not found or not enrolled",
+        )
         return {
             "message": "If an account exists and is enrolled, you may proceed.",
             "challenge_token": None,
         }
 
     token = auth_service.create_reset_challenge_token(user)
+    await auth_service.log_audit(
+        db,
+        "forgot_password",
+        user_id=user.id,
+        email=user.email,
+        ip=client_ip(request),
+        success=True,
+    )
     return {
         "message": "If an account exists and is enrolled, you may proceed.",
         "challenge_token": token,
@@ -324,6 +382,14 @@ async def forgot_password_verify(
         user.totp_last_used_counter,
     )
     if not ok:
+        await auth_service.log_audit(
+            db,
+            "forgot_password_verify",
+            user_id=user.id,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid code",
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid authenticator code.",
@@ -331,6 +397,14 @@ async def forgot_password_verify(
 
     user.totp_last_used_counter = counter
     await db.commit()
+    await auth_service.log_audit(
+        db,
+        "forgot_password_verify",
+        user_id=user.id,
+        email=user.email,
+        ip=client_ip(request),
+        success=True,
+    )
 
     reset_token = auth_service.create_reset_password_token(user)
     return ForgotPasswordVerifyResponse(reset_token=reset_token)
@@ -341,6 +415,7 @@ async def forgot_password_verify(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def reset_password(
+    request: Request,
     payload: ResetPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ):
@@ -393,10 +468,27 @@ async def change_password_verify_backup(
         db, current_user, payload.code
     )
     if not ok:
+        await auth_service.log_audit(
+            db,
+            "change_password_verify_backup",
+            user_id=current_user.id,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid or used backup code",
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or already used backup code.",
         )
+
+    await auth_service.log_audit(
+        db,
+        "change_password_verify_backup",
+        user_id=current_user.id,
+        email=current_user.email,
+        ip=client_ip(request),
+        success=True,
+    )
 
     token = auth_service.create_change_password_token(current_user)
     return ChangePasswordVerifyResponse(change_token=token)
@@ -441,10 +533,27 @@ async def forgot_password_verify_backup(
         db, user, payload.code
     )
     if not ok:
+        await auth_service.log_audit(
+            db,
+            "forgot_password_verify_backup",
+            user_id=user.id,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid or used backup code",
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or already used backup code.",
         )
+
+    await auth_service.log_audit(
+        db,
+        "forgot_password_verify_backup",
+        user_id=user.id,
+        email=user.email,
+        ip=client_ip(request),
+        success=True,
+    )
 
     reset_token = auth_service.create_reset_password_token(user)
     return ForgotPasswordVerifyResponse(reset_token=reset_token)
