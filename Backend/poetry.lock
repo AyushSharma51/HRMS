@@ -1327,6 +1327,7 @@ files = [
 
 [package.dependencies]
 psycopg-binary = {version = "3.3.11", optional = true, markers = "implementation_name != \"pypy\" and extra == \"binary\""}
+typing-extensions = {version = ">=4.6", markers = "python_version < \"3.13\""}
 tzdata = {version = "*", markers = "sys_platform == \"win32\""}
 
 [package.extras]
@@ -1699,24 +1700,6 @@ pymupdf_layout = "2.3"
 name = "pyotp"
 version = "2.12.5"
 description = "Python One Time Password Library"
-<<<<<<< HEAD
-=======
-optional = false
-python-versions = ">=3.10"
-groups = ["main"]
-files = [
-    {file = "pyotp-2.12.5-py3-none-any.whl", hash = "sha256:c1048a63b47a22bf59baa322f7799f0cac8fcf509d411fd1ca92dce0b087c827"},
-    {file = "pyotp-2.12.5.tar.gz", hash = "sha256:523736bbde58bfed2dc08876dbd58fceca051bf8f48ca553063b73f033cda54c"},
-]
-
-[package.extras]
-test = ["coverage", "mypy", "ruff", "wheel"]
-
-[[package]]
-name = "pyphen"
-version = "0.19.0"
-description = "Pure Python module to hyphenate text"
->>>>>>> b2af5d999794f95a74fa210bb02bbcf5ac6da928
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
@@ -2058,6 +2041,7 @@ files = [
 
 [package.dependencies]
 anyio = ">=4.0.0,<5"
+typing-extensions = {version = ">=4.10.0", markers = "python_version < \"3.13\""}
 
 [package.extras]
 full = ["httpx (>=0.27.0,<0.29.0)", "httpx2 (>=2.0.0)", "itsdangerous", "jinja2", "opentelemetry-api", "python-multipart (>=0.0.18)", "pyyaml"]
@@ -2425,9 +2409,5 @@ files = [
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.14"
-<<<<<<< HEAD
-content-hash = "8cab6cd409a124af2d65b5b860e1b77a7b4fce6aad29bc1648282f146b128014"
-=======
-content-hash = "8d47433d8de7a80bc4574140d47eacb59e886a18660fadbbab702b732d8b3662"
->>>>>>> b2af5d999794f95a74fa210bb02bbcf5ac6da928
+python-versions = ">=3.12"
+content-hash = "985e01bf22d56c9a1d3a665c9339f078581ff4d245a8fe1728caa6f956556f5c"
