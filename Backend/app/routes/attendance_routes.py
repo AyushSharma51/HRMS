@@ -23,7 +23,18 @@ from app.services.attendance_service import AttendanceNotFoundError
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
-@router.post("/check-in", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/check-in",
+    response_model=AttendanceResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Mark attendance check-in",
+    description=(
+        "Mark the check-in of the currently authenticated user. "
+        "The work mode defaults to office if not specified. "
+        "Returns a conflict error if the user cannot check in."
+    ),
+)
 async def check_in(
     work_mode: str = "office",
     db: AsyncSession = Depends(get_db),
@@ -33,6 +44,8 @@ async def check_in(
         return await attendance_service.check_in(db, current_user, work_mode)
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
 
 @router.post("/check-out", response_model=AttendanceResponse)
 async def check_out(
