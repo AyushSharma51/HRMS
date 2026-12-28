@@ -1,5 +1,4 @@
-from pydantic import BaseModel, ConfigDict
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TokenResponse(BaseModel):
@@ -16,8 +15,6 @@ class UserResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-from pydantic import Field
-
 
 class TotpSetupResponse(BaseModel):
     secret: str
@@ -28,34 +25,26 @@ class TotpSetupResponse(BaseModel):
 
 class TotpVerifySetupRequest(BaseModel):
     code: str = Field(min_length=6, max_length=6)
-    
-class ChangePasswordVerifyRequest(BaseModel):
+
+
+class PasswordChangeVerifyRequest(BaseModel):
     code: str = Field(min_length=6, max_length=6)
+    challenge_token: str | None = None
 
-class ChangePasswordVerifyResponse(BaseModel):
-    change_token: str
 
-class ChangePasswordRequest(BaseModel):
-    change_token: str
+class PasswordChangeVerifyResponse(BaseModel):
+    password_change_token: str
+
+
+class SetPasswordRequest(BaseModel):
+    password_change_token: str
     new_password: str = Field(min_length=8, max_length=72)
-    
+
+
 class ForgotPasswordRequest(BaseModel):
     email: str = Field(min_length=3, max_length=255)
 
 
-class ForgotPasswordVerifyRequest(BaseModel):
-    challenge_token: str
-    code: str = Field(min_length=6, max_length=6)
-
-
-class ForgotPasswordVerifyResponse(BaseModel):
-    reset_token: str
-
-
-class ResetPasswordRequest(BaseModel):
-    reset_token: str
-    new_password: str = Field(min_length=8, max_length=72)
-    
 class BackupCodeVerifyRequest(BaseModel):
     code: str = Field(min_length=8, max_length=10)
 
