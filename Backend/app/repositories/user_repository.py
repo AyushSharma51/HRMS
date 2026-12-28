@@ -3,6 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
 from app.models.employee import Employee
+from datetime import datetime, timezone
+from app.models.user_backup_code import UserBackupCode
 
 
 SORTABLE_COLUMNS = {
@@ -176,3 +178,23 @@ async def get_users_by_company(
 
     result = await db.execute(statement)
     return list(result.scalars().all())
+
+async def get_backup_codes(
+    db: AsyncSession,
+    user_id: int,
+) -> list[UserBackupCode]:
+    statement = select(UserBackupCode).where(
+        UserBackupCode.user_id == user_id
+    )
+    result = await db.execute(statement)
+    return list(result.scalars().all())
+
+
+async def mark_backup_code_used(
+    db: AsyncSession,
+    code_id: int,
+) -> None:
+    code = await db.get(UserBackupCode, code_id)
+    if code is not None:
+        code.used_at = datetime.now(timezone.utc)
+        await db.commit()

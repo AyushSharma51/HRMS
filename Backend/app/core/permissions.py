@@ -1,6 +1,6 @@
 from enum import Enum
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import get_cache, set_cache
@@ -38,6 +38,7 @@ def forbidden(detail: str = "You do not have permission to perform this action."
 
 
 async def get_current_user(
+    request: Request,
     token: str | None = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
@@ -95,6 +96,24 @@ async def get_current_user(
         raise forbidden(
             "Your account is not authorized to access this application."
         )
+
+    # Force TOTP enrollment for privileged roles.
+    # Exempt the enrollment endpoints themselves.
+    enrollment_paths = {"/api/auth/totp/setup", "/api/auth/totp/verify-setup"}
+    if user.role in {Role.ADMIN.value, Role.HR.value}:
+        if not user.totp_enabled and request.url.path not in enrollment_paths:
+            raise forbidden(
+                "You must enable an authenticator app before accessing this "
+                "application. Call POST /api/auth/totp/setup to begin enrollment."
+            )
+
+    # Invalidate tokens issued before the last password change.
+    if user.password_changed_at is not None:
+        token_issued_at = payload.get("iat")
+        if token_issued_at is not None:
+            changed_ts = user.password_changed_at.timestamp()
+            if float(token_issued_at) < changed_ts:
+                raise unauthorized("Session expired. Please log in again.")
 
     return user
 
