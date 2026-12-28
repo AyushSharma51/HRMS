@@ -49,8 +49,8 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     await check_rate_limit(
-        f"login:{client_ip(request)}", limit=5, window_seconds=900
-    )
+            f"login:{client_ip(request)}", limit=50, window_seconds=900
+        )
     try:
         user = await auth_service.authenticate_user(
             db,
