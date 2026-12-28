@@ -2,10 +2,6 @@
 [project]
 name = "backend"
 version = "0.1.0"
-[tool.poetry]
-package-mode = false
-dependencies = {}
-dev-dependencies = {}
 description = ""
 authors = [
     { name = "Ayush", email = "sharmaayush9118@gmail.com" }
@@ -30,6 +26,9 @@ dependencies = [
     "jinja2 (>=3.1.6,<4.0.0)",
     "pymupdf (>=2.3,<3.0)"
 ]
+
+[tool.poetry]
+package-mode = false
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
