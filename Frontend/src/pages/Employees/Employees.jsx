@@ -13,7 +13,6 @@ import {
   List,
   Lock,
   Pencil,
-  Plus,
   Search,
   ShieldCheck,
   UserPlus,
@@ -25,7 +24,6 @@ import {
   CAN_CREATE_EMPLOYEE,
   CAN_EDIT_ANY_EMPLOYEE,
   SENSITIVE_FIELDS,
-  ROLES,
 } from "../../data/employeesData";
 
 import {
@@ -44,30 +42,33 @@ import "./Employees.css";
 
 const COMPANY_ID = 1;
 
-const AVAILABLE_DOCS = [
-  "Aadhaar Card",
-  "PAN Card",
-  "Offer Letter",
-  "Bank Proof",
-  "Educational Certificates",
-  "NDA",
-];
-
 const EMPTY_FORM = {
+  firstName: "",
+  lastName: "",
   fullName: "",
   email: "",
   phone: "",
+  dateOfBirth: "",
+  gender: "",
   address: "",
-  emergencyContact: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  companyId: String(COMPANY_ID),
   designationId: "",
+  joiningDate: new Date().toISOString().slice(0, 10),
+  employmentType: "Full-time",
+  status: "Active",
+  reportingManagerId: "",
+  emergencyContactName: "",
+  emergencyContactPhone: "",
+  // Legacy UI-only fields retained for the existing profile preview.
+  emergencyContact: "",
   jobTitle: "",
   department: "Engineering",
-  joiningDate: new Date().toISOString().slice(0, 10),
   reportingManager: "",
-  employmentType: "Full-time",
   workMode: "WFO",
   role: "Employee",
-  status: "Active",
   lastWorkingDay: "",
   bankAccountNumber: "",
   ifscCode: "",
@@ -76,14 +77,6 @@ const EMPTY_FORM = {
   documents: ["Offer Letter"],
 };
 
-function splitFullName(fullName) {
-  const parts = String(fullName || "").trim().split(/\s+/);
-
-  return {
-    first_name: parts[0] || "",
-    last_name: parts.slice(1).join(" ") || "-",
-  };
-}
 
 function normalizeList(response, alternateKey) {
   if (Array.isArray(response)) return response;
@@ -168,6 +161,38 @@ function toRow(emp, designations = []) {
 
     backendData: emp,
   };
+}
+
+function getPhotoUrl(response) {
+  return typeof response === "string"
+    ? response
+    : response?.photo_url ||
+        response?.signed_url ||
+        response?.url ||
+        response?.data?.photo_url ||
+        response?.data?.signed_url ||
+        response?.data?.url ||
+        "";
+}
+
+// Loads and caches each employee's signed photo URL independently.
+function EmployeeDirectoryPerson({ employee, detail }) {
+  const photoQuery = useQuery({
+    queryKey: ["employees", "photo", employee.apiId],
+    queryFn: () => employeeApi.getEmployeePhoto(employee.apiId),
+    enabled: employee.apiId != null && Boolean(employee.profilePhotoPath),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  return (
+    <Person
+      name={employee.fullName}
+      detail={detail}
+      seed={employee.id}
+      photo={getPhotoUrl(photoQuery.data)}
+    />
+  );
 }
 
 export default function EmployeesPage() {
@@ -391,33 +416,37 @@ export default function EmployeesPage() {
     setEditingEmployee(emp);
 
     setForm({
-      fullName: emp.fullName,
-      email: emp.email,
-      phone: emp.phone,
-      address: emp.address,
-      emergencyContact: emp.emergencyContact,
-
+      ...EMPTY_FORM,
+      firstName: emp.firstName || "",
+      lastName: emp.lastName || "",
+      fullName: emp.fullName || "",
+      email: emp.email || "",
+      phone: emp.phone || "",
+      dateOfBirth: emp.dateOfBirth || "",
+      gender: emp.gender || "",
+      address: emp.address || "",
+      city: emp.city || "",
+      state: emp.state || "",
+      postalCode: emp.postalCode || "",
+      companyId: String(emp.companyId ?? COMPANY_ID),
       designationId: emp.designationId || "",
-      jobTitle: emp.jobTitle,
-      department: emp.department,
-
-      joiningDate: emp.joiningDate,
-
-      reportingManager: emp.reportingManager,
-
+      joiningDate: emp.joiningDate || "",
       employmentType: emp.employmentType || "Full-time",
-      workMode: emp.workMode || "WFO",
-
-      role: emp.role || "Employee",
       status: emp.status || "Active",
-
+      reportingManagerId: emp.reportingManagerId ? String(emp.reportingManagerId) : "",
+      emergencyContactName: emp.emergencyContactName || "",
+      emergencyContactPhone: emp.emergencyContactPhone || "",
+      emergencyContact: emp.emergencyContact || "",
+      jobTitle: emp.jobTitle || "",
+      department: emp.department || "",
+      reportingManager: emp.reportingManager || "",
+      workMode: emp.workMode || "WFO",
+      role: emp.role || "Employee",
       lastWorkingDay: emp.lastWorkingDay || "",
-
-      bankAccountNumber: emp.bankAccountNumber,
-      ifscCode: emp.ifscCode,
-      panNumber: emp.panNumber,
-      uanNumber: emp.uanNumber,
-
+      bankAccountNumber: emp.bankAccountNumber || "",
+      ifscCode: emp.ifscCode || "",
+      panNumber: emp.panNumber || "",
+      uanNumber: emp.uanNumber || "",
       documents: emp.documents || [],
     });
 
@@ -464,18 +493,6 @@ export default function EmployeesPage() {
     }));
   }
 
-  function toggleDocument(docName) {
-    setForm((previous) => {
-      const exists = previous.documents.includes(docName);
-
-      return {
-        ...previous,
-        documents: exists
-          ? previous.documents.filter((doc) => doc !== docName)
-          : [...previous.documents, docName],
-      };
-    });
-  }
 
   // --------------------------------------------------
   // Create and update employee
@@ -499,29 +516,25 @@ export default function EmployeesPage() {
           return;
         }
 
-        const { first_name, last_name } = splitFullName(form.fullName);
-
         const payload = {
-          first_name,
-          last_name,
-
+          first_name: form.firstName.trim(),
+          last_name: form.lastName.trim(),
           email: form.email.trim() || null,
           phone: form.phone.trim() || null,
+          date_of_birth: form.dateOfBirth || null,
+          gender: form.gender || null,
           address: form.address.trim() || null,
-
-          company_id: COMPANY_ID,
-
-          designation_id: form.designationId
-            ? Number(form.designationId)
-            : null,
-
+          city: form.city.trim() || null,
+          state: form.state.trim() || null,
+          postal_code: form.postalCode.trim() || null,
+          company_id: Number(form.companyId),
+          designation_id: form.designationId ? Number(form.designationId) : null,
           joining_date: form.joiningDate,
-
           employment_type: form.employmentType || "Full-time",
-          employment_status: "Active",
-
-          emergency_contact_name:
-            form.emergencyContact.trim() || null,
+          employment_status: form.status || "Active",
+          reporting_manager_id: form.reportingManagerId ? Number(form.reportingManagerId) : null,
+          emergency_contact_name: form.emergencyContactName.trim() || null,
+          emergency_contact_phone: form.emergencyContactPhone.trim() || null,
         };
 
         const created =
@@ -540,29 +553,25 @@ export default function EmployeesPage() {
 
       if (modalMode === "edit" && editingEmployee) {
         if (canEditAny && editingEmployee.apiId != null) {
-          const { first_name, last_name } = splitFullName(form.fullName);
-
           const payload = {
-            first_name,
-            last_name,
-
+            first_name: form.firstName.trim(),
+            last_name: form.lastName.trim(),
             email: form.email.trim() || null,
             phone: form.phone.trim() || null,
+            date_of_birth: form.dateOfBirth || null,
+            gender: form.gender || null,
             address: form.address.trim() || null,
-
-            designation_id: form.designationId
-              ? Number(form.designationId)
-              : null,
-
-            joining_date: form.joiningDate,
-
+            city: form.city.trim() || null,
+            state: form.state.trim() || null,
+            postal_code: form.postalCode.trim() || null,
+            company_id: Number(form.companyId),
+            designation_id: form.designationId ? Number(form.designationId) : null,
+            joining_date: form.joiningDate || null,
             employment_type: form.employmentType || "Full-time",
-
-            employment_status:
-              form.status === "Inactive" ? "Inactive" : "Active",
-
-            emergency_contact_name:
-              form.emergencyContact.trim() || null,
+            employment_status: form.status || "Active",
+            reporting_manager_id: form.reportingManagerId ? Number(form.reportingManagerId) : null,
+            emergency_contact_name: form.emergencyContactName.trim() || null,
+            emergency_contact_phone: form.emergencyContactPhone.trim() || null,
           };
 
           const updated =
@@ -906,10 +915,9 @@ export default function EmployeesPage() {
                 return (
                   <article className="card emp-card" key={emp.id}>
                     <div className="emp-card-top">
-                      <Person
-                        name={emp.fullName}
+                      <EmployeeDirectoryPerson
+                        employee={emp}
                         detail={emp.jobTitle || emp.email}
-                        seed={emp.id}
                       />
 
                       <span className="emp-code">{emp.id}</span>
@@ -1010,10 +1018,9 @@ export default function EmployeesPage() {
                           </td>
 
                           <td>
-                            <Person
-                              name={emp.fullName}
+                            <EmployeeDirectoryPerson
+                              employee={emp}
                               detail={emp.email}
-                              seed={emp.id}
                             />
                           </td>
 
@@ -1143,226 +1150,122 @@ export default function EmployeesPage() {
             )}
 
           <form onSubmit={handleSubmit}>
-            <div className="form-section">
-              Personal information
-            </div>
-
+            <div className="form-section">Personal information</div>
             <div className="form-grid">
               <label>
-                Full name *
-                <input
-                  required
-                  value={form.fullName}
-                  onChange={(event) =>
-                    handleChange("fullName", event.target.value)
-                  }
-                />
+                First name *
+                <input required minLength={2} maxLength={100} autoComplete="given-name" value={form.firstName} onChange={(event) => handleChange("firstName", event.target.value)} />
               </label>
-
               <label>
-                Work email *
-                <input
-                  type="email"
-                  required
-                  value={form.email}
-                  onChange={(event) =>
-                    handleChange("email", event.target.value)
-                  }
-                />
+                Last name *
+                <input required minLength={1} maxLength={100} autoComplete="family-name" value={form.lastName} onChange={(event) => handleChange("lastName", event.target.value)} />
               </label>
-
               <label>
-                Phone number *
-                <input
-                  required
-                  value={form.phone}
-                  onChange={(event) =>
-                    handleChange("phone", event.target.value)
-                  }
-                />
+                Date of birth
+                <input type="date" value={form.dateOfBirth} onChange={(event) => handleChange("dateOfBirth", event.target.value)} />
               </label>
-
               <label>
-                Emergency contact
-                <input
-                  value={form.emergencyContact}
-                  onChange={(event) =>
-                    handleChange("emergencyContact", event.target.value)
-                  }
-                />
-              </label>
-
-              <label className="full">
-                Current address
-                <input
-                  value={form.address}
-                  onChange={(event) =>
-                    handleChange("address", event.target.value)
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="form-section">
-              Role, designation &amp; joining
-            </div>
-
-            <div className="form-grid">
-              <label>
-                Designation
-                <select
-                  value={form.designationId}
-                  onChange={(event) =>
-                    handleChange("designationId", event.target.value)
-                  }
-                >
-                  <option value="">Select designation</option>
-
-                  {designations.map((designation) => (
-                    <option
-                      key={designation.id}
-                      value={String(designation.id)}
-                    >
-                      {designation.title}
-                    </option>
-                  ))}
+                Gender
+                <select value={form.gender} onChange={(event) => handleChange("gender", event.target.value)}>
+                  <option value="">Select gender</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Non-binary">Non-binary</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                  <option value="Other">Other</option>
                 </select>
               </label>
+            </div>
 
+            <div className="form-section">Contact information</div>
+            <div className="form-grid">
               <label>
-                Employment type
-                <select
-                  value={form.employmentType}
-                  onChange={(event) =>
-                    handleChange("employmentType", event.target.value)
-                  }
-                >
+                Work email
+                <input type="email" maxLength={255} autoComplete="email" value={form.email} onChange={(event) => handleChange("email", event.target.value)} />
+              </label>
+              <label>
+                Phone number
+                <input type="tel" maxLength={20} autoComplete="tel" value={form.phone} onChange={(event) => handleChange("phone", event.target.value)} />
+              </label>
+              <label className="full">
+                Address
+                <input maxLength={500} autoComplete="street-address" value={form.address} onChange={(event) => handleChange("address", event.target.value)} />
+              </label>
+              <label>
+                City
+                <input maxLength={100} autoComplete="address-level2" value={form.city} onChange={(event) => handleChange("city", event.target.value)} />
+              </label>
+              <label>
+                State
+                <input maxLength={100} autoComplete="address-level1" value={form.state} onChange={(event) => handleChange("state", event.target.value)} />
+              </label>
+              <label>
+                Postal code
+                <input maxLength={20} autoComplete="postal-code" value={form.postalCode} onChange={(event) => handleChange("postalCode", event.target.value)} />
+              </label>
+            </div>
+
+            <div className="form-section">Employment information</div>
+            <div className="form-grid">
+              <label>
+                Company ID *
+                <input type="number" min="1" step="1" required value={form.companyId} onChange={(event) => handleChange("companyId", event.target.value)} />
+              </label>
+              <label>
+                Designation
+                <select value={form.designationId} onChange={(event) => handleChange("designationId", event.target.value)}>
+                  <option value="">Select designation</option>
+                  {designations.map((designation) => <option key={designation.id} value={String(designation.id)}>{designation.title || designation.name || `Designation ${designation.id}`}</option>)}
+                </select>
+              </label>
+              <label>
+                Joining date *
+                <input type="date" required value={form.joiningDate} onChange={(event) => handleChange("joiningDate", event.target.value)} />
+              </label>
+              <label>
+                Employment type *
+                <select required value={form.employmentType} onChange={(event) => handleChange("employmentType", event.target.value)}>
                   <option value="Full-time">Full-time</option>
                   <option value="Part-time">Part-time</option>
                   <option value="Intern">Intern</option>
                   <option value="Contract">Contract</option>
+                  <option value="Temporary">Temporary</option>
                 </select>
               </label>
-
               <label>
-                Joining date *
-                <input
-                  type="date"
-                  required
-                  value={form.joiningDate}
-                  onChange={(event) =>
-                    handleChange("joiningDate", event.target.value)
-                  }
-                />
-              </label>
-
-              <label>
-                System role
-                <select
-                  value={form.role}
-                  disabled={!canEditAny}
-                  onChange={(event) =>
-                    handleChange("role", event.target.value)
-                  }
-                >
-                  {ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
-                  ))}
+                Employment status *
+                <select required disabled={modalMode === "edit" && !canEditAny} value={form.status} onChange={(event) => handleChange("status", event.target.value)}>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                  <option value="On Leave">On Leave</option>
+                  <option value="Probation">Probation</option>
                 </select>
               </label>
-
-              {modalMode === "edit" && (
-                <>
-                  <label>
-                    Employment status
-                    <select
-                      value={form.status}
-                      disabled={!canEditAny}
-                      onChange={(event) =>
-                        handleChange("status", event.target.value)
-                      }
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Inactive">
-                        Inactive (Exit)
-                      </option>
-                    </select>
-                  </label>
-
-                  {form.status === "Inactive" && (
-                    <label>
-                      Last working day
-                      <input
-                        type="date"
-                        disabled={!canEditAny}
-                        value={form.lastWorkingDay}
-                        onChange={(event) =>
-                          handleChange(
-                            "lastWorkingDay",
-                            event.target.value
-                          )
-                        }
-                      />
-                    </label>
-                  )}
-                </>
-              )}
+              <label>
+                Reporting manager
+                <select value={form.reportingManagerId} onChange={(event) => handleChange("reportingManagerId", event.target.value)}>
+                  <option value="">No reporting manager</option>
+                  {employees.filter((employee) => employee.apiId != null && String(employee.apiId) !== String(editingEmployee?.apiId)).map((employee) => <option key={employee.apiId} value={String(employee.apiId)}>{employee.fullName} · {employee.id}</option>)}
+                </select>
+              </label>
             </div>
 
-            <div className="form-section">
-              Submitted documents
-            </div>
-
-            <div className="doc-chips">
-              {AVAILABLE_DOCS.map((doc) => {
-                const checked = form.documents.includes(doc);
-
-                return (
-                  <button
-                    type="button"
-                    key={doc}
-                    className={`doc-chip${checked ? " checked" : ""}`}
-                    aria-pressed={checked}
-                    onClick={() => toggleDocument(doc)}
-                  >
-                    {checked ? (
-                      <Check {...ICON} size={14} />
-                    ) : (
-                      <Plus {...ICON} size={14} />
-                    )}
-                    {doc}
-                  </button>
-                );
-              })}
+            <div className="form-section">Emergency contact</div>
+            <div className="form-grid">
+              <label>
+                Contact name
+                <input maxLength={150} value={form.emergencyContactName} onChange={(event) => handleChange("emergencyContactName", event.target.value)} />
+              </label>
+              <label>
+                Contact phone
+                <input type="tel" maxLength={20} value={form.emergencyContactPhone} onChange={(event) => handleChange("emergencyContactPhone", event.target.value)} />
+              </label>
             </div>
 
             <div className="modal-foot">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setModalMode(null)}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={
-                  saving ||
-                  createEmployeeMutation.isPending ||
-                  updateEmployeeMutation.isPending
-                }
-              >
-                {saving
-                  ? "Saving..."
-                  : modalMode === "create"
-                    ? "Create employee"
-                    : canEditAny
-                      ? "Save employee changes"
-                      : "Submit profile update"}
+              <button type="button" className="btn" onClick={() => setModalMode(null)}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={saving || createEmployeeMutation.isPending || updateEmployeeMutation.isPending}>
+                {saving ? "Saving..." : modalMode === "create" ? "Create employee" : canEditAny ? "Save employee changes" : "Submit profile update"}
               </button>
             </div>
           </form>

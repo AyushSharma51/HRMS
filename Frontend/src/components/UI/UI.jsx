@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, X } from "lucide-react";
 
@@ -13,10 +13,7 @@ export function PageHead({ title, crumb, onHome, actions }) {
         <h1>{title}</h1>
         {crumb && (
           <div className="crumb">
-            <button type="button" onClick={onHome}>
-              Home
-            </button>{" "}
-            / {crumb}
+            <button type="button" onClick={onHome}>Home</button>{" "}/ {crumb}
           </div>
         )}
       </div>
@@ -26,126 +23,65 @@ export function PageHead({ title, crumb, onHome, actions }) {
 }
 
 export function DateLabel() {
-  return (
-    <span className="date-label">
-      <CalendarDays {...ICON} size={16} />
-      {longDate()}
-    </span>
-  );
+  return <span className="date-label"><CalendarDays {...ICON} size={16} />{longDate()}</span>;
 }
 
 export function Avatar({ name, seed, className = "" }) {
-  return (
-    <span
-      className={`avatar tone${toneFor(seed ?? name)} ${className}`.trim()}
-      aria-hidden="true"
-    >
-      {initials(name)}
-    </span>
-  );
+  return <span className={`avatar tone${toneFor(seed ?? name)} ${className}`.trim()} aria-hidden="true">{initials(name)}</span>;
 }
 
-export function Person({ name, detail, seed }) {
+export function Person({ name, detail, seed, photo }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => setImageFailed(false), [photo]);
+  const hasPhoto = Boolean(photo) && !imageFailed;
   return (
     <div className="person">
-      <Avatar name={name} seed={seed} />
-      <div>
-        <b>{name}</b>
-        {detail && <small>{detail}</small>}
-      </div>
+      {hasPhoto ? (
+        <img src={photo} alt={`${name || "Employee"} profile`} className={`avatar tone${toneFor(seed ?? name)}`} style={{ objectFit: "cover" }} onError={() => setImageFailed(true)} />
+      ) : <Avatar name={name} seed={seed} />}
+      <div><b>{name}</b>{detail && <small>{detail}</small>}</div>
     </div>
   );
 }
 
 export function Pill({ children, tone }) {
-  return (
-    <span className={`pill ${tone || statusTone(children)}`}>{children}</span>
-  );
+  return <span className={`pill ${tone || statusTone(children)}`}>{children}</span>;
 }
 
-// Clickable metric tile (renders a plain card when no onClick is given).
 export function Metric({ label, value, note, icon: Icon, tone = 0, onClick }) {
-  const body = (
-    <>
-      {Icon && (
-        <span className={`symbol tone${tone}`}>
-          <Icon {...ICON} size={21} />
-        </span>
-      )}
-      <div>
-        <span>{label}</span>
-        <strong>{value}</strong>
-        {note && <small>{note}</small>}
-      </div>
-    </>
-  );
-
-  return onClick ? (
-    <button type="button" className="card metric" onClick={onClick}>
-      {body}
-    </button>
-  ) : (
-    <div className="card metric">{body}</div>
-  );
+  const body = <>{Icon && <span className={`symbol tone${tone}`}><Icon {...ICON} size={21} /></span>}<div><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div></>;
+  return onClick ? <button type="button" className="card metric" onClick={onClick}>{body}</button> : <div className="card metric">{body}</div>;
 }
 
-// Keyboard-accessible horizontal scroll wrapper for wide tables.
 export function TableScroll({ label = "Data table", children }) {
-  return (
-    <div className="table-scroll" tabIndex={0} aria-label={label}>
-      {children}
-    </div>
-  );
+  return <div className="table-scroll" tabIndex={0} aria-label={label}>{children}</div>;
 }
 
-// Accessible modal: Escape and backdrop click close it, focus is managed on open/close.
+// Stable focus and keyboard management: changing an inline onClose callback
+// must not tear down and recreate the effect while a user types in a form.
 export function Modal({ title, onClose, wide, children }) {
   const titleId = useId();
   const dialogRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const previouslyFocused = document.activeElement;
     dialogRef.current?.focus();
-
     function onKey(event) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current?.();
     }
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (previouslyFocused instanceof HTMLElement) {
-        previouslyFocused.focus();
-      }
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
-  }, [onClose]);
+  }, []);
 
-  // Rendered into <body> so printing can hide the app shell behind it.
   return createPortal(
-    <div
-      className="modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className={`modal${wide ? " wide" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
-        <div className="modal-head">
-          <h2 id={titleId}>{title}</h2>
-          <button
-            type="button"
-            className="icon-btn no-print"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <X {...ICON} />
-          </button>
-        </div>
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onCloseRef.current?.(); }}>
+      <div ref={dialogRef} tabIndex={-1} className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-btn no-print" aria-label="Close" onClick={() => onCloseRef.current?.()}><X {...ICON} /></button></div>
         {children}
       </div>
     </div>,
