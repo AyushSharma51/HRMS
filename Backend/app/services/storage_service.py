@@ -1,8 +1,7 @@
 # Storage service: stores employee photos in Supabase Storage.
-
 # uuid4 makes unique file names; quote makes paths safe for URLs.
 from uuid import uuid4
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlparse
 
 # Async HTTP client.
 import httpx
@@ -31,6 +30,11 @@ class SupabaseStorageService:
         if not settings.SUPABASE_SECRET_KEY:
             raise RuntimeError(
                 "SUPABASE_SECRET_KEY is not configured."
+            )
+
+        if not settings.SUPABASE_STORAGE_BUCKET:
+            raise RuntimeError(
+                "Supabase storage bucket is not configured."
             )
 
         self.base_url = settings.SUPABASE_URL.rstrip("/")
@@ -133,7 +137,15 @@ class SupabaseStorageService:
         storage_path: str,
         expires_in: int = 3600,
     ) -> str:
-        encoded_path = quote(storage_path, safe="/")
+        if not storage_path:
+            raise ValueError("Storage path cannot be empty.")
+
+        if expires_in <= 0:
+            raise ValueError(
+                "Signed URL expiry must be greater than zero."
+            )
+
+        encoded_path = quote(storage_path.lstrip("/"), safe="/")
 
         url = (
             f"{self.storage_url}/object/sign/"
@@ -155,27 +167,51 @@ class SupabaseStorageService:
 
             response.raise_for_status()
 
-        signed_url = response.json().get("signedURL")
+        result = response.json()
+        signed_url = result.get("signedURL")
 
         if not signed_url:
             raise RuntimeError(
                 "Supabase did not return a signed URL."
             )
 
+
         # Turn a relative URL into a full one.
+        # Normalize Supabase's relative or absolute signed URL.
+
         if signed_url.startswith(("http://", "https://")):
-            return signed_url
+            final_url = signed_url
+        elif signed_url.startswith("/storage/v1/"):
+            final_url = f"{self.base_url}{signed_url}"
+        elif signed_url.startswith("/object/"):
+            final_url = f"{self.storage_url}{signed_url}"
+        elif signed_url.startswith("object/"):
+            final_url = f"{self.storage_url}/{signed_url}"
+        else:
+            final_url = urljoin(
+                f"{self.storage_url}/",
+                signed_url.lstrip("/"),
+            )
 
-        if signed_url.startswith("/"):
-            return f"{self.base_url}{signed_url}"
+        # Ensure the URL points to this Supabase project.
+        parsed_url = urlparse(final_url)
+        expected_host = urlparse(self.base_url).netloc
 
-        return f"{self.storage_url}/{signed_url.lstrip('/')}"
+        if parsed_url.scheme != "https" or parsed_url.netloc != expected_host:
+            raise RuntimeError(
+                "Supabase returned an unexpected signed URL host."
+            )
+
+        return final_url
 
     # Deletes a stored file.
     async def delete_employee_photo(
         self,
         storage_path: str,
     ) -> None:
+        if not storage_path:
+            raise ValueError("Storage path cannot be empty.")
+
         url = (
             f"{self.storage_url}/object/"
             f"{self.bucket_name}"
