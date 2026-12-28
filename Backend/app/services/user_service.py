@@ -1,9 +1,14 @@
+# User service: permissions and business rules for user accounts.
+
+# hashlib and json build cache keys.
 import hashlib
 import json
 
+# Database query tools.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Cache, roles, access control, password hashing, models, repositories and schemas.
 from app.core.cache import delete_cache_pattern, get_cache, set_cache
 from app.core.permissions import Role
 from app.core.access_control import get_user_company_id
@@ -16,6 +21,7 @@ from app.repositories import (
 )
 from app.schemas.user import UserCreate, UserResponse, UserUpdate
 
+# Builds a unique cache key from the user and the filters.
 def user_cache_key(
     operation: str,
     current_user: User,
@@ -30,6 +36,7 @@ def user_cache_key(
     digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
     return f"user:{operation}:{digest}"
 
+# Admins may manage anyone; HR only employee accounts in their own company.
 async def verify_user_access(
     db: AsyncSession,
     target_user: User,
@@ -48,6 +55,7 @@ async def verify_user_access(
             "HR cannot manage privileged user accounts."
         )
 
+    # Find the company of the target account's employee record.
     result = await db.execute(
         select(Employee.company_id).where(
             Employee.id == target_user.employee_id,
@@ -70,6 +78,7 @@ async def verify_user_access(
         )
 
 
+# Creates a login account for an existing, active employee.
 async def create_user(
     db: AsyncSession,
     user_data: UserCreate,
@@ -88,6 +97,7 @@ async def create_user(
     if not employee.email:
         raise ValueError("Employee does not have an email address.")
 
+    # HR limits: own company and the Employee role only.
     if current_user.role == Role.HR.value:
         current_company_id = await get_user_company_id(
             db, current_user
@@ -108,6 +118,7 @@ async def create_user(
             "You are not allowed to create user accounts."
         )
 
+    # One account per employee.
     existing_user = await user_repository.get_user_by_employee_id(
         db, employee.id
     )
@@ -117,6 +128,7 @@ async def create_user(
             "This employee already has a user account."
         )
 
+    # The login email comes from the employee record, stored in lowercase.
     email = employee.email.strip().lower()
 
     existing_email = await user_repository.get_user_by_email(
@@ -133,15 +145,18 @@ async def create_user(
         {
             "employee_id": employee.id,
             "email": email,
+            # Only the password hash is stored.
             "hashed_password": hash_password(user_data.password),
             "role": user_data.role.value,
             "is_active": True,
         },
     )
+    # Cached user lists are now out of date.
     await delete_cache_pattern("user:*")
     return user
 
 
+# Returns a paginated list of accounts (Admin and HR only).
 async def get_users(
     db: AsyncSession,
     current_user: User,
@@ -184,6 +199,7 @@ async def get_users(
     if cached is not None:
         return cached
 
+    # Not cached: load from the database.
     users, total = await user_repository.get_users(
         db,
         role=role,
@@ -196,6 +212,7 @@ async def get_users(
         company_id=company_id,
     )
 
+    # Convert to plain data so it can be cached.
     result = {
         "items": [
             UserResponse.model_validate(user).model_dump(mode="json")
@@ -213,6 +230,7 @@ async def get_users(
     return result
 
 
+# Returns one account after an access check.
 async def get_user(
     db: AsyncSession,
     user_id: int,
@@ -232,12 +250,14 @@ async def get_user(
     return user
 
 
+# Updates only the fields sent in the request.
 async def update_user(
     db: AsyncSession,
     user_id: int,
     user_data: UserUpdate,
     current_user: User,
 ) -> User:
+    # Also checks that the current user may manage this account.
     user = await get_user(
         db, user_id, current_user
     )
@@ -279,6 +299,7 @@ async def update_user(
     return user
 
 
+# Deactivates an account; users cannot deactivate their own.
 async def deactivate_user(
     db: AsyncSession,
     user_id: int,

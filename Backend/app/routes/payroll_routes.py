@@ -1,12 +1,17 @@
+# Payroll routes: endpoints for creating, listing, viewing and updating payroll.
 
+# Decimal is used for exact money values.
 from decimal import Decimal
 
+# FastAPI tools and the async database session type.
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Database session and authentication.
 from app.database import get_db
 from app.core.permissions import Role, get_current_user
 
+# Request and response schemas.
 from app.schemas.payroll import (
     PayrollCreate,
     PayrollUpdate,
@@ -15,15 +20,18 @@ from app.schemas.payroll import (
     PayrollListResponse,
 )
 
+# Payroll business logic.
 from app.services import payroll_service
 
 
+# All routes in this file start with /payroll.
 router = APIRouter(
     prefix="/payroll",
     tags=["Payroll"],
 )
 
 
+# POST /payroll/: create payroll. Any role restriction must happen in the service.
 @router.post(
     "/",
     response_model=PayrollResponse,
@@ -45,6 +53,7 @@ async def create_payroll(
         current_user,
     )
 
+# GET /payroll/: filtered, paginated payroll list.
 @router.get(
     "/",
     response_model=PayrollListResponse,  # Add this
@@ -59,11 +68,14 @@ async def get_payroll_records(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
 
+    # Filter by employee.
     employee_id: int | None = Query(None, gt=0),
 
+    # Filter by a single month and/or year.
     month: int | None = Query(None, ge=1, le=12),
     year: int | None = Query(None, ge=2000),
 
+    # Filter by a period range.
     from_month: int | None = Query(None, ge=1, le=12),
     from_year: int | None = Query(None, ge=2000),
     to_month: int | None = Query(None, ge=1, le=12),
@@ -71,6 +83,7 @@ async def get_payroll_records(
 
     search: str | None = Query(None, min_length=1),
 
+    # Filter by net payable amount.
     min_net_payable: Decimal | None = Query(None, ge=0),
     max_net_payable: Decimal | None = Query(None, ge=0),
 
@@ -105,6 +118,7 @@ async def get_payroll_records(
         sort_order=sort_order,
     )
 
+    # Employees get the employee version of the response schema.
     if current_user.role == Role.EMPLOYEE.value:
         result["items"] = [
             EmployeePayrollResponse.model_validate(item)
@@ -114,6 +128,7 @@ async def get_payroll_records(
     return result
 
 
+# GET /payroll/employee/{employee_id}: one employee's payroll history.
 @router.get(
     "/employee/{employee_id}",
     response_model=list[PayrollResponse | EmployeePayrollResponse],
@@ -143,6 +158,8 @@ async def get_employee_payroll(
     return records
 
 
+# GET /payroll/period: records between two periods.
+# Declared before /{payroll_id} so 'period' is not read as an ID.
 @router.get(
     "/period",
     summary="Get payroll by period range",
@@ -163,6 +180,7 @@ async def get_payroll_by_period(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    # Tuples compare year first, then month.
     if (from_year, from_month) > (to_year, to_month):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -189,6 +207,7 @@ async def get_payroll_by_period(
     return result
 
 
+# GET /payroll/{payroll_id}: one payslip.
 @router.get(
     "/{payroll_id}",
     response_model=PayrollResponse | EmployeePayrollResponse,
@@ -215,6 +234,7 @@ async def get_payroll(
     return payroll
 
 
+# PATCH /payroll/{payroll_id}: update payroll. The role check is left to the service.
 @router.patch(
     "/{payroll_id}",
     response_model=PayrollResponse,
