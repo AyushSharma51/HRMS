@@ -4,6 +4,8 @@ name = "backend"
 version = "0.1.0"
 [tool.poetry]
 package-mode = false
+dependencies = {}
+dev-dependencies = {}
 description = ""
 authors = [
     { name = "Ayush", email = "sharmaayush9118@gmail.com" }
