@@ -1,9 +1,14 @@
+# Leave service: balance, applying, listing and reviewing leave.
+
+# hashlib and json build cache keys.
 import hashlib
 import json
 from datetime import date, datetime, timezone
 
+# Async database session type.
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Access control, cache, leave policy, models, repository and schemas.
 from app.core.access_control import (
     check_employee_access,
     get_user_company_id,
@@ -22,6 +27,7 @@ from app.repositories import leave_repository
 from app.schemas.leave import LeaveCreate, LeaveResponse, LeaveReview
 
 
+# Raised when a leave request cannot be found.
 class LeaveNotFoundError(ValueError):
     pass
 
@@ -37,16 +43,19 @@ def leave_cache_key(
         "role": current_user.role,
         **filters,
     }
+    # sort_keys gives the same text for the same data.
     serialized = json.dumps(payload, sort_keys=True, default=str)
     digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
     return f"leave:{operation}:{digest}"
 
 
 
+# Number of days, counting both the start and end date.
 def days_between(from_date: date, to_date: date) -> int:
     return (to_date - from_date).days + 1
 
 
+# Returns the user's allowance, used and remaining days for each leave type.
 async def get_balance(
     db: AsyncSession,
     current_user: User,
@@ -55,6 +64,7 @@ async def get_balance(
     # Authorization/employee resolution runs BEFORE the cache read,
     # so a deleted employee can never be served cached data.
     employee = await get_user_employee(db, current_user)
+    # Default to the current year.
     effective_year = year or date.today().year
 
     cache_key = leave_cache_key(
@@ -69,6 +79,7 @@ async def get_balance(
 
     balance = []
 
+    # Only approved leave counts as used here.
     for leave_type in LeaveType:
         used = await leave_repository.sum_leave_days(
             db,
@@ -84,14 +95,17 @@ async def get_balance(
                 "leave_type": leave_type.value,
                 "allowance": allowance,
                 "used": used,
+                # Never show a negative remaining balance.
                 "remaining": max(allowance - used, 0),
             }
         )
 
+    # Cache the result for 2 minutes.
     await set_cache(cache_key, balance, ttl=120)
     return balance
 
 
+# Creates a pending leave request after validating dates and allowance.
 async def apply_leave(
     db: AsyncSession,
     current_user: User,
@@ -109,6 +123,7 @@ async def apply_leave(
             f"A leave application can cover at most {MAX_DAYS_PER_REQUEST} days."
         )
 
+    # Reject dates that clash with another request.
     overlapping = await leave_repository.get_overlapping_leave(
         db,
         employee.id,
@@ -151,10 +166,12 @@ async def apply_leave(
         },
     )
 
+    # Clear cached leave data so it is not out of date.
     await delete_cache_pattern("leave:*")
     return created_leave
 
 
+# Returns the user's own leaves with filters, sorting and pagination.
 async def get_my_leaves(
     db: AsyncSession,
     current_user: User,
@@ -192,10 +209,12 @@ async def get_my_leaves(
         leave_type=leave_type,
         sort_by=sort_by,
         sort_order=sort_order,
+        # Skip the records on earlier pages.
         offset=(page - 1) * page_size,
         limit=page_size,
     )
 
+    # Convert to plain dictionaries so the result can be cached.
     result = [
         LeaveResponse.model_validate(record).model_dump(mode="json")
         for record in records
@@ -205,6 +224,7 @@ async def get_my_leaves(
     return result
 
 
+# Returns one leave request after checking access to the employee.
 async def get_leave(
     db: AsyncSession,
     current_user: User,
@@ -220,6 +240,7 @@ async def get_leave(
     return leave
 
 
+# Returns a paginated list of leaves within the user's company scope.
 async def list_leaves(
     db: AsyncSession,
     current_user: User,
@@ -233,6 +254,7 @@ async def list_leaves(
     sort_by: str = "created_at",
     sort_order: str = "desc",
 ) -> dict:
+    # Admins may choose any company; others are limited to their own.
     if current_user.role == Role.ADMIN.value:
         company_scope = company_id
     else:
@@ -287,6 +309,7 @@ async def list_leaves(
         "total": total,
         "page": page,
         "page_size": page_size,
+        # Round up so a partly filled last page is counted.
         "total_pages": (total + page_size - 1) // page_size,
     }
 
@@ -294,6 +317,7 @@ async def list_leaves(
     return result
 
 
+# Approves or rejects a pending leave request.
 async def review_leave(
     db: AsyncSession,
     current_user: User,
@@ -307,12 +331,14 @@ async def review_leave(
 
     await check_employee_access(db, current_user, leave.employee_id)
 
+    # Nobody may review their own request.
     if leave.employee_id == current_user.employee_id:
         raise ValueError("You cannot review your own leave application.")
 
     if leave.status != "pending":
         raise ValueError("This leave application was already reviewed.")
 
+    # Check the allowance again at approval time.
     if decision.status == "approved":
         used = await leave_repository.sum_leave_days(
             db,

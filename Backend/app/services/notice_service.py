@@ -1,11 +1,16 @@
+# Notice service: permissions, caching and business rules for notices.
+
+# hashlib and json build cache keys.
 import hashlib
 import json
 from datetime import datetime
 
+# HTTP errors, JSON conversion and the async database session.
 from fastapi import HTTPException, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Roles, access control, cache helpers, User model, repositories and schemas.
 from app.core.permissions import Role
 from app.core.access_control import (
     check_company_access,
@@ -26,9 +31,11 @@ from app.repositories import (
 from app.schemas.notice import NoticeCreate, NoticeUpdate
 
 
+# How long a notice list stays cached, in seconds.
 NOTICE_CACHE_TTL = 120
 
 
+# Error type for a missing notice.
 class NoticeNotFoundError(ValueError):
     pass
 
@@ -64,6 +71,7 @@ async def invalidate_notice_cache() -> None:
     await delete_cache_pattern("notice:*")
 
 
+# The recipient must be a non-deleted employee of the notice's company.
 async def validate_recipient(
     db: AsyncSession,
     employee_id: int,
@@ -82,6 +90,7 @@ async def validate_recipient(
         )
 
 
+# Creates a notice (Admin and HR only).
 async def create_notice(
     db: AsyncSession,
     notice_data: NoticeCreate,
@@ -124,11 +133,13 @@ async def create_notice(
         data,
     )
 
+    # Cached lists are now out of date.
     await invalidate_notice_cache()
 
     return notice
 
 
+# Returns one notice after an access check.
 async def get_notice(
     db: AsyncSession,
     notice_id: int,
@@ -140,6 +151,7 @@ async def get_notice(
     )
 
 
+# Returns a paginated list of notices the user is allowed to see.
 async def get_notices(
     db: AsyncSession,
     current_user: User,
@@ -169,6 +181,7 @@ async def get_notices(
             detail="Your account is not authorized to access notices.",
         )
 
+    # Non-admins: no scheduled notices, and only their own company.
     if current_user.role != Role.ADMIN.value:
         include_scheduled = False
 
@@ -193,6 +206,7 @@ async def get_notices(
 
         company_id = own_company_id
 
+    # Employees can only ask for their own notices.
     if current_user.role == Role.EMPLOYEE.value:
         if (
             employee_id is not None
@@ -218,6 +232,7 @@ async def get_notices(
         # HR can view all notices in their own company.
         employee_id = None
 
+    # Reject a reversed date range.
     if created_from and created_to and created_from > created_to:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -249,6 +264,7 @@ async def get_notices(
     if cached_result is not None:
         return cached_result
 
+    # Not cached: load from the database.
     notices, total = await notice_repository.get_notices(
         db,
         company_id=company_id,
@@ -267,11 +283,13 @@ async def get_notices(
         page_size=page_size,
     )
 
+    # Convert to JSON-safe data so it can be cached.
     result = {
         "items": jsonable_encoder(notices),
         "total": total,
         "page": page,
         "page_size": page_size,
+        # Round up so a partly filled last page is counted.
         "total_pages": (total + page_size - 1) // page_size,
         "has_next": page * page_size < total,
         "has_previous": page > 1,
@@ -286,6 +304,7 @@ async def get_notices(
     return result
 
 
+# Updates a notice while keeping audience and recipient consistent.
 async def update_notice(
     db: AsyncSession,
     notice_id: int,
@@ -309,6 +328,7 @@ async def update_notice(
         exclude_unset=True
     )
 
+    # Company the notice will belong to after the update.
     new_company_id = update_data.get(
         "company_id",
         notice.company_id,
@@ -318,11 +338,13 @@ async def update_notice(
         db, current_user, new_company_id
     )
 
+    # Audience the notice will have after the update.
     audience = update_data.get(
         "audience_type",
         notice.audience_type,
     )
 
+    # A company-wide notice has no single recipient.
     if audience == "all":
         if update_data.get("employee_id") is not None:
             raise ValueError(
@@ -332,6 +354,7 @@ async def update_notice(
         update_data["employee_id"] = None
 
     else:
+        # An individual notice needs a valid recipient.
         recipient_id = update_data.get(
             "employee_id",
             notice.employee_id,
@@ -359,6 +382,7 @@ async def update_notice(
     return updated_notice
 
 
+# Deletes a notice (Admin and HR only) and clears the cache.
 async def delete_notice(
     db: AsyncSession,
     notice_id: int,

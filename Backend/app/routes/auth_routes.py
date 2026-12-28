@@ -2,43 +2,39 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.permissions import get_current_user
+ 
+from app.core.permissions import get_current_user, get_current_user_optional
 from app.core.rate_limit import check_rate_limit, client_ip
-from app.core.security import decode_access_token, hash_password
-from app.database import get_db
-from app.models.user import User
-from app.models.user_backup_code import UserBackupCode
-from app.repositories import user_repository
-from app.schemas.auth import (
-    ChangePasswordRequest,
-    ChangePasswordVerifyRequest,
-    ChangePasswordVerifyResponse,
-    ForgotPasswordRequest,
-    ForgotPasswordVerifyRequest,
-    ForgotPasswordVerifyResponse,
-    ResetPasswordRequest,
-    TokenResponse,
-    TotpSetupResponse,
-    TotpVerifySetupRequest,
-    UserResponse,
-    BackupCodeVerifyRequest,
-    ForgotPasswordVerifyBackupRequest,
-)
 from app.core.security import (
     decode_access_token,
     decrypt_totp_secret,
     encrypt_totp_secret,
     hash_password,
 )
+from app.database import get_db
+from app.models.user import User
+from app.models.user_backup_code import UserBackupCode
+from app.repositories import user_repository
+from app.schemas.auth import (
+    BackupCodeVerifyRequest,
+    ForgotPasswordRequest,
+    ForgotPasswordVerifyBackupRequest,
+    PasswordChangeVerifyRequest,
+    PasswordChangeVerifyResponse,
+    SetPasswordRequest,
+    TokenResponse,
+    TotpSetupResponse,
+    TotpVerifySetupRequest,
+    UserResponse,
+)
 from app.services import auth_service, totp_service
-
+ 
 router = APIRouter(
     prefix="/auth",
     tags=["Auth"],
 )
-
-
+ 
+ 
 @router.post(
     "/login",
     response_model=TokenResponse,
@@ -57,7 +53,7 @@ async def login(
             form_data.username,
             form_data.password,
         )
-
+ 
     except ValueError as error:
         await auth_service.log_audit(
             db,
@@ -72,7 +68,7 @@ async def login(
             detail="Invalid email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
-
+ 
     await auth_service.log_audit(
         db,
         "login",
@@ -85,8 +81,8 @@ async def login(
         access_token=auth_service.create_token_for_user(user),
         token_type="bearer",
     )
-
-
+ 
+ 
 @router.get(
     "/me",
     response_model=UserResponse,
@@ -95,46 +91,50 @@ async def get_me(
     current_user: User = Depends(get_current_user),
 ):
     return current_user
-
+ 
 # --------------------------------------------------
 # TOTP enrollment (requires login)
 # --------------------------------------------------
-
+ 
 @router.post(
     "/totp/setup",
     response_model=TotpSetupResponse,
 )
 async def totp_setup(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await check_rate_limit(
+        f"totp-setup:{current_user.id}", limit=5, window_seconds=900
+    )
     if current_user.totp_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Authenticator is already enabled.",
         )
-
+ 
     # Clean up any previous unconfirmed enrollment
     await db.execute(
         delete(UserBackupCode).where(
             UserBackupCode.user_id == current_user.id
         )
     )
-
+ 
     secret = totp_service.generate_secret()
     current_user.totp_secret = encrypt_totp_secret(secret)
     current_user.totp_enabled = False
     current_user.totp_last_used_counter = None
-
+ 
     backup_codes = totp_service.generate_backup_codes()
     for code in backup_codes:
         db.add(UserBackupCode(
             user_id=current_user.id,
             code_hash=totp_service.hash_backup_code(code),
         ))
-
+ 
     await db.commit()
-
+ 
     uri = totp_service.provisioning_uri(secret, current_user.email)
     return TotpSetupResponse(
         secret=secret,
@@ -142,8 +142,8 @@ async def totp_setup(
         qr_code_base64=totp_service.qr_code_base64(uri),
         backup_codes=backup_codes,
     )
-
-
+ 
+ 
 @router.post(
     "/totp/verify-setup",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -167,7 +167,7 @@ async def totp_verify_setup(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Run /totp/setup first.",
         )
-
+ 
     plaintext_secret = decrypt_totp_secret(current_user.totp_secret)
     ok, counter = totp_service.verify_totp(
         plaintext_secret,
@@ -187,7 +187,7 @@ async def totp_verify_setup(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid authenticator code.",
         )
-
+ 
     current_user.totp_enabled = True
     current_user.totp_last_used_counter = counter
     await db.commit()
@@ -199,73 +199,81 @@ async def totp_verify_setup(
         ip=client_ip(request),
         success=True,
     )
-    
+   
 # --------------------------------------------------
-# Change password (logged-in, TOTP-gated)
+# Backup code verification (fallback when phone is lost)
 # --------------------------------------------------
-
+ 
 @router.post(
-    "/change-password/verify",
-    response_model=ChangePasswordVerifyResponse,
+    "/change-password/verify-backup",
+    response_model=PasswordChangeVerifyResponse,
 )
-async def change_password_verify(
+async def change_password_verify_backup(
     request: Request,
-    payload: ChangePasswordVerifyRequest,
+    payload: BackupCodeVerifyRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     await check_rate_limit(
-        f"change-pw-verify:{current_user.id}", limit=5, window_seconds=900
+        f"change-pw-backup:{current_user.id}", limit=5, window_seconds=900
     )
-    if not current_user.totp_enabled or not current_user.totp_secret:
+ 
+    if not current_user.totp_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Authenticator is not enabled for this account.",
         )
-
-    plaintext_secret = decrypt_totp_secret(current_user.totp_secret)
-    ok, counter = totp_service.verify_totp(
-        plaintext_secret,
-        payload.code,
-        current_user.totp_last_used_counter,
+ 
+    ok = await totp_service.verify_and_consume_backup_code(
+        db, current_user, payload.code
     )
     if not ok:
+        await auth_service.log_audit(
+            db,
+            "change_password_verify_backup",
+            user_id=current_user.id,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid or used backup code",
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid authenticator code.",
+            detail="Invalid or already used backup code.",
         )
-
-    current_user.totp_last_used_counter = counter
-    await db.commit()
-
-    token = auth_service.create_change_password_token(current_user)
-    return ChangePasswordVerifyResponse(change_token=token)
-
-
+ 
+    await auth_service.log_audit(
+        db,
+        "change_password_verify_backup",
+        user_id=current_user.id,
+        email=current_user.email,
+        ip=client_ip(request),
+        success=True,
+    )
+ 
+    token = auth_service.create_password_change_token(current_user)
+    return PasswordChangeVerifyResponse(password_change_token=token)
+ 
+ 
 @router.post(
-    "/change-password",
-    status_code=status.HTTP_204_NO_CONTENT,
+    "/forgot-password/verify-backup",
+    response_model=PasswordChangeVerifyResponse,
 )
-async def change_password(
+async def forgot_password_verify_backup(
     request: Request,
-    payload: ChangePasswordRequest,
+    payload: ForgotPasswordVerifyBackupRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
 ):
-    from app.core.security import decode_access_token
-
-    decoded = decode_access_token(payload.change_token)
-    if not decoded or decoded.get("purpose") != "change_password":
+    await check_rate_limit(
+        f"forgot-pw-backup:{client_ip(request)}", limit=5, window_seconds=900
+    )
+ 
+    decoded = decode_access_token(payload.challenge_token)
+    if not decoded or decoded.get("purpose") != "reset_challenge":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired change token.",
+            detail="Invalid or expired challenge token.",
         )
-    if str(decoded.get("sub")) != str(current_user.id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Token does not match this account.",
-        )
-
+ 
     user = await user_repository.get_user_by_id(
         db, int(decoded.get("sub"))
     )
@@ -274,30 +282,46 @@ async def change_password(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired challenge token.",
         )
-
-    if decoded.get("nonce") != user.password_reset_nonce:
+ 
+    if not user.totp_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired challenge token.",
+            detail="Authenticator is not enabled for this account.",
         )
-
-    from datetime import datetime, timezone
-    user.hashed_password = hash_password(payload.new_password)
-    user.password_changed_at = datetime.now(timezone.utc)
-    await db.commit()
+ 
+    ok = await totp_service.verify_and_consume_backup_code(
+        db, user, payload.code
+    )
+    if not ok:
+        await auth_service.log_audit(
+            db,
+            "forgot_password_verify_backup",
+            user_id=user.id,
+            ip=client_ip(request),
+            success=False,
+            detail="invalid or used backup code",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used backup code.",
+        )
+ 
     await auth_service.log_audit(
         db,
-        "change_password",
-        user_id=current_user.id,
-        email=current_user.email,
+        "forgot_password_verify_backup",
+        user_id=user.id,
+        email=user.email,
         ip=client_ip(request),
         success=True,
     )
-    
+ 
+    password_change_token = auth_service.create_password_change_token(user)
+    return PasswordChangeVerifyResponse(password_change_token=password_change_token)
+ 
 # --------------------------------------------------
-# Forgot password (TOTP-gated, no email step)
+# Forgot password (entry point for unauthenticated users)
 # --------------------------------------------------
-
+ 
 @router.post(
     "/forgot-password",
     status_code=status.HTTP_200_OK,
@@ -313,8 +337,7 @@ async def forgot_password(
     user = await user_repository.get_user_by_email(
         db, payload.email
     )
-
-    # Generic response shape regardless of whether the account exists.
+ 
     if (
         user is None
         or not user.is_active
@@ -334,7 +357,7 @@ async def forgot_password(
             "message": "If an account exists and is enrolled, you may proceed.",
             "challenge_token": None,
         }
-
+ 
     import secrets as _secrets
     user.password_reset_nonce = _secrets.token_hex(32)
     await db.commit()
@@ -351,42 +374,58 @@ async def forgot_password(
         "message": "If an account exists and is enrolled, you may proceed.",
         "challenge_token": token,
     }
-
-
+# --------------------------------------------------
+# Unified password change (works for both logged-in and forgot-password)
+# --------------------------------------------------
+ 
 @router.post(
-    "/forgot-password/verify",
-    response_model=ForgotPasswordVerifyResponse,
+    "/verify-password-change",
+    response_model=PasswordChangeVerifyResponse,
 )
-async def forgot_password_verify(
+async def verify_password_change(
     request: Request,
-    payload: ForgotPasswordVerifyRequest,
+    payload: PasswordChangeVerifyRequest,
     db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_current_user_optional),
 ):
-    await check_rate_limit(
-        f"forgot-pw-verify:{client_ip(request)}", limit=5, window_seconds=900
-    )
-    decoded = decode_access_token(payload.challenge_token)
-    if not decoded or decoded.get("purpose") != "reset_challenge":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired challenge token.",
-        )
-
-    user = await user_repository.get_user_by_id(
-        db, int(decoded.get("sub"))
-    )
-    if user is None or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired challenge token.",
-        )
-
+    # Determine user: from JWT (logged in) or from challenge_token (forgot password)
+    if current_user is not None:
+        user = current_user
+    else:
+        if not payload.challenge_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Challenge token required for unauthenticated requests.",
+            )
+        decoded = decode_access_token(payload.challenge_token)
+        if not decoded or decoded.get("purpose") != "reset_challenge":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired challenge token.",
+            )
+        user = await user_repository.get_user_by_id(db, int(decoded.get("sub")))
+        if user is None or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired challenge token.",
+            )
+        if decoded.get("nonce") != user.password_reset_nonce:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired challenge token.",
+            )
+ 
     if not user.totp_enabled or not user.totp_secret:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Authenticator is not enabled for this account.",
         )
-
+ 
+    # Rate limit per user
+    await check_rate_limit(
+        f"pw-verify:{user.id}", limit=5, window_seconds=900
+    )
+ 
     plaintext_secret = decrypt_totp_secret(user.totp_secret)
     ok, counter = totp_service.verify_totp(
         plaintext_secret,
@@ -395,185 +434,62 @@ async def forgot_password_verify(
     )
     if not ok:
         await auth_service.log_audit(
-            db,
-            "forgot_password_verify",
-            user_id=user.id,
-            ip=client_ip(request),
-            success=False,
-            detail="invalid code",
+            db, "password_verify", user_id=user.id, ip=client_ip(request),
+            success=False, detail="invalid code",
         )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid authenticator code.",
         )
-
+ 
     user.totp_last_used_counter = counter
     await db.commit()
+ 
+    token = auth_service.create_password_change_token(user)
     await auth_service.log_audit(
-        db,
-        "forgot_password_verify",
-        user_id=user.id,
-        email=user.email,
-        ip=client_ip(request),
-        success=True,
+        db, "password_verify", user_id=user.id, email=user.email,
+        ip=client_ip(request), success=True,
     )
-
-    reset_token = auth_service.create_reset_password_token(user)
-    return ForgotPasswordVerifyResponse(reset_token=reset_token)
-
-
+    return PasswordChangeVerifyResponse(password_change_token=token)
+ 
+ 
 @router.post(
-    "/reset-password",
+    "/set-password",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def reset_password(
+async def set_password(
     request: Request,
-    payload: ResetPasswordRequest,
+    payload: SetPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    decoded = decode_access_token(payload.reset_token)
-    if not decoded or decoded.get("purpose") != "reset_password":
+    decoded = decode_access_token(payload.password_change_token)
+    if not decoded or decoded.get("purpose") != "password_change":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired reset token.",
+            detail="Invalid or expired password change token.",
         )
-
-    user = await user_repository.get_user_by_id(
-        db, int(decoded.get("sub"))
-    )
+ 
+    user = await user_repository.get_user_by_id(db, int(decoded.get("sub")))
     if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired reset token.",
+            detail="Invalid or expired password change token.",
         )
-
-    from datetime import datetime, timezone
-
-    if decoded.get("nonce") != user.password_reset_nonce:
+ 
+    # Verify nonce if present (forgot-password flow)
+    if decoded.get("nonce") and decoded.get("nonce") != user.password_reset_nonce:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired reset token.",
+            detail="Invalid or expired password change token.",
         )
-
+ 
+    from datetime import datetime, timezone
     user.hashed_password = hash_password(payload.new_password)
     user.password_changed_at = datetime.now(timezone.utc)
-    user.password_reset_nonce = None
+    user.password_reset_nonce = None  # clear nonce (single-use)
     await db.commit()
-    
-# --------------------------------------------------
-# Backup code verification (fallback when phone is lost)
-# --------------------------------------------------
-
-@router.post(
-    "/change-password/verify-backup",
-    response_model=ChangePasswordVerifyResponse,
-)
-async def change_password_verify_backup(
-    request: Request,
-    payload: BackupCodeVerifyRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    await check_rate_limit(
-        f"change-pw-backup:{current_user.id}", limit=5, window_seconds=900
-    )
-
-    if not current_user.totp_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Authenticator is not enabled for this account.",
-        )
-
-    ok = await totp_service.verify_and_consume_backup_code(
-        db, current_user, payload.code
-    )
-    if not ok:
-        await auth_service.log_audit(
-            db,
-            "change_password_verify_backup",
-            user_id=current_user.id,
-            ip=client_ip(request),
-            success=False,
-            detail="invalid or used backup code",
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or already used backup code.",
-        )
-
+ 
     await auth_service.log_audit(
-        db,
-        "change_password_verify_backup",
-        user_id=current_user.id,
-        email=current_user.email,
-        ip=client_ip(request),
-        success=True,
+        db, "set_password", user_id=user.id, email=user.email,
+        ip=client_ip(request), success=True,
     )
-
-    token = auth_service.create_change_password_token(current_user)
-    return ChangePasswordVerifyResponse(change_token=token)
-
-
-@router.post(
-    "/forgot-password/verify-backup",
-    response_model=ForgotPasswordVerifyResponse,
-)
-async def forgot_password_verify_backup(
-    request: Request,
-    payload: ForgotPasswordVerifyBackupRequest,
-    db: AsyncSession = Depends(get_db),
-):
-    await check_rate_limit(
-        f"forgot-pw-backup:{client_ip(request)}", limit=5, window_seconds=900
-    )
-
-    decoded = decode_access_token(payload.challenge_token)
-    if not decoded or decoded.get("purpose") != "reset_challenge":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired challenge token.",
-        )
-
-    user = await user_repository.get_user_by_id(
-        db, int(decoded.get("sub"))
-    )
-    if user is None or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired challenge token.",
-        )
-
-    if not user.totp_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Authenticator is not enabled for this account.",
-        )
-
-    ok = await totp_service.verify_and_consume_backup_code(
-        db, user, payload.code
-    )
-    if not ok:
-        await auth_service.log_audit(
-            db,
-            "forgot_password_verify_backup",
-            user_id=user.id,
-            ip=client_ip(request),
-            success=False,
-            detail="invalid or used backup code",
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or already used backup code.",
-        )
-
-    await auth_service.log_audit(
-        db,
-        "forgot_password_verify_backup",
-        user_id=user.id,
-        email=user.email,
-        ip=client_ip(request),
-        success=True,
-    )
-
-    reset_token = auth_service.create_reset_password_token(user)
-    return ForgotPasswordVerifyResponse(reset_token=reset_token)
