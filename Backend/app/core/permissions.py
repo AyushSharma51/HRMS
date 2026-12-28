@@ -3,7 +3,7 @@ from enum import Enum
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.cache import get_cache, set_cache
 from app.core.security import decode_access_token
 from app.database import get_db
 from app.models.user import User
@@ -55,16 +55,48 @@ async def get_current_user(
     except (TypeError, ValueError):
         raise unauthorized("Invalid token subject.")
 
-    user = await user_repository.get_user_by_id(db, user_id)
+    # Check local cache first
+    cache_key = f"auth:user:{user_id}"
 
-    if user is None or not user.is_active:
+    cached_user = await get_cache(cache_key)
+
+    if cached_user is not None:
+        user = User(**cached_user)
+
+    else:
+        # Cache miss: fetch from PostgreSQL
+        user = await user_repository.get_user_by_id(
+            db, user_id
+        )
+
+        if user is None:
+            raise unauthorized("User not found or inactive.")
+
+        # Store only the fields needed for authentication
+        user_data = {
+            "id": user.id,
+            "email": user.email,
+            "role": user.role,
+            "employee_id": user.employee_id,
+            "is_active": user.is_active,
+        }
+
+        await set_cache(
+            cache_key,
+            user_data,
+            ttl=30,
+        )
+
+    # Existing security checks
+    if not user.is_active:
         raise unauthorized("User not found or inactive.")
 
     if user.role not in {role.value for role in Role}:
-        raise forbidden("Your account is not authorized to access this application.")
+        raise forbidden(
+            "Your account is not authorized to access this application."
+        )
 
     return user
-
 
 def require_roles(*roles: Role):
     allowed_roles = {role.value for role in roles}

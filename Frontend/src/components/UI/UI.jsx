@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from "react";
+
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, X } from "lucide-react";
 
@@ -45,10 +46,29 @@ export function Avatar({ name, seed, className = "" }) {
   );
 }
 
-export function Person({ name, detail, seed }) {
+export function Person({ name, detail, seed, photo }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [photo]);
+
+  const hasPhoto = Boolean(photo) && !imageFailed;
+
   return (
     <div className="person">
-      <Avatar name={name} seed={seed} />
+      {hasPhoto ? (
+        <img
+          src={photo}
+          alt={`${name || "Employee"} profile`}
+          className={`avatar tone${toneFor(seed ?? name)}`}
+          style={{ objectFit: "cover" }}
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <Avatar name={name} seed={seed} />
+      )}
+
       <div>
         <b>{name}</b>
         {detail && <small>{detail}</small>}
