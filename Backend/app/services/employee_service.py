@@ -13,6 +13,8 @@ from app.repositories import employee_repository
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 from app.services.storage_service import storage_service
 
+from math import ceil
+
 
 async def generate_employee_code(
     db: AsyncSession,
@@ -96,33 +98,74 @@ async def create_employee(
     return await employee_repository.create_employee(db, data)
 
 
+
 async def get_employees(
     db: AsyncSession,
     current_user: User,
     company_id: int | None = None,
+    designation_id: int | None = None,
+    employment_status: str | None = None,
+    employment_type: str | None = None,
+    city: str | None = None,
+    state: str | None = None,
+    search: str | None = None,
+    joining_from=None,
+    joining_to=None,
+    sort_by: str = "first_name",
+    sort_order: str = "asc",
+    page: int = 1,
+    page_size: int = 10,
 ):
+    # Employees can only retrieve their own employee record.
     if current_user.role == Role.EMPLOYEE.value:
-        employee = await check_employee_access(
-            db, current_user, current_user.employee_id
+        employee = await check_employee_access(db, current_user)
+        employees = [employee] if page == 1 else []
+        total = 1
+
+    else:
+        # HR users are restricted to their own company.
+        if current_user.role == Role.HR.value:
+            own_company_id = await get_user_company_id(db, current_user)
+
+            if own_company_id is None:
+                raise PermissionError("HR account is not linked to a company.")
+
+            if company_id is not None and company_id != own_company_id:
+                raise PermissionError("You cannot access another company's employees.")
+
+            company_id = own_company_id
+
+        # Admin and authorized users retrieve filtered employee records.
+        employees, total = await employee_repository.get_employee_records(
+            db,
+            is_deleted=False,
+            company_id=company_id,
+            designation_id=designation_id,
+            employment_status=employment_status,
+            employment_type=employment_type,
+            city=city,
+            state=state,
+            search=search,
+            joining_from=joining_from,
+            joining_to=joining_to,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            page=page,
+            page_size=page_size,
         )
-        return [employee]
 
-    if current_user.role == Role.HR.value:
-        own_company_id = await get_user_company_id(db, current_user)
+    total_pages = ceil(total / page_size) if page_size > 0 else 0
 
-        if company_id is not None and company_id != own_company_id:
-            raise PermissionError(
-                "You cannot access employees from another company."
-            )
+    return {
+        "items": employees,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "has_next": page < total_pages,
+        "has_previous": page > 1,
+    }
 
-        company_id = own_company_id
-
-    if company_id is not None:
-        return await employee_repository.get_active_employees_by_company(
-            db, company_id
-        )
-
-    return await employee_repository.get_active_employees(db)
 
 
 async def get_employee(

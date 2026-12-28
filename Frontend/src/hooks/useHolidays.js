@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+
+import { useCallback, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { holidayApi } from "../api/modules/holiday.api";
 
 // Official Punjab Government 2027 gazetted public holidays only.
-// Source: Punjab Government Gazette, Notification No. 06/03/2026-2PP3/551,
-// dated 15 October 2026.
 const VERIFIED_PUNJAB_2027 = [
   ["Christmas Day", "2026-12-25"],
   ["Republic Day", "2027-01-26"],
@@ -38,27 +39,105 @@ const VERIFIED_PUNJAB_2027 = [
   states: ["Punjab"],
 }));
 
+function mapApiHoliday(h) {
+  return {
+    id: h.id,
+    name: h.name,
+    date: h.holiday_date || h.date,
+    type: h.is_optional
+      ? "Optional holiday"
+      : h.description || "Company holiday",
+    is_optional: Boolean(h.is_optional),
+    description: h.description || "",
+    fromApi: true,
+  };
+}
+
+function mergeHolidays(apiHolidays) {
+  const byKey = new Map();
+
+  for (const item of VERIFIED_PUNJAB_2027) {
+    byKey.set(`${item.date}::${item.name.toLowerCase()}`, item);
+  }
+
+  for (const item of apiHolidays) {
+    for (const [key, existing] of byKey.entries()) {
+      if (!existing.fromApi && existing.date === item.date) {
+        byKey.delete(key);
+      }
+    }
+
+    byKey.set(`api-${item.id ?? `${item.date}-${item.name}`}`, item);
+  }
+
+  return Array.from(byKey.values());
+}
+
+// Shared query configuration for Calendar and login-time preloading.
+export function holidaysQueryOptions() {
+  return {
+    queryKey: ["holidays"],
+    queryFn: async () => {
+      try {
+        const rows = await holidayApi.getHolidays();
+
+        const apiHolidays = Array.isArray(rows)
+          ? rows.map(mapApiHoliday)
+          : Array.isArray(rows?.items)
+            ? rows.items.map(mapApiHoliday)
+            : [];
+
+        return mergeHolidays(apiHolidays);
+      } catch (error) {
+        // Keep the existing fallback if the API is unavailable.
+        return VERIFIED_PUNJAB_2027;
+      }
+    },
+    staleTime: 30 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+  };
+}
+
+function getToday() {
+  const now = new Date();
+
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export default function useHolidays() {
-  const [holidays, setHolidays] = useState([]);
-  const [loadingHolidays, setLoadingHolidays] = useState(true);
-  const [holidayError, setHolidayError] = useState("");
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    const now = new Date();
-    const today = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, "0"),
-      String(now.getDate()).padStart(2, "0"),
-    ].join("-");
+  const query = useQuery(holidaysQueryOptions());
 
-    const upcoming = VERIFIED_PUNJAB_2027
+  const setHolidays = useCallback(
+    (updater) => {
+      queryClient.setQueryData(["holidays"], (current) => {
+        const existing = current ?? VERIFIED_PUNJAB_2027;
+
+        return typeof updater === "function"
+          ? updater(existing)
+          : updater;
+      });
+    },
+    [queryClient]
+  );
+
+  const today = getToday();
+
+  const holidays = useMemo(() => {
+    return (query.data ?? VERIFIED_PUNJAB_2027)
       .filter((holiday) => holiday.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date));
+  }, [query.data, today]);
 
-    setHolidays(upcoming);
-    setHolidayError(upcoming.length ? "" : "No upcoming holidays found.");
-    setLoadingHolidays(false);
-  }, []);
-
-  return { holidays, loadingHolidays, holidayError };
+  return {
+    holidays,
+    setHolidays,
+    loadingHolidays: query.isLoading,
+    holidayError: holidays.length ? "" : "No upcoming holidays found.",
+  };
 }

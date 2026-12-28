@@ -1,6 +1,9 @@
+import hashlib
+import json
 from datetime import datetime
 
 from fastapi import HTTPException, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
@@ -8,6 +11,11 @@ from app.core.access_control import (
     check_company_access,
     check_notice_access,
     get_user_company_id,
+)
+from app.core.cache import (
+    get_cache,
+    set_cache,
+    delete_cache_pattern,
 )
 from app.models.user import User
 from app.repositories import (
@@ -18,8 +26,42 @@ from app.repositories import (
 from app.schemas.notice import NoticeCreate, NoticeUpdate
 
 
+NOTICE_CACHE_TTL = 120
+
+
 class NoticeNotFoundError(ValueError):
     pass
+
+
+def notice_cache_key(
+    current_user: User,
+    **filters,
+) -> str:
+    """Generate a unique cache key for each user and filter combination."""
+
+    payload = {
+        "user_id": current_user.id,
+        "role": current_user.role,
+        "filters": filters,
+    }
+
+    serialized = json.dumps(
+        payload,
+        sort_keys=True,
+        default=str,
+    )
+
+    key_hash = hashlib.sha256(
+        serialized.encode()
+    ).hexdigest()
+
+    return f"notice:list:{key_hash}"
+
+
+async def invalidate_notice_cache() -> None:
+    """Invalidate all cached notice listings."""
+
+    await delete_cache_pattern("notice:*")
 
 
 async def validate_recipient(
@@ -77,10 +119,14 @@ async def create_notice(
     # Record the author when the user is linked to an employee.
     data["created_by"] = current_user.employee_id
 
-    return await notice_repository.create_notice(
+    notice = await notice_repository.create_notice(
         db,
         data,
     )
+
+    await invalidate_notice_cache()
+
+    return notice
 
 
 async def get_notice(
@@ -88,6 +134,7 @@ async def get_notice(
     notice_id: int,
     current_user: User,
 ):
+    # Keep the access check in place for individual notice retrieval.
     return await check_notice_access(
         db, current_user, notice_id
     )
@@ -177,6 +224,31 @@ async def get_notices(
             detail="created_from cannot be later than created_to.",
         )
 
+    # Build the cache key only after resolving access restrictions.
+    cache_key = notice_cache_key(
+        current_user,
+        company_id=company_id,
+        employee_id=employee_id,
+        include_scheduled=include_scheduled,
+        search=search,
+        category=category,
+        audience_type=audience_type,
+        is_important=is_important,
+        is_pinned=is_pinned,
+        created_from=created_from.isoformat() if created_from else None,
+        created_to=created_to.isoformat() if created_to else None,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+    )
+
+    # Return cached results when available.
+    cached_result = await get_cache(cache_key)
+
+    if cached_result is not None:
+        return cached_result
+
     notices, total = await notice_repository.get_notices(
         db,
         company_id=company_id,
@@ -195,8 +267,8 @@ async def get_notices(
         page_size=page_size,
     )
 
-    return {
-        "items": notices,
+    result = {
+        "items": jsonable_encoder(notices),
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -204,6 +276,14 @@ async def get_notices(
         "has_next": page * page_size < total,
         "has_previous": page > 1,
     }
+
+    await set_cache(
+        cache_key,
+        result,
+        ttl=NOTICE_CACHE_TTL,
+    )
+
+    return result
 
 
 async def update_notice(
@@ -268,11 +348,15 @@ async def update_notice(
             new_company_id,
         )
 
-    return await notice_repository.update_notice(
+    updated_notice = await notice_repository.update_notice(
         db,
         notice,
         update_data,
     )
+
+    await invalidate_notice_cache()
+
+    return updated_notice
 
 
 async def delete_notice(
@@ -296,3 +380,5 @@ async def delete_notice(
     await notice_repository.delete_notice(
         db, notice
     )
+
+    await invalidate_notice_cache()

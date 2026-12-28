@@ -97,3 +97,29 @@
     display: none;
   }
 }
+
+/* ------ my profile link css in header-*/
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.topbar-user:hover {
+  background: var(--surface-hover, rgba(128, 128, 128, 0.12));
+}
+
+.topbar-user:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
