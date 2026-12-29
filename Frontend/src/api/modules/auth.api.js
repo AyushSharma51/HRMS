@@ -1,7 +1,7 @@
 
 import api from "../client";
 
-const RESET_API_READY = import.meta.env.VITE_RESET_API_READY === "true";
+const RESET_API_READY = true;
 
 const TOKEN_KEY = "sofsure_hrms_token";
 

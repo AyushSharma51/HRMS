@@ -409,3 +409,83 @@
   border: 2px solid var(--line);
   background: var(--soft);
 }
+/* Create employee profile photo */
+
+.employee-photo-upload {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px;
+  margin: 12px 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.employee-photo-preview {
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+}
+
+.employee-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.employee-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.employee-photo-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.employee-photo-upload-actions strong {
+  width: 100%;
+}
+
+.employee-photo-upload-actions p {
+  width: 100%;
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.employee-photo-select,
+.employee-photo-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+@media (max-width: 550px) {
+  .employee-photo-upload {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .employee-photo-preview {
+    width: 76px;
+    height: 76px;
+  }
+}
