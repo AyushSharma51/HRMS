@@ -41,4 +41,38 @@ export const attendanceApi = {
   getMyCorrections() {
     return request("GET", "/api/attendance/corrections/me");
   },
+    // Leave management
+  getLeaveTypes() {
+    return request("GET", "/api/leaves/types");
+  },
+
+  getLeaveBalance(year) {
+    return request("GET", "/api/leaves/balance", undefined, {
+      params: year ? { year } : {},
+    });
+  },
+
+  applyForLeave(leaveData) {
+    return request("POST", "/api/leaves/", leaveData);
+  },
+
+  getMyLeaves(params = {}) {
+    return request("GET", "/api/leaves/me", undefined, {
+      params,
+    });
+  },
+
+  getLeaveRequests(params = {}) {
+    return request("GET", "/api/leaves/", undefined, {
+      params,
+    });
+  },
+
+  reviewLeave(leaveId, decision) {
+    return request("PATCH", `/api/leaves/${leaveId}/review`, decision);
+  },
+
+  getLeave(leaveId) {
+    return request("GET", `/api/leaves/${leaveId}`);
+  },
 };

@@ -3,7 +3,7 @@ from app.core.leave_policy import leave_year_start, leave_year_end
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-
+ 
 from app.models import Employee, LeaveRequest
 # Whitelist of sortable columns (same pattern as attendance_repository.py).
 # Keys are the API strings; values are column objects, never user input.
@@ -13,13 +13,13 @@ SORTABLE_COLUMNS = {
     "total_days": LeaveRequest.total_days,
     "created_at": LeaveRequest.created_at,
 }
-
+ 
 async def create_leave_request(
     db: AsyncSession,
     leave_data: dict,
 ) -> LeaveRequest:
     leave = LeaveRequest(**leave_data)
-
+ 
     try:
         db.add(leave)
         await db.commit()
@@ -29,8 +29,8 @@ async def create_leave_request(
     except Exception:
         await db.rollback()
         raise
-
-
+ 
+ 
 async def get_leave_by_id(
     db: AsyncSession,
     leave_id: int,
@@ -41,8 +41,8 @@ async def get_leave_by_id(
         .where(LeaveRequest.id == leave_id)
     )
     return result.scalar_one_or_none()
-
-
+ 
+ 
 async def get_overlapping_leave(
     db: AsyncSession,
     employee_id: int,
@@ -58,8 +58,8 @@ async def get_overlapping_leave(
         )
     )
     return result.scalars().first()
-
-
+ 
+ 
 async def sum_leave_days(
     db: AsyncSession,
     employee_id: int,
@@ -77,8 +77,8 @@ async def sum_leave_days(
         )
     )
     return int(result.scalar_one())
-
-
+ 
+ 
 async def list_my_leaves(
     db: AsyncSession,
     employee_id: int,
@@ -95,33 +95,33 @@ async def list_my_leaves(
         .options(selectinload(LeaveRequest.employee))
         .where(LeaveRequest.employee_id == employee_id)
     )
-
+ 
     if year is not None:
         statement = statement.where(
             LeaveRequest.from_date <= leave_year_end(year),
             LeaveRequest.to_date >= leave_year_start(year),
         )
-
+ 
     if status is not None:
         statement = statement.where(LeaveRequest.status == status)
-
+ 
     if leave_type is not None:
         statement = statement.where(LeaveRequest.leave_type == leave_type)
-
+ 
     sort_column = SORTABLE_COLUMNS.get(sort_by, LeaveRequest.from_date)
     ordering = (
         sort_column.asc() if sort_order == "asc" else sort_column.desc()
     )
-
+ 
     statement = statement.order_by(ordering, LeaveRequest.id.desc())
-
+ 
     if limit is not None:
         statement = statement.offset(offset).limit(limit)
-
+ 
     result = await db.execute(statement)
     return list(result.scalars().all())
-
-
+ 
+ 
 async def list_leaves(
     db: AsyncSession,
     company_id: int | None = None,
@@ -135,23 +135,23 @@ async def list_leaves(
     sort_order: str = "desc",
 ) -> tuple[list[LeaveRequest], int]:
     conditions = []
-
+ 
     if company_id is not None:
         conditions.append(Employee.company_id == company_id)
-
+ 
     if employee_id is not None:
         conditions.append(LeaveRequest.employee_id == employee_id)
-
+ 
     if leave_type is not None:
         conditions.append(LeaveRequest.leave_type == leave_type)
-
+ 
     if status is not None:
         conditions.append(LeaveRequest.status == status)
-
+ 
     if year is not None:
         conditions.append(LeaveRequest.from_date <= leave_year_end(year))
         conditions.append(LeaveRequest.to_date >= leave_year_start(year))
-
+ 
     count_statement = (
         select(func.count())
         .select_from(LeaveRequest)
@@ -159,9 +159,9 @@ async def list_leaves(
     )
     if conditions:
         count_statement = count_statement.where(*conditions)
-
+ 
     total = await db.scalar(count_statement) or 0
-
+ 
     statement = (
         select(LeaveRequest)
         .join(Employee, LeaveRequest.employee_id == Employee.id)
@@ -169,20 +169,20 @@ async def list_leaves(
     )
     if conditions:
         statement = statement.where(*conditions)
-
+ 
     sort_column = SORTABLE_COLUMNS.get(sort_by, LeaveRequest.created_at)
     ordering = (
         sort_column.asc() if sort_order == "asc" else sort_column.desc()
     )
-
+ 
     result = await db.execute(
         statement.order_by(ordering, LeaveRequest.id.desc())
         .offset(offset)
         .limit(limit)
     )
     return list(result.scalars().all()), total
-
-
+ 
+ 
 async def update_leave(
     db: AsyncSession,
     leave: LeaveRequest,
@@ -190,7 +190,7 @@ async def update_leave(
 ) -> LeaveRequest:
     for field, value in changes.items():
         setattr(leave, field, value)
-
+ 
     try:
         await db.commit()
         await db.refresh(leave)
@@ -198,3 +198,4 @@ async def update_leave(
     except Exception:
         await db.rollback()
         raise
+ 

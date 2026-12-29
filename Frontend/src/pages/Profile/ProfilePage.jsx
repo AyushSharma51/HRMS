@@ -95,7 +95,13 @@ export default function ProfilePage() {
   const employee = employeeQuery.data ?? null;
 
   // Reporting manager
-  const managerId = employee?.reporting_manager_id;
+  const canViewManager = ["admin", "hr"].includes(
+    String(me?.role || "").toLowerCase()
+  );
+
+  const managerId = canViewManager
+    ? employee?.reporting_manager_id
+    : null;
 
   const managerQuery = useQuery({
     queryKey: ["employees", "detail", managerId],
@@ -105,7 +111,7 @@ export default function ProfilePage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const manager = managerQuery.data ?? null;
+const manager = managerQuery.data ?? null;
 
   // Designations
   const designationsQuery = useQuery({

@@ -1,0 +1,392 @@
+.leave-requests-page {
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 30px;
+  color: #263653;
+}
+
+.lr-page-header,
+.lr-list-header,
+.lr-request-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.lr-page-header {
+  margin-bottom: 24px;
+}
+
+.lr-page-header h1,
+.lr-list-header h2 {
+  margin: 0;
+  color: #243451;
+}
+
+.lr-page-header h1 {
+  font-size: 25px;
+}
+
+.lr-page-header p,
+.lr-list-header p {
+  margin: 6px 0 0;
+  color: #7b879b;
+  font-size: 13px;
+}
+
+.lr-refresh-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  background: #fff;
+  color: #34445f;
+  cursor: pointer;
+}
+
+.lr-refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lr-spinning {
+  animation: lr-spin 1s linear infinite;
+}
+
+@keyframes lr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lr-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.lr-summary-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px;
+  border: 1px solid #e7ebf2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.lr-summary-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+.lr-summary-icon.pending {
+  color: #b7791f;
+  background: #fff5df;
+}
+
+.lr-summary-icon.approved {
+  color: #16845b;
+  background: #e6f7ef;
+}
+
+.lr-summary-icon.rejected {
+  color: #c43d4d;
+  background: #fff0f1;
+}
+
+.lr-summary-icon.total {
+  color: #5368bb;
+  background: #edf0ff;
+}
+
+.lr-summary-card span,
+.lr-detail-item span,
+.lr-reason span {
+  display: block;
+  margin-bottom: 5px;
+  color: #8490a3;
+  font-size: 12px;
+}
+
+.lr-summary-card strong {
+  color: #263653;
+  font-size: 22px;
+}
+
+.lr-list-header {
+  margin-bottom: 16px;
+}
+
+.lr-list-header h2 {
+  font-size: 18px;
+}
+
+.lr-status-filter {
+  min-width: 155px;
+  padding: 10px 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  background: #fff;
+  color: #34445f;
+  outline: none;
+}
+
+.lr-request-list {
+  display: grid;
+  gap: 16px;
+}
+
+.lr-request-card {
+  padding: 20px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.lr-employee-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lr-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #edf0ff;
+  color: #5368bb;
+  font-weight: 700;
+}
+
+.lr-employee-info h3 {
+  margin: 0 0 4px;
+  color: #263653;
+  font-size: 15px;
+}
+
+.lr-employee-info p {
+  margin: 0;
+  color: #8994a5;
+  font-size: 12px;
+}
+
+.lr-status {
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.lr-status.pending {
+  color: #a56b12;
+  background: #fff4dc;
+}
+
+.lr-status.approved {
+  color: #16845b;
+  background: #e6f7ef;
+}
+
+.lr-status.rejected {
+  color: #c43d4d;
+  background: #fff0f1;
+}
+
+.lr-request-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: 9px;
+  background: #f8fafd;
+}
+
+.lr-detail-item strong {
+  color: #34445f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lr-reason {
+  margin-top: 18px;
+}
+
+.lr-reason p {
+  margin: 0;
+  color: #536176;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.lr-review-section {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #edf0f4;
+}
+
+.lr-review-section label {
+  display: block;
+  margin-bottom: 8px;
+  color: #536176;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lr-review-section textarea {
+  width: 100%;
+  min-height: 65px;
+  padding: 11px 12px;
+  resize: vertical;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  outline: none;
+  color: #34445f;
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.lr-review-section textarea:focus {
+  border-color: #7185d4;
+}
+
+.lr-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.lr-review-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 105px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lr-review-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.lr-approve-btn {
+  background: #16845b;
+}
+
+.lr-reject-btn {
+  background: #c43d4d;
+}
+
+.lr-review-result {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #edf0f4;
+  color: #7b879b;
+  font-size: 12px;
+}
+
+.lr-review-result p {
+  margin: 8px 0 0;
+  color: #536176;
+  line-height: 1.5;
+}
+
+.lr-message,
+.lr-empty-state,
+.lr-error {
+  padding: 35px 20px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  background: #fff;
+  text-align: center;
+  color: #7b879b;
+}
+
+.lr-empty-state svg {
+  color: #9aa6b8;
+}
+
+.lr-empty-state h3 {
+  margin: 12px 0 6px;
+  color: #34445f;
+  font-size: 16px;
+}
+
+.lr-empty-state p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.lr-error,
+.lr-mutation-error {
+  color: #bd3545;
+}
+
+.lr-error button {
+  margin-top: 10px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: #5368bb;
+  color: #fff;
+  cursor: pointer;
+}
+
+.lr-mutation-error {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .lr-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lr-request-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .lr-page-header,
+  .lr-list-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lr-summary-grid {
+    gap: 10px;
+  }
+
+  .lr-summary-card {
+    padding: 13px;
+  }
+
+  .lr-request-card {
+    padding: 15px;
+  }
+
+  .lr-review-actions button {
+    flex: 1;
+  }
+}

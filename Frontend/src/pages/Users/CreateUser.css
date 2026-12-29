@@ -1,0 +1,236 @@
+
+/* =========================================
+   CREATE USER PAGE
+========================================= */
+
+.create-user-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.create-user-card {
+  width: 100%;
+  max-width: 850px;
+  padding: 24px;
+}
+
+/* Heading */
+
+.create-user-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.create-user-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--surface-soft, #f1f2f8);
+  color: var(--primary, #635bdb);
+}
+
+.create-user-heading h2 {
+  margin: 0 0 5px;
+  color: var(--text, #202432);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.create-user-heading p {
+  margin: 0;
+  color: var(--muted, #858b98);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Form */
+
+.create-user-form {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+
+.create-user-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+}
+
+.create-user-field label {
+  color: var(--text, #303443);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.create-user-field label span {
+  color: #d94343;
+}
+
+.create-user-field input,
+.create-user-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--border, #e1e4eb);
+  border-radius: 9px;
+  outline: none;
+  background: var(--surface, #fff);
+  color: var(--text, #202432);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.create-user-field input:focus,
+.create-user-field select:focus {
+  border-color: var(--primary, #635bdb);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--primary, #635bdb) 12%, transparent);
+}
+
+.create-user-field input::placeholder {
+  color: var(--muted, #a0a5b1);
+}
+
+.create-user-field select:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.create-user-field small {
+  color: var(--muted, #858b98);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Password field */
+
+.create-user-password {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.create-user-password input {
+  padding-right: 48px;
+}
+
+.create-user-password button {
+  position: absolute;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted, #858b98);
+  cursor: pointer;
+}
+
+.create-user-password button:hover {
+  background: var(--surface-soft, #f1f2f6);
+  color: var(--text, #202432);
+}
+
+/* Backend requirements note */
+
+.create-user-note {
+  max-width: 560px;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-left: 3px solid var(--primary, #635bdb);
+  border-radius: 8px;
+  background: var(--surface-soft, #f8f8fc);
+}
+
+.create-user-note strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text, #303443);
+  font-size: 12px;
+}
+
+.create-user-note p {
+  margin: 0;
+  color: var(--muted, #777e8d);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Success message */
+
+.create-user-success {
+  max-width: 560px;
+  padding: 12px 14px;
+  border: 1px solid #a8dfbd;
+  border-radius: 8px;
+  background: #effaf3;
+  color: #237744;
+  font-size: 13px;
+}
+
+/* Actions */
+
+.create-user-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  max-width: 560px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border, #e5e7eb);
+}
+
+.create-user-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+}
+
+.create-user-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .create-user-card {
+    padding: 17px;
+  }
+
+  .create-user-heading {
+    align-items: flex-start;
+  }
+
+  .create-user-heading h2 {
+    font-size: 16px;
+  }
+
+  .create-user-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .create-user-actions button {
+    width: 100%;
+  }
+}
