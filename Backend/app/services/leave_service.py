@@ -19,6 +19,7 @@ from app.core.leave_policy import (
     LEAVE_ALLOWANCE,
     MAX_DAYS_PER_REQUEST,
     LeaveType,
+    leave_year,
 )
 from app.core.permissions import Role
 from app.models.leave import LeaveRequest
@@ -64,8 +65,8 @@ async def get_balance(
     # Authorization/employee resolution runs BEFORE the cache read,
     # so a deleted employee can never be served cached data.
     employee = await get_user_employee(db, current_user)
-    # Default to the current year.
-    effective_year = year or date.today().year
+    # Default to the current leave year (April-based).
+    effective_year = year or leave_year(date.today())
 
     cache_key = leave_cache_key(
         "balance",
@@ -115,8 +116,10 @@ async def apply_leave(
 
     total_days = days_between(data.from_date, data.to_date)
 
-    if data.from_date.year != data.to_date.year:
-        raise ValueError("A leave application cannot span two years.")
+    if leave_year(data.from_date) != leave_year(data.to_date):
+        raise ValueError(
+            "A leave application cannot span two leave years."
+        )
 
     if total_days > MAX_DAYS_PER_REQUEST:
         raise ValueError(
@@ -138,11 +141,13 @@ async def apply_leave(
 
     # Pending requests reserve days too, so two applications together
     # can never exceed the yearly allowance.
+    leave_yr = leave_year(data.from_date)
+
     reserved = await leave_repository.sum_leave_days(
         db,
         employee.id,
         data.leave_type.value,
-        data.from_date.year,
+        leave_yr,
         ("pending", "approved"),
     )
     allowance = LEAVE_ALLOWANCE[data.leave_type]
@@ -150,7 +155,7 @@ async def apply_leave(
     if reserved + total_days > allowance:
         raise ValueError(
             f"Not enough {data.leave_type.value} leave left for "
-            f"{data.from_date.year}: {allowance - reserved} day(s) remaining."
+            f"leave year {leave_yr}: {allowance - reserved} day(s) remaining."
         )
 
     created_leave = await leave_repository.create_leave_request(
@@ -344,7 +349,7 @@ async def review_leave(
             db,
             leave.employee_id,
             leave.leave_type,
-            leave.from_date.year,
+            leave_year(leave.from_date),
             ("approved",),
         )
         allowance = LEAVE_ALLOWANCE[LeaveType(leave.leave_type)]
