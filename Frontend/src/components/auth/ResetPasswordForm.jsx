@@ -1,9 +1,14 @@
+
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 import { authApi, getApiError } from "../../api/auth";
 import "./ResetPasswordForm.css";
 
-export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
+export default function ResetPasswordForm({
+  passwordChangeToken,
+  onSuccess,
+  onBack,
+}) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -21,14 +26,25 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
       return;
     }
 
+    if (password.length > 72) {
+      setError("Password cannot contain more than 72 characters.");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
 
+    if (!passwordChangeToken) {
+      setError("Your verification has expired. Please start again.");
+      return;
+    }
+
     setSubmitting(true);
+
     try {
-      await authApi.resetPassword(resetToken, password);
+      await authApi.setPassword(passwordChangeToken, password);
       setSuccess(true);
     } catch (err) {
       setError(getApiError(err));
@@ -43,10 +59,20 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
         <div className="success-icon">
           <CheckCircle2 size={34} />
         </div>
+
         <span className="auth-eyebrow">PASSWORD RESET</span>
         <h1>Password updated</h1>
-        <p>Your password has been changed. You can now sign in.</p>
-        <button type="button" className="auth-submit" onClick={onSuccess}>
+
+        <p>
+          Your password has been changed successfully.
+          You can now sign in using your new password.
+        </p>
+
+        <button
+          type="button"
+          className="auth-submit"
+          onClick={onSuccess}
+        >
           <span>Back to login</span>
         </button>
       </div>
@@ -55,7 +81,12 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
 
   return (
     <div className="auth-content">
-      <button type="button" className="auth-back-button" onClick={onBack}>
+      <button
+        type="button"
+        className="auth-back-button"
+        onClick={onBack}
+        disabled={submitting}
+      >
         <ArrowLeft size={17} /> Back
       </button>
 
@@ -68,6 +99,7 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
       <form className="auth-form" onSubmit={handleSubmit}>
         <div className="form-field">
           <label htmlFor="new-password">New password</label>
+
           <div className="password-input-wrap">
             <input
               id="new-password"
@@ -77,7 +109,9 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
               required
+              disabled={submitting}
             />
+
             <button
               type="button"
               className="password-toggle"
@@ -91,6 +125,7 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
 
         <div className="form-field">
           <label htmlFor="confirm-password">Confirm password</label>
+
           <div className="password-input-wrap">
             <input
               id="confirm-password"
@@ -100,7 +135,9 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
               onChange={(event) => setConfirmPassword(event.target.value)}
               autoComplete="new-password"
               required
+              disabled={submitting}
             />
+
             <button
               type="button"
               className="password-toggle"
@@ -112,9 +149,17 @@ export default function ResetPasswordForm({ resetToken, onSuccess, onBack }) {
           </div>
         </div>
 
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
 
-        <button type="submit" className="auth-submit" disabled={submitting}>
+        <button
+          type="submit"
+          className="auth-submit"
+          disabled={submitting}
+        >
           <span>{submitting ? "Saving…" : "Reset password"}</span>
         </button>
       </form>
