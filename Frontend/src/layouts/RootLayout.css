@@ -1,31 +1,53 @@
+
+/* Main application shell */
+
 .shell {
+  width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
+  min-width: 0;
+  box-sizing: border-box;
 }
+
+/* Main frame - space reserved for desktop sidebar */
 
 .frame {
   margin-left: var(--rail);
+  width: auto;
   min-width: 0;
+  max-width: calc(100% - var(--rail));
+  box-sizing: border-box;
 }
+
+/* Main page content */
 
 .content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
   align-content: start;
+
+  width: 100%;
   max-width: var(--content-max);
+  min-width: 0;
+
   margin: 0 auto;
   padding: var(--pad);
-  min-width: 0;
-  animation: rise 0.28s ease-out;
+  box-sizing: border-box;
 }
 
 .content > * {
   min-width: 0;
+  max-width: 100%;
 }
+
+/* Mobile navigation overlay */
 
 .navmask {
   display: none;
 }
+
+/* Page animation */
 
 @keyframes rise {
   from {
@@ -39,9 +61,13 @@
   }
 }
 
+/* Tablet and mobile */
+
 @media (max-width: 1023px) {
   .frame {
     margin-left: 0;
+    width: 100%;
+    max-width: 100%;
   }
 
   .shell.nav-open .navmask {
@@ -50,5 +76,17 @@
     inset: 0;
     z-index: 25;
     background: var(--overlay);
+  }
+}
+
+/* Reduce motion */
+
+html[data-reduce-motion] .content {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content {
+    animation: none;
   }
 }

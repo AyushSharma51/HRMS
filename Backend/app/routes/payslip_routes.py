@@ -1,43 +1,32 @@
-# Payslip route: lets an employee download their own payslip as a PDF.
 
-# Allows type hints to be evaluated later.
+# Payslip routes: download original generated payslip PDFs.
+
 from __future__ import annotations
 
-# FastAPI tools; Response is used to send the raw PDF bytes.
 from fastapi import APIRouter, Depends, HTTPException, Response
-# select builds queries; AsyncSession runs them.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# Authentication, database session, models and the PDF generator.
-from app.core.permissions import get_current_user
+from app.core.permissions import (
+    Role,
+    get_current_user,
+    require_roles,
+)
+from app.core.access_control import check_employee_access
 from app.database import get_db
 from app.models.employee import Employee
 from app.models.payroll import Payroll
 from app.utils.payslip_generator import generate_payslip_pdf
 
-# No prefix: the full path is written on the route.
+
 router = APIRouter(
     tags=["Payslip"],
 )
 
 
-# GET /payslip/{year}/{month}: download the logged-in user's payslip.
-@router.get("/payslip/{year}/{month}", response_class=Response)
-async def download_payslip(
-    year: int,
-    month: int,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    # Employees can download only their own payslips.
-    if not user.employee_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Your account is not linked to an employee.",
-        )
+def validate_payroll_period(year: int, month: int):
+    """Validate the requested payroll year and month."""
 
-    # Validate the requested period.
     if month < 1 or month > 12:
         raise HTTPException(
             status_code=422,
@@ -50,16 +39,41 @@ async def download_payslip(
             detail="Invalid payroll year.",
         )
 
-    # The employee ID comes from the logged-in user, not from the URL.
-    payroll_result = await db.execute(
+
+def create_pdf_response(
+    pdf_bytes: bytes,
+    filename: str,
+):
+    """Return the generated PDF as a private file download."""
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+async def get_payroll_for_period(
+    db: AsyncSession,
+    employee_id: int,
+    year: int,
+    month: int,
+):
+    """Find a payroll record for an employee and payroll period."""
+
+    result = await db.execute(
         select(Payroll).where(
-            Payroll.employee_id == user.employee_id,
+            Payroll.employee_id == employee_id,
             Payroll.year == year,
             Payroll.month == month,
         )
     )
-    # Returns one row or None; raises an error if there are several.
-    payroll = payroll_result.scalar_one_or_none()
+
+    payroll = result.scalar_one_or_none()
 
     if payroll is None:
         raise HTTPException(
@@ -67,40 +81,121 @@ async def download_payslip(
             detail="Payslip not available for this period.",
         )
 
-    # Joining date is not part of the payroll snapshot, so fetch it from
-    # Employee. All other historical employee/payroll details come from Payroll.
+    return payroll
+
+
+# ---------------------------------------------------------
+# Employee: download their own payslip
+# GET /api/payslip/{year}/{month}
+# ---------------------------------------------------------
+
+@router.get(
+    "/payslip/{year}/{month}",
+    response_class=Response,
+    summary="Download own payslip",
+)
+async def download_payslip(
+    year: int,
+    month: int,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    if not user.employee_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is not linked to an employee.",
+        )
+
+    validate_payroll_period(year, month)
+
+    payroll = await get_payroll_for_period(
+        db=db,
+        employee_id=user.employee_id,
+        year=year,
+        month=month,
+    )
+
     employee_result = await db.execute(
         select(Employee.joining_date).where(
-            Employee.id == payroll.employee_id
+            Employee.id == user.employee_id,
+            Employee.is_deleted.is_(False),
         )
     )
+
     joining_date = employee_result.scalar_one_or_none()
 
-    # Build the PDF in memory.
     try:
         pdf_bytes = generate_payslip_pdf(
             payroll=payroll,
             joining_date=joining_date,
         )
     except FileNotFoundError:
-        # A missing template is a server setup problem.
         raise HTTPException(
             status_code=500,
             detail="Payslip template is not configured on the server.",
         )
 
-    # Example: payslip-2026-03.pdf
     filename = f"payslip-{year}-{month:02d}.pdf"
 
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            # Makes the browser download the file.
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            # Payslips are private, so they must not be cached.
-            "Cache-Control": "private, no-store",
-            # Stops the browser from guessing a different file type.
-            "X-Content-Type-Options": "nosniff",
-        },
+    return create_pdf_response(
+        pdf_bytes=pdf_bytes,
+        filename=filename,
+    )
+
+
+# ---------------------------------------------------------
+# Admin/HR: download a selected employee's payslip
+# GET /api/payslip/employee/{employee_id}/{year}/{month}
+# ---------------------------------------------------------
+
+@router.get(
+    "/payslip/employee/{employee_id}/{year}/{month}",
+    response_class=Response,
+    summary="Download employee payslip",
+    description=(
+        "Admin can download payslips across companies. "
+        "HR can download payslips only for employees in their company."
+    ),
+)
+async def download_employee_payslip(
+    employee_id: int,
+    year: int,
+    month: int,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(require_roles(Role.ADMIN, Role.HR)),
+):
+    validate_payroll_period(year, month)
+
+    # Check whether the Admin/HR is allowed to access this employee.
+    employee = await check_employee_access(
+        db=db,
+        current_user=user,
+        employee_id=employee_id,
+    )
+
+    payroll = await get_payroll_for_period(
+        db=db,
+        employee_id=employee.id,
+        year=year,
+        month=month,
+    )
+
+    try:
+        pdf_bytes = generate_payslip_pdf(
+            payroll=payroll,
+            joining_date=employee.joining_date,
+        )
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=500,
+            detail="Payslip template is not configured on the server.",
+        )
+
+    filename = (
+        f"payslip-{employee.employee_code}-{year}-{month:02d}.pdf"
+    )
+
+    return create_pdf_response(
+        pdf_bytes=pdf_bytes,
+        filename=filename,
     )
