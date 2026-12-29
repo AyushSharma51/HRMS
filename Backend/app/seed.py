@@ -1,6 +1,9 @@
+# Seed script: creates the first Admin account for an existing employee.
 
+# Synchronous database session type.
 from sqlalchemy.orm import Session
 
+# Session factory, password hashing and models.
 from app.database import SessionLocal
 from app.core.security import hash_password
 from app.models.employee import Employee
@@ -12,6 +15,7 @@ ADMIN_EMPLOYEE_CODE = "SOFSURE-001"
 ADMIN_PASSWORD = "test123"
 
 
+# Creates an Admin account unless one already exists for this employee or email.
 def seed_admin(db: Session) -> None:
     # Find an existing employee.
     employee = (
@@ -27,6 +31,7 @@ def seed_admin(db: Session) -> None:
         print(f"Employee {ADMIN_EMPLOYEE_CODE} not found.")
         return
 
+    # The email is used as the login name.
     if not employee.email:
         print("Employee does not have an email address.")
         return
@@ -47,6 +52,7 @@ def seed_admin(db: Session) -> None:
         print(f"User account already exists for {email}.")
         return
 
+    # Only the password hash is stored.
     user = User(
         employee_id=employee.id,
         email=email,
@@ -64,6 +70,7 @@ def seed_admin(db: Session) -> None:
     print("Role: admin")
 
 
+# Opens a session, runs the seeding and always closes the session.
 def main() -> None:
     db = SessionLocal()
 
@@ -76,5 +83,6 @@ def main() -> None:
         db.close()
 
 
+# Run only when executed directly, not when imported.
 if __name__ == "__main__":
     main()

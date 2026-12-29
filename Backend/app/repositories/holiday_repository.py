@@ -1,11 +1,17 @@
+# Holiday repository: database queries for the Holiday model.
+
+# Date type used in filters.
 from datetime import date
 
+# select builds queries; AsyncSession runs them.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Holiday database model.
 from app.models import Holiday
 
 
+# Inserts a new holiday and returns the saved record.
 async def create_holiday(
     db: AsyncSession,
     holiday_data: dict,
@@ -15,13 +21,16 @@ async def create_holiday(
     try:
         db.add(holiday)
         await db.commit()
+        # Reload to get database-generated values such as the ID.
         await db.refresh(holiday)
         return holiday
     except Exception:
+        # Undo the failed transaction, then pass the error on.
         await db.rollback()
         raise
 
 
+# Returns the holiday with this ID, or None.
 async def get_holiday_by_id(
     db: AsyncSession,
     holiday_id: int,
@@ -30,6 +39,7 @@ async def get_holiday_by_id(
     return result.scalar_one_or_none()
 
 
+# Returns a company's holiday on the given date, or None.
 async def get_holiday_on_date(
     db: AsyncSession,
     company_id: int,
@@ -44,6 +54,7 @@ async def get_holiday_on_date(
     return result.scalar_one_or_none()
 
 
+# Returns a company's holidays in date order, optionally within a date range.
 async def list_holidays(
     db: AsyncSession,
     company_id: int,
@@ -52,6 +63,7 @@ async def list_holidays(
 ) -> list[Holiday]:
     statement = select(Holiday).where(Holiday.company_id == company_id)
 
+    # Both ends of the range are included.
     if from_date is not None:
         statement = statement.where(Holiday.holiday_date >= from_date)
     if to_date is not None:
@@ -61,6 +73,7 @@ async def list_holidays(
     return list(result.scalars().all())
 
 
+# Applies changes to a holiday and saves them.
 async def update_holiday(
     db: AsyncSession,
     holiday: Holiday,
@@ -78,6 +91,7 @@ async def update_holiday(
         raise
 
 
+# Permanently deletes a holiday (not a soft delete).
 async def delete_holiday(
     db: AsyncSession,
     holiday: Holiday,
