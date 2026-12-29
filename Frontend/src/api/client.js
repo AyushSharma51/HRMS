@@ -11,8 +11,19 @@ const api = axios.create({
   },
 });
 
-// Attach JWT to authenticated API requests.
+// Attach JWT to authenticated requests.
+// Recovery requests explicitly set skipAuth: true.
 api.interceptors.request.use((config) => {
+  if (config.skipAuth) {
+    if (config.headers?.delete) {
+      config.headers.delete("Authorization");
+    } else {
+      delete config.headers.Authorization;
+    }
+
+    return config;
+  }
+
   const token = localStorage.getItem("sofsure_hrms_token");
 
   if (token) {
