@@ -1,5 +1,4 @@
 from sqlalchemy.ext.asyncio import AsyncSession
- 
 from app.core.security import create_access_token, verify_password
 from app.models.user import User
 from app.repositories import user_repository
@@ -81,4 +80,3 @@ async def log_audit(
         logging.getLogger("audit").exception(
             "Failed to write audit log for action=%s", action
         )
-has context menu
