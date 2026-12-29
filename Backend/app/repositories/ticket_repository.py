@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.user import User
 from app.models.ticket import Ticket
 from app.models.ticket_message import TicketMessage
 
@@ -39,9 +40,9 @@ async def get_ticket_by_id(
         .options(
             selectinload(Ticket.employee),
             selectinload(Ticket.assigned_to),
-            selectinload(Ticket.messages).selectinload(
-                TicketMessage.sender
-            ),
+            selectinload(Ticket.messages)
+            .selectinload(TicketMessage.sender)
+            .selectinload(User.employee),
         )
         .where(Ticket.id == ticket_id)
     )
@@ -215,9 +216,18 @@ async def create_ticket_message(
 
     db.add(ticket_message)
     await db.flush()
-    await db.refresh(ticket_message)
 
-    return ticket_message
+    # Load sender and associated employee information.
+    result = await db.execute(
+        select(TicketMessage)
+        .options(
+            selectinload(TicketMessage.sender)
+            .selectinload(User.employee),
+        )
+        .where(TicketMessage.id == ticket_message.id)
+    )
+
+    return result.scalar_one()
 
 
 # --------------------------------------------------
@@ -232,7 +242,8 @@ async def get_ticket_messages(
     result = await db.execute(
         select(TicketMessage)
         .options(
-            selectinload(TicketMessage.sender),
+            selectinload(TicketMessage.sender)
+            .selectinload(User.employee),
         )
         .where(TicketMessage.ticket_id == ticket_id)
         .order_by(TicketMessage.created_at.asc())
