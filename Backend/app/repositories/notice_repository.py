@@ -1,11 +1,17 @@
+# Notice repository: database queries for the Notice model.
+
+# Used for the current time in UTC.
 from datetime import datetime, timezone
 
+# Query tools and the async database session type.
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Notice database model.
 from app.models.notice import Notice
 
 
+# Inserts a new notice and returns the saved record.
 async def create_notice(
     db: AsyncSession,
     notice_data: dict,
@@ -15,13 +21,16 @@ async def create_notice(
     try:
         db.add(notice)
         await db.commit()
+        # Reload to get database-generated values such as the ID.
         await db.refresh(notice)
         return notice
     except Exception:
+        # Undo the failed transaction, then pass the error on.
         await db.rollback()
         raise
 
 
+# Returns a non-deleted notice by ID, or None.
 async def get_notice_by_id(
     db: AsyncSession,
     notice_id: int,
@@ -35,6 +44,7 @@ async def get_notice_by_id(
     return result.scalar_one_or_none()
 
 
+# Returns one page of filtered notices and the total count.
 async def get_notices(
     db: AsyncSession,
     *,
@@ -54,6 +64,7 @@ async def get_notices(
     page_size: int = 10,
 ) -> tuple[list[Notice], int]:
 
+    # Conditions are shared by the count query and the data query.
     conditions = [
         Notice.is_deleted.is_(False)
     ]
@@ -63,6 +74,7 @@ async def get_notices(
             Notice.company_id == company_id
         )
 
+    # Company-wide notices plus the ones addressed to this employee.
     if employee_id is not None:
         conditions.append(
             or_(
@@ -71,6 +83,7 @@ async def get_notices(
             )
         )
 
+    # Hide notices whose publish time is still in the future.
     if not include_scheduled:
         conditions.append(
             or_(
@@ -79,6 +92,7 @@ async def get_notices(
             )
         )
 
+    # Case-insensitive search in the title and body.
     if search:
         search_term = f"%{search.strip()}%"
         conditions.append(
@@ -108,6 +122,7 @@ async def get_notices(
             Notice.is_pinned.is_(is_pinned)
         )
 
+    # Creation date range, both ends included.
     if created_from is not None:
         conditions.append(
             Notice.created_at >= created_from
@@ -136,13 +151,16 @@ async def get_notices(
         "is_pinned": Notice.is_pinned,
     }
 
+    # An unknown field raises KeyError; the route restricts the allowed values.
     sort_column = sort_columns[sort_by]
 
+    # Empty values go last in either direction.
     if sort_order == "asc":
         ordering = sort_column.asc().nulls_last()
     else:
         ordering = sort_column.desc().nulls_last()
 
+    # Pinned notices always come first; the ID breaks ties.
     statement = (
         select(Notice)
         .where(*conditions)
@@ -161,6 +179,7 @@ async def get_notices(
     return notices, total
 
 
+# Applies the given changes to a notice and saves them.
 async def update_notice(
     db: AsyncSession,
     notice: Notice,
@@ -179,6 +198,7 @@ async def update_notice(
         raise
 
 
+# Soft deletes a notice.
 async def delete_notice(
     db: AsyncSession,
     notice: Notice,
