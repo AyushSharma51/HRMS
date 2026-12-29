@@ -203,7 +203,7 @@ export default function Sidebar({
           {navLink({
             to: "/help-centre",
             icon: CircleHelp,
-            label: "Help Centre",
+            label: "Help Center",
           })}
 
           <button
