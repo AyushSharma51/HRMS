@@ -9,6 +9,8 @@ from app.models.attendance import AttendanceCorrection, AttendanceRecord
 from app.models.holiday import Holiday
 from app.models.leave import LeaveRequest
 from app.models.audit_log import AuditLog
+from app.models.ticket import Ticket
+from app.models.ticket_message import TicketMessage
 
 __all__ = [
     "Company",
@@ -23,6 +25,8 @@ __all__ = [
     "Holiday",
     "LeaveRequest",
     "AuditLog",
+    "Ticket",
+    "TicketMessage",
 ]
     
 
