@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.core.permissions import Role
+from app.core.permissions import require_roles
+from app.core.access_control import check_company_access
 from app.models.employee import Employee
+from app.models.user import User
+
 
 router = APIRouter(
     prefix="/organization",
@@ -19,11 +24,53 @@ router = APIRouter(
 
 @router.get("/tree")
 async def get_organization_tree(
-    company_id: int = Query(..., gt=0),
+    company_id: int | None = Query(default=None, gt=0),
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(Role.ADMIN, Role.HR)
+    ),
 ) -> dict[str, Any]:
 
-    # Fetch all active, non-deleted employees belonging to the company.
+    # HR must use their own company.
+    if current_user.role == Role.HR.value:
+        if not current_user.employee_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Your employee record is unavailable.",
+            )
+
+        employee_result = await db.execute(
+            select(Employee).where(
+                Employee.id == current_user.employee_id,
+                Employee.is_deleted.is_(False),
+            )
+        )
+
+        current_employee = employee_result.scalar_one_or_none()
+
+        if current_employee is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Your employee record is unavailable.",
+            )
+
+        company_id = current_employee.company_id
+
+    # Admin must select a company.
+    elif company_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Please select a company.",
+        )
+
+    # Verify access to the requested company.
+    await check_company_access(
+        db,
+        current_user,
+        company_id,
+    )
+
+    # Fetch active employees from the selected company.
     statement = (
         select(Employee)
         .where(
@@ -34,7 +81,10 @@ async def get_organization_tree(
         .options(
             selectinload(Employee.designation),
         )
-        .order_by(Employee.first_name, Employee.last_name)
+        .order_by(
+            Employee.first_name,
+            Employee.last_name,
+        )
     )
 
     result = await db.execute(statement)
@@ -46,7 +96,7 @@ async def get_organization_tree(
             detail="No active employees found for this company.",
         )
 
-    # Create a lookup dictionary for all employees.
+    # Create employee lookup.
     employee_map: dict[int, dict[str, Any]] = {}
 
     for employee in employees:
@@ -55,7 +105,9 @@ async def get_organization_tree(
             "employee_code": employee.employee_code,
             "first_name": employee.first_name,
             "last_name": employee.last_name,
-            "full_name": f"{employee.first_name} {employee.last_name}".strip(),
+            "full_name": (
+                f"{employee.first_name} {employee.last_name}"
+            ).strip(),
             "email": employee.email,
             "profile_photo_path": employee.profile_photo_path,
             "designation": (
@@ -68,7 +120,7 @@ async def get_organization_tree(
             "team_members": [],
         }
 
-    # Build the organisation hierarchy.
+    # Build hierarchy.
     roots = []
 
     for employee in employees:
@@ -84,8 +136,7 @@ async def get_organization_tree(
             )
 
         else:
-            # Manager is missing, deleted, or belongs to another company.
-            # Keep the employee visible instead of silently dropping them.
+            # Keep employees visible if their manager is unavailable.
             roots.append(employee_data)
 
     return {

@@ -63,4 +63,16 @@ export const employeeApi = {
   deleteEmployeePhoto(employeeId) {
     return request("DELETE", `/api/employees/${employeeId}/photo`);
   },
+
+  // Organization Chart
+  getOrganizationTree(companyId = null) {
+    return request(
+      "GET",
+      "/api/organization/tree",
+      undefined,
+      {
+        params: companyId ? { company_id: companyId } : {},
+      }
+    );
+  },
 };

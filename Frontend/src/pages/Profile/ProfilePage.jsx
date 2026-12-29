@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   Briefcase,
-  Eye,
+  Download,
   KeyRound,
   Phone,
   ShieldAlert,
@@ -15,7 +15,6 @@ import { useAuth } from "../../components/auth/AuthContext";
 import { employeeApi } from "../../api/modules/employee.api";
 import { designationApi } from "../../api/modules/designation.api";
 import { payrollApi } from "../../api/modules/payroll.api";
-import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Avatar, PageHead, Pill } from "../../components/UI/UI";
 import {
   displayDate,
@@ -101,8 +100,9 @@ export default function ProfilePage() {
 
   const employeeId = me?.employee_id;
 
-  const [open, setOpen] = useState(null);
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [payslipError, setPayslipError] = useState("");
 
   // Employee profile
   const employeeQuery = useQuery({
@@ -188,6 +188,42 @@ export default function ProfilePage() {
   });
 
   const payroll = payrollQuery.data ?? [];
+
+  // Download original payslip PDF from backend.
+  const handleDownloadPayslip = async (record) => {
+    try {
+      setDownloadingId(record.id);
+      setPayslipError("");
+
+      const blob = await payrollApi.downloadMyPayslip(
+        record.year,
+        record.month
+      );
+
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `Payslip-${record.year}-${String(
+        record.month
+      ).padStart(2, "0")}.pdf`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Payslip download failed:", error);
+
+      setPayslipError(
+        error?.message ||
+          "Unable to download payslip. Please try again."
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   // Wait for required profile data.
   // Photo loading is intentionally excluded.
@@ -420,10 +456,13 @@ export default function ProfilePage() {
                       <button
                         type="button"
                         className="btn-link"
-                        onClick={() => setOpen(record)}
+                        onClick={() => handleDownloadPayslip(record)}
+                        disabled={downloadingId === record.id}
                       >
-                        <Eye {...ICON} size={16} />
-                        View
+                        <Download {...ICON} size={16} />
+                        {downloadingId === record.id
+                          ? "Downloading..."
+                          : "Download"}
                       </button>
                     </div>
                   ))}
@@ -431,19 +470,16 @@ export default function ProfilePage() {
               ) : (
                 <p className="empty">No payslips yet.</p>
               )}
+
+              {payslipError && (
+                <p className="error" role="alert">
+                  {payslipError}
+                </p>
+              )}
             </Section>
           )}
         </div>
       </div>
-
-      {open && employee && (
-        <PayslipDialog
-          record={open}
-          employee={employee}
-          designation={designation}
-          onClose={() => setOpen(null)}
-        />
-      )}
     </>
   );
 }
