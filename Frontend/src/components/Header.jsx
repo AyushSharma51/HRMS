@@ -132,9 +132,7 @@ export default function Header({
  
           <div className="topbar-user-info">
             <b>{activeUser?.fullName || "Employee"}</b>
-            <small>
-              {activeUser?.id} · {currentRole}
-            </small>
+            <small>{currentRole}</small>
           </div>
         </button>
       </div>
