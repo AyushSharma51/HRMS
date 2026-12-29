@@ -11,21 +11,29 @@ from sqlalchemy.orm import selectinload
 # Database models.
 from app.models import AttendanceCorrection, AttendanceRecord, Employee
 
-# Inserts a new attendance record.
-async def create_record(
-    db: AsyncSession,
-    record_data: dict,
-) -> AttendanceRecord:
-    record = AttendanceRecord(**record_data)
 
-    try:
-        db.add(record)
-        await db.commit()
-        await db.refresh(record)
-        return record
-    except Exception:
-        await db.rollback()
-        raise
+async def create_record(
+        db: AsyncSession,
+        record_data: dict,
+    ) -> AttendanceRecord:
+        record = AttendanceRecord(**record_data)
+
+        try:
+            db.add(record)
+            await db.commit()
+
+            result = await db.execute(
+                select(AttendanceRecord)
+                .options(selectinload(AttendanceRecord.employee))
+                .where(AttendanceRecord.id == record.id)
+            )
+
+            return result.scalar_one()
+
+        except Exception:
+            await db.rollback()
+            raise
+
 
 
 # Returns a record with its employee, or None.
@@ -238,22 +246,30 @@ async def average_minutes(
     )
     return float(result.scalar_one())
 
-# Applies changes to a record and saves it.
-async def update_record(
-    db: AsyncSession,
-    record: AttendanceRecord,
-    changes: dict,
-) -> AttendanceRecord:
-    for field, value in changes.items():
-        setattr(record, field, value)
 
-    try:
-        await db.commit()
-        await db.refresh(record)
-        return record
-    except Exception:
-        await db.rollback()
-        raise
+async def update_record(
+        db: AsyncSession,
+        record: AttendanceRecord,
+        changes: dict,
+    ) -> AttendanceRecord:
+        for field, value in changes.items():
+            setattr(record, field, value)
+
+        try:
+            await db.commit()
+
+            result = await db.execute(
+                select(AttendanceRecord)
+                .options(selectinload(AttendanceRecord.employee))
+                .where(AttendanceRecord.id == record.id)
+            )
+
+            return result.scalar_one()
+
+        except Exception:
+            await db.rollback()
+            raise
+
 
 
 # Inserts a new correction request.

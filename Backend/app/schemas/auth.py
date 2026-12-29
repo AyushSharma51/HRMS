@@ -12,6 +12,7 @@ class UserResponse(BaseModel):
     role: str
     employee_id: int | None
     is_active: bool
+    totp_enabled: bool
 
     model_config = ConfigDict(from_attributes=True)
 
