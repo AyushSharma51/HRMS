@@ -1,125 +1,255 @@
+
+/* =====================================
+   MAIN HEADER
+===================================== */
+
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
+
   display: flex;
   align-items: center;
   gap: 12px;
+
+  width: 100%;
   height: var(--header);
+  min-width: 0;
+  box-sizing: border-box;
+
   padding: 0 var(--pad);
+
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
-.menu-btn,
-.topbar-logo {
+/* =====================================
+   MOBILE MENU BUTTON
+===================================== */
+
+.menu-btn {
   display: none;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
 }
 
+/* =====================================
+   HEADER LOGO
+   Hidden on desktop because Sidebar
+   already displays the Sofsure logo.
+===================================== */
+
 .topbar-logo {
+  display: none;
+  flex: 0 0 120px;
   align-items: center;
+  justify-content: flex-start;
+
+  width: 120px;
+  height: 36px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .topbar-logo img {
   display: block;
+
+  width: 120px;
   height: 30px;
-  width: auto;
+
   max-width: 120px;
+  max-height: 30px;
+
   object-fit: contain;
-  border-radius: 6px;
+  object-position: left center;
+  flex-shrink: 0;
 }
+
+/* =====================================
+   RIGHT HEADER ACTIONS
+===================================== */
 
 .topbar-tools {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: flex-end;
+
+  gap: 10px;
   margin-left: auto;
+
+  flex: 0 1 auto;
   min-width: 0;
 }
+
+/* Icon buttons */
+
+.topbar-tools > .icon-btn {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+
+  padding: 0;
+}
+
+/* Notification indicator */
+
+.notification-btn {
+  position: relative;
+}
+
+.notification-indicator {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+
+  width: 9px;
+  height: 9px;
+
+  border-radius: 50%;
+  background: #1685d9;
+
+  border: 2px solid var(--surface);
+  pointer-events: none;
+}
+
+/* =====================================
+   USER PROFILE BUTTON
+===================================== */
 
 .topbar-user {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+
   gap: 10px;
+  flex: 0 1 auto;
   min-width: 0;
-  padding-left: 18px;
+  max-width: 220px;
+
+  padding: 6px 10px 6px 16px;
+
+  border: none;
   border-left: 1px solid var(--line);
+  border-radius: 0;
+
+  background: transparent;
+  color: inherit;
+
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topbar-user > * {
+  flex-shrink: 0;
+}
+
+.topbar-user-info {
+  min-width: 0;
+  max-width: 150px;
 }
 
 .topbar-user b,
 .topbar-user small {
   display: block;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topbar-user b {
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
 }
 
+.topbar-user small {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.topbar-user:hover {
+  background: var(--hover);
+  border-radius: 8px;
+}
+
+.topbar-user:focus-visible,
+.topbar-tools > .icon-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* =====================================
+   TABLET AND MOBILE
+===================================== */
+
 @media (max-width: 1023px) {
   .menu-btn {
-    display: inline-grid;
+    display: inline-flex;
   }
 
   .topbar-logo {
-    display: inline-flex;
+    display: flex;
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 560px) {
   .topbar {
     gap: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .topbar-logo {
+    flex-basis: 100px;
+    width: 100px;
+  }
+
+  .topbar-logo img {
+    width: 100px;
+    max-width: 100px;
+  }
+
+  .topbar-tools {
+    gap: 5px;
+  }
+
+  .topbar-tools > .icon-btn {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
   }
 
   .topbar-user {
-    padding-left: 10px;
+    padding: 5px 3px 5px 8px;
+    gap: 5px;
   }
 
-  .topbar-user > div {
-    max-width: 130px;
-  }
-
-  .topbar-user b {
-    font-size: 13px;
-  }
-
-  .topbar-user small {
-    font-size: 11px;
-  }
-}
-
-@media (max-width: 380px) {
-  .topbar-user > div {
+  .topbar-user-info {
     display: none;
   }
 }
 
-/* ------ my profile link css in header-*/
+@media (max-width: 380px) {
+  .topbar-logo {
+    flex-basis: 82px;
+    width: 82px;
+  }
 
-.topbar-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  border-radius: 10px;
-  transition: background 0.2s ease;
-}
+  .topbar-logo img {
+    width: 82px;
+    max-width: 82px;
+  }
 
-.topbar-user:hover {
-  background: var(--surface-hover, rgba(128, 128, 128, 0.12));
-}
-
-.topbar-user:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  .topbar-tools {
+    gap: 2px;
+  }
 }

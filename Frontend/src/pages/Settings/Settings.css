@@ -1,26 +1,249 @@
-.settings-panel {
-  max-width: 760px;
+
+/* Main settings layout */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
 }
 
-.settings-row {
+/* Left navigation */
+
+.settings-nav {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 16px 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+.settings-nav-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.settings-nav-item:hover {
+  background: var(--hover);
+}
+
+.settings-nav-item.active {
+  background: var(--tint);
+  color: var(--action);
+}
+
+/* Right content */
+
+.settings-content {
+  min-width: 0;
+  width: 100%;
+}
+
+.settings-card {
+  width: 100%;
+  padding: 18px;
+  min-width: 0;
+}
+
+.settings-card > h2 {
+  font-size: 15px;
+  margin: 0;
+  padding-bottom: 13px;
   border-bottom: 1px solid var(--line);
 }
 
-.settings-row:first-child {
-  padding-top: 0;
+/* Preferences */
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 73px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.settings-row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+.settings-option:last-child {
+  border-bottom: none;
 }
 
-.settings-row p {
-  margin-top: 4px;
+.settings-option-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-option-info h3 {
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+
+.settings-option-info p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Appearance value */
+
+.settings-value {
+  flex-shrink: 0;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.settings-value:hover {
+  background: var(--hover);
+}
+
+/* Toggle switch */
+
+.settings-toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 37px;
+  height: 21px;
+  padding: 3px;
+  border: none;
+  border-radius: 20px;
+  background: #8994a4;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.settings-toggle span {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translateX(0);
+  transition: transform 0.2s ease;
+}
+
+.settings-toggle.active {
+  background: var(--primary);
+}
+
+.settings-toggle.active span {
+  transform: translateX(16px);
+}
+
+.settings-toggle:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 3px;
+}
+
+/* Account section */
+
+.account-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 50px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-option span {
+  flex-shrink: 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+.account-option strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.account-note {
+  margin-top: 13px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Account actions */
+
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.settings-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.settings-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: var(--action);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Responsive layout */
+
+@media (max-width: 700px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .settings-card {
+    padding: 14px;
+  }
+
+  .settings-option {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .account-option {
+    gap: 8px;
+  }
+
+  .account-option strong {
+    max-width: 65%;
+  }
 }

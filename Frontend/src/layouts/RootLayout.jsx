@@ -17,7 +17,25 @@ export default function RootLayout() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const [theme, setTheme] = useState("light");
+  // Saved preferences
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("hrms-theme") || "light"
+  );
+
+  const [notificationBadge, setNotificationBadge] = useState(
+  () => localStorage.getItem("hrms-notification-badge") !== "false"
+  );
+
+  const [compactRows, setCompactRows] = useState(
+    () =>
+      localStorage.getItem("hrms-compact-rows") === "true"
+  );
+
+  const [reduceMotion, setReduceMotion] = useState(
+    () =>
+      localStorage.getItem("hrms-reduce-motion") === "true"
+  );
+
   const [navOpen, setNavOpen] = useState(false);
   const [range, setRange] = useState("6 month");
 
@@ -27,7 +45,7 @@ export default function RootLayout() {
     String(currentRole).toLowerCase()
   );
 
-  // Fetch the complete employee directory for HR/Admin only.
+  // Fetch employee directory
   const employeesQuery = useQuery({
     queryKey: EMPLOYEES_QUERY_KEY,
     queryFn: async () => {
@@ -43,7 +61,7 @@ export default function RootLayout() {
     staleTime: 2 * 60 * 1000,
   });
 
-  // Fetch the signed-in user's employee profile.
+  // Fetch signed-in employee profile
   const employeeProfileQuery = useQuery({
     queryKey: ["employees", "detail", user?.employee_id],
     queryFn: () => employeeApi.getEmployee(user.employee_id),
@@ -54,7 +72,6 @@ export default function RootLayout() {
   const employees = employeesQuery.data ?? [];
   const employeeProfile = employeeProfileQuery.data ?? null;
 
-  // Preserve the existing employee setter interface.
   const setEmployees = useCallback(
     (nextEmployees) => {
       queryClient.setQueryData(EMPLOYEES_QUERY_KEY, (currentEmployees) => {
@@ -92,10 +109,8 @@ export default function RootLayout() {
         user?.email ||
         "Loading profile...",
 
-      // Authentication user ID, not employee ID.
       id: user?.id ?? null,
 
-      // Keep the employee ID separately.
       employeeId:
         employeeProfile?.id ??
         user?.employee_id ??
@@ -115,17 +130,52 @@ export default function RootLayout() {
 
   const { pathname } = useLocation();
 
-  // Start each page at the top.
+  // Persist and apply all preferences
+  useEffect(() => {
+    localStorage.setItem("hrms-theme", theme);
+
+    localStorage.setItem(
+      "hrms-notification-badge",
+      String(notificationBadge)
+    );
+
+    localStorage.setItem(
+      "hrms-compact-rows",
+      String(compactRows)
+    );
+
+    localStorage.setItem(
+      "hrms-reduce-motion",
+      String(reduceMotion)
+    );
+
+    document.documentElement.setAttribute(
+      "data-theme",
+      theme
+    );
+
+    document.documentElement.toggleAttribute(
+      "data-compact-rows",
+      compactRows
+    );
+
+    document.documentElement.toggleAttribute(
+      "data-reduce-motion",
+      reduceMotion
+    );
+  }, [
+    theme,
+    notificationBadge,
+    compactRows,
+    reduceMotion,
+  ]);
+
+  // Start each page at the top
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  // Apply selected theme.
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
-
-  // Close mobile navigation using Escape.
+  // Close mobile navigation using Escape
   useEffect(() => {
     if (!navOpen) return undefined;
 
@@ -161,13 +211,15 @@ export default function RootLayout() {
         currentRole={currentRole}
       />
 
-      <div className="frame">
-        <Header
-          onOpenMenu={() => setNavOpen(true)}
-          activeUser={activeUser}
-          currentRole={currentRole}
-          theme={theme}
-        />
+      <div className="frame"> 
+      <Header
+        onOpenMenu={() => setNavOpen(true)}
+        activeUser={activeUser}
+        currentRole={currentRole}
+        theme={theme}
+        notificationBadge={notificationBadge}
+      />
+
 
         <main className="content">
           <Outlet
@@ -187,6 +239,19 @@ export default function RootLayout() {
 
               loadingEmployees: employeesQuery.isLoading,
               employeeDirectoryError: employeesQuery.error,
+
+              // Settings preferences
+              theme,
+              setTheme,
+
+              notificationBadge,
+              setNotificationBadge,
+
+              compactRows,
+              setCompactRows,
+
+              reduceMotion,
+              setReduceMotion,
             }}
           />
         </main>
