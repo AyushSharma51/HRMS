@@ -165,4 +165,38 @@ def generate_full_and_final_pdf(
 
         _collect_replacements(page1, page1_replacements)
 
-        
+        page2 = doc[1] if doc.page_count > 1 else None
+        page2_replacements: list[dict] = []
+        if page2 is not None:
+            page2_replacements = [
+                {"needle": "We appreciate your association with (Company Name) and thank you for your contributions during your",
+                 "value": f"We appreciate your association with {company_name} and thank you for your contributions during your",
+                 "bold": False, "fontsize": 10.0, "max_width": 500, "all": False},
+                {"needle": "For (Company Name)",
+                 "value": f"For {company_name}",
+                 "bold": False, "fontsize": 10.0, "max_width": 260, "all": False},
+                {"needle": "Mr./Ms.(Name)", "value": employee_name, "bold": False, "fontsize": 10.0, "max_width": 260, "all": True},
+                # Page 2 keeps the ₹ glyph; replace only the amount token.
+                {"needle": "(amount)", "value": net_amount_clean, "bold": False, "fontsize": 10.0, "max_width": 160, "all": True},
+                {"needle": "Employee Name:", "value": f"Employee Name: {employee_name}", "bold": False, "fontsize": 10.0, "max_width": 320, "all": False},
+                {"needle": "Date:", "value": f"Date: {letter_date}", "bold": False, "fontsize": 10.0, "max_width": 220, "all": False},
+            ]
+            _collect_replacements(page2, page2_replacements)
+
+        page1.apply_redactions(
+            images=fitz.PDF_REDACT_IMAGE_NONE,
+            graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+        )
+        if page2 is not None:
+            page2.apply_redactions(
+                images=fitz.PDF_REDACT_IMAGE_NONE,
+                graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+            )
+
+        _apply_insertions(page1, page1_replacements)
+        if page2 is not None:
+            _apply_insertions(page2, page2_replacements)
+
+        return doc.tobytes(garbage=4, deflate=True, clean=True)
+    finally:
+        doc.close()
