@@ -33,16 +33,16 @@ const ADMIN_HR_NAV = [
       { to: "/employees/documents", label: "Employee Documents" },
     ],
   },
-  {
-    group: "Attendance",
-    icon: Clock3,
-    defaultTo: "/attendance/my-attendance",
-    items: [
-      { to: "/attendance/my-attendance", label: "My Attendance" },
-      { to: "/attendance", label: "Daily Logs" },
-      { to: "/attendance/leave-requests", label: "Leave Requests" },
-    ],
-  },
+{
+  group: "Attendance",
+  icon: Clock3,
+  defaultTo: "/attendance/my-attendance",
+  items: [
+    { to: "/attendance/my-attendance", label: "My Attendance" },
+    { to: "/attendance", label: "Daily Logs" },
+    { to: "/attendance/leave-requests", label: "Leave Requests" },
+  ],
+},
   {
     group: "Payroll",
     icon: Wallet,
@@ -59,20 +59,21 @@ const ADMIN_HR_NAV = [
 const EMPLOYEE_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
 
-  {
-    group: "Attendance",
-    icon: Clock3,
-    defaultTo: "/attendance/my-attendance",
-    items: [
-      { to: "/attendance/my-attendance", label: "My Attendance" },
-      { to: "/attendance/my-leave", label: "My Leave" },
-    ],
-  },
+{
+  group: "Attendance",
+  icon: Clock3,
+  defaultTo: "/attendance/my-attendance",
+  items: [
+    { to: "/attendance/my-attendance", label: "My Attendance" },
+    { to: "/attendance", label: "Daily Logs" },
+    { to: "/attendance/leave-requests", label: "Leave Requests" },
+  ],
+},
 
-  { to: "/payslips", icon: Wallet, label: "My Payroll" },
-  { to: "/calendar", icon: CalendarRange, label: "Holiday Calendar" },
+  { to: "/payslips", icon: Wallet, label: "My payroll" },
+  { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
   { to: "/notices", icon: Megaphone, label: "Notices" },
-  { to: "/profile", icon: CircleUserRound, label: "My Profile" },
+  { to: "/profile", icon: CircleUserRound, label: "My profile" },
 ];
 
 export default function Sidebar({
@@ -84,12 +85,12 @@ export default function Sidebar({
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isEmployeeView = String(currentRole).toLowerCase() === "employee";
+  const isEmployeeView = currentRole === "employee";
   const navItems = isEmployeeView ? EMPLOYEE_NAV : ADMIN_HR_NAV;
   const activeGroup = navItems.find((entry) =>
     entry.items?.some(
-      (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
-    ),
+      (item) => pathname === item.to || pathname.startsWith(`${item.to}/`)
+    )
   )?.group;
 
   const [openGroup, setOpenGroup] = useState(activeGroup || "");
@@ -110,9 +111,7 @@ export default function Sidebar({
         to={to}
         end={to === "/"}
         onClick={onClose}
-        className={({ isActive }) =>
-          `railbtn${sub ? " subnav" : ""}${isActive ? " current" : ""}`
-        }
+        className={({ isActive }) => `railbtn${sub ? " subnav" : ""}${isActive ? " current" : ""}`}
       >
         {Icon && <Icon {...ICON} size={18} />}
         <span>{label}</span>
@@ -129,12 +128,7 @@ export default function Sidebar({
           className="brand-logo"
         />
         <small>HRMS</small>
-        <button
-          type="button"
-          className="icon-btn rail-close"
-          aria-label="Close menu"
-          onClick={onClose}
-        >
+        <button type="button" className="icon-btn rail-close" aria-label="Close menu" onClick={onClose}>
           <X {...ICON} />
         </button>
       </div>
@@ -154,13 +148,17 @@ export default function Sidebar({
                 aria-expanded={expanded}
                 onClick={() => {
                   setOpenGroup((current) =>
-                    current === entry.group ? "" : entry.group,
+                    current === entry.group ? "" : entry.group
                   );
                 }}
               >
                 <GroupIcon {...ICON} size={18} />
                 <span>{entry.group}</span>
-                <ChevronDown {...ICON} size={15} className="chev" />
+                <ChevronDown
+                  {...ICON}
+                  size={15}
+                  className="chev"
+                />
               </button>
 
               {expanded && (
@@ -176,6 +174,7 @@ export default function Sidebar({
       <div className="spacer" />
 
       <div className="rail-foot">
+
         {navLink({
           to: "/help-centre",
           icon: CircleHelp,

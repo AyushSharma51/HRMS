@@ -4,7 +4,7 @@ from calendar import month_name
 from decimal import Decimal
 from pathlib import Path
 
-import pymupdf as fitz
+import fitz
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 TEMPLATE_PATH = TEMPLATES_DIR / "payslip_template.pdf"

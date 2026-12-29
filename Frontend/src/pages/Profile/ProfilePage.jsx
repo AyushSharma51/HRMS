@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -95,16 +94,27 @@ export default function ProfilePage() {
 
   const employee = employeeQuery.data ?? null;
 
-  // Designations
-  const companyId = employee?.company_id;
+  // Reporting manager
+  const managerId = employee?.reporting_manager_id;
 
+  const managerQuery = useQuery({
+    queryKey: ["employees", "detail", managerId],
+    queryFn: () => employeeApi.getEmployee(managerId),
+    select: toEmployee,
+    enabled: Boolean(managerId),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const manager = managerQuery.data ?? null;
+
+  // Designations
   const designationsQuery = useQuery({
-    queryKey: ["designations", companyId],
+    queryKey: ["designations", 1],
     queryFn: async () => {
-      const response = await designationApi.getDesignations(companyId);
+      const response = await designationApi.getDesignations(1);
       return toList(response, "designations");
     },
-    enabled: Boolean(employeeId && companyId),
+    enabled: Boolean(employeeId),
     staleTime: 15 * 60 * 1000,
   });
 
@@ -136,19 +146,21 @@ export default function ProfilePage() {
 
   const payroll = payrollQuery.data ?? [];
 
-  // Wait for required profile data.
+  // Wait for all required profile data.
   const loading =
     Boolean(employeeId) &&
     (
       employeeQuery.isLoading ||
       designationsQuery.isLoading ||
-      payrollQuery.isLoading
+      payrollQuery.isLoading ||
+      (Boolean(managerId) && managerQuery.isLoading)
     );
 
   const error =
     employeeQuery.error ||
     designationsQuery.error ||
-    payrollQuery.error;
+    payrollQuery.error ||
+    managerQuery.error;
 
   const fullName = employee
     ? `${employee.first_name || ""} ${employee.last_name || ""}`.trim()
@@ -276,7 +288,9 @@ export default function ProfilePage() {
                     ["Joining date", displayDate(employee.joining_date)],
                     [
                       "Reporting manager",
-                      employee.reporting_manager_name || "—",
+                      manager
+                        ? `${manager.first_name || ""} ${manager.last_name || ""}`.trim()
+                        : "",
                     ],
                     ["Employee code", employee.employee_code],
                   ]}

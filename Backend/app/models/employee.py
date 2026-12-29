@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 class Employee(Base):
     __tablename__ = "employees"
 
-    # Primary identification    
+    # Primary identification
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
     employee_code: Mapped[str] = mapped_column(

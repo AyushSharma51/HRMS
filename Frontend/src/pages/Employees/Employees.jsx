@@ -1,7 +1,11 @@
 
 import { useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Check,
   Eye,
@@ -54,11 +58,7 @@ const EMPTY_FORM = {
   email: "",
   phone: "",
   address: "",
-
-  // Emergency contact fields are stored separately.
-  emergencyContactName: "",
-  emergencyContactPhone: "",
-
+  emergencyContact: "",
   designationId: "",
   jobTitle: "",
   department: "Engineering",
@@ -77,9 +77,7 @@ const EMPTY_FORM = {
 };
 
 function splitFullName(fullName) {
-  const parts = String(fullName || "")
-    .trim()
-    .split(/\s+/);
+  const parts = String(fullName || "").trim().split(/\s+/);
 
   return {
     first_name: parts[0] || "",
@@ -90,7 +88,6 @@ function splitFullName(fullName) {
 function normalizeList(response, alternateKey) {
   if (Array.isArray(response)) return response;
   if (Array.isArray(response?.items)) return response.items;
-
   if (Array.isArray(response?.[alternateKey])) {
     return response[alternateKey];
   }
@@ -100,7 +97,7 @@ function normalizeList(response, alternateKey) {
 
 function toRow(emp, designations = []) {
   const designation = designations.find(
-    (d) => Number(d.id) === Number(emp.designation_id),
+    (d) => Number(d.id) === Number(emp.designation_id)
   );
 
   const normalizedRole = emp.role || emp.user_role || "";
@@ -114,15 +111,18 @@ function toRow(emp, designations = []) {
     phone: emp.phone || "",
     address: emp.address || "",
 
-    // Keep emergency contact name and phone separate.
-    emergencyContactName: emp.emergency_contact_name || "",
-    emergencyContactPhone: emp.emergency_contact_phone || "",
+    emergencyContact: emp.emergency_contact_name
+      ? `${emp.emergency_contact_name} (${emp.emergency_contact_phone || "—"})`
+      : "",
 
     designationId: emp.designation_id
       ? String(emp.designation_id)
       : "",
 
-    jobTitle: designation?.title || emp.designation_title || "",
+    jobTitle:
+      designation?.title ||
+      emp.designation_title ||
+      "",
 
     department:
       emp.department ||
@@ -158,6 +158,9 @@ function toRow(emp, designations = []) {
     companyId: emp.company_id ?? null,
     reportingManagerId: emp.reporting_manager_id ?? null,
 
+    emergencyContactName: emp.emergency_contact_name || "",
+    emergencyContactPhone: emp.emergency_contact_phone || "",
+
     profilePhotoPath: emp.profile_photo_path || "",
 
     createdAt: emp.created_at || "",
@@ -183,13 +186,8 @@ function getPhotoUrl(response) {
 function EmployeeDirectoryPerson({ employee, detail }) {
   const photoQuery = useQuery({
     queryKey: ["employees", "photo", employee.apiId],
-
     queryFn: () => employeeApi.getEmployeePhoto(employee.apiId),
-
-    enabled:
-      employee.apiId != null &&
-      Boolean(employee.profilePhotoPath),
-
+    enabled: employee.apiId != null && Boolean(employee.profilePhotoPath),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -301,7 +299,8 @@ export default function EmployeesPage() {
   // --------------------------------------------------
 
   const createEmployeeMutation = useMutation({
-    mutationFn: (payload) => employeeApi.createEmployee(payload),
+    mutationFn: (payload) =>
+      employeeApi.createEmployee(payload),
 
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -341,7 +340,7 @@ export default function EmployeesPage() {
     const values = new Set(
       employees
         .map((employee) => employee.department)
-        .filter(Boolean),
+        .filter(Boolean)
     );
 
     return ["all", ...Array.from(values).sort()];
@@ -424,23 +423,19 @@ export default function EmployeesPage() {
     setEditingEmployee(emp);
 
     setForm({
-      ...EMPTY_FORM,
-
-      fullName: emp.fullName || "",
-      email: emp.email || "",
-      phone: emp.phone || "",
-      address: emp.address || "",
-
-      emergencyContactName: emp.emergencyContactName || "",
-      emergencyContactPhone: emp.emergencyContactPhone || "",
+      fullName: emp.fullName,
+      email: emp.email,
+      phone: emp.phone,
+      address: emp.address,
+      emergencyContact: emp.emergencyContact,
 
       designationId: emp.designationId || "",
-      jobTitle: emp.jobTitle || "",
-      department: emp.department || "Engineering",
+      jobTitle: emp.jobTitle,
+      department: emp.department,
 
-      joiningDate: emp.joiningDate || "",
+      joiningDate: emp.joiningDate,
 
-      reportingManager: emp.reportingManager || "",
+      reportingManager: emp.reportingManager,
 
       employmentType: emp.employmentType || "Full-time",
       workMode: emp.workMode || "WFO",
@@ -450,10 +445,10 @@ export default function EmployeesPage() {
 
       lastWorkingDay: emp.lastWorkingDay || "",
 
-      bankAccountNumber: emp.bankAccountNumber || "",
-      ifscCode: emp.ifscCode || "",
-      panNumber: emp.panNumber || "",
-      uanNumber: emp.uanNumber || "",
+      bankAccountNumber: emp.bankAccountNumber,
+      ifscCode: emp.ifscCode,
+      panNumber: emp.panNumber,
+      uanNumber: emp.uanNumber,
 
       documents: emp.documents || [],
     });
@@ -465,7 +460,7 @@ export default function EmployeesPage() {
     setViewingEmployee(emp);
     setEmployeePhoto("");
 
-    if (!emp.profilePhotoPath || emp.apiId == null) {
+    if (!emp.profilePhotoPath || !emp.apiId) {
       return;
     }
 
@@ -474,7 +469,18 @@ export default function EmployeesPage() {
     try {
       const response = await employeeApi.getEmployeePhoto(emp.apiId);
 
-      setEmployeePhoto(getPhotoUrl(response));
+      const photoUrl =
+        typeof response === "string"
+          ? response
+          : response?.photo_url ||
+            response?.signed_url ||
+            response?.url ||
+            response?.data?.photo_url ||
+            response?.data?.signed_url ||
+            response?.data?.url ||
+            "";
+
+      setEmployeePhoto(photoUrl);
     } catch (error) {
       console.error("Failed to load employee photo:", error);
       setEmployeePhoto("");
@@ -514,10 +520,6 @@ export default function EmployeesPage() {
     setBanner(null);
 
     try {
-      // ----------------------------------------------
-      // Create employee
-      // ----------------------------------------------
-
       if (modalMode === "create") {
         if (!canCreate) {
           setBanner({
@@ -550,12 +552,8 @@ export default function EmployeesPage() {
           employment_type: form.employmentType || "Full-time",
           employment_status: "Active",
 
-          // Separate emergency contact fields.
           emergency_contact_name:
-            form.emergencyContactName.trim() || null,
-
-          emergency_contact_phone:
-            form.emergencyContactPhone.trim() || null,
+            form.emergencyContact.trim() || null,
         };
 
         const created =
@@ -571,10 +569,6 @@ export default function EmployeesPage() {
         setModalMode(null);
         return;
       }
-
-      // ----------------------------------------------
-      // Update employee
-      // ----------------------------------------------
 
       if (modalMode === "edit" && editingEmployee) {
         if (canEditAny && editingEmployee.apiId != null) {
@@ -599,12 +593,8 @@ export default function EmployeesPage() {
             employment_status:
               form.status === "Inactive" ? "Inactive" : "Active",
 
-            // Update existing emergency contact fields.
             emergency_contact_name:
-              form.emergencyContactName.trim() || null,
-
-            emergency_contact_phone:
-              form.emergencyContactPhone.trim() || null,
+              form.emergencyContact.trim() || null,
           };
 
           const updated =
@@ -649,7 +639,8 @@ export default function EmployeesPage() {
               ...(hasSensitive
                 ? {
                     pendingApproval: {
-                      requestedAt: new Date().toLocaleDateString("en-IN"),
+                      requestedAt:
+                        new Date().toLocaleDateString("en-IN"),
                       changes: sensitiveChanges,
                     },
                   }
@@ -686,7 +677,7 @@ export default function EmployeesPage() {
     if (!canEditAny) return;
 
     const target = employees.find(
-      (emp) => emp.id === empId,
+      (emp) => emp.id === empId
     );
 
     if (!target?.pendingApproval) return;
@@ -719,13 +710,13 @@ export default function EmployeesPage() {
   // --------------------------------------------------
 
   const activeCount = employees.filter(
-    (emp) => emp.status === "Active",
+    (emp) => emp.status === "Active"
   ).length;
 
   const inactiveCount = employees.length - activeCount;
 
   const pendingCount = employees.filter(
-    (emp) => emp.pendingApproval,
+    (emp) => emp.pendingApproval
   ).length;
 
   // --------------------------------------------------
@@ -835,8 +826,7 @@ export default function EmployeesPage() {
 
       {designationsQuery.isError && (
         <div className="alert warn" role="alert">
-          Unable to load designations. Some designation names may be
-          unavailable.
+          Unable to load designations. Some designation names may be unavailable.
         </div>
       )}
 
@@ -946,19 +936,14 @@ export default function EmployeesPage() {
                   String(emp.apiId) === String(currentUserId);
 
                 return (
-                  <article
-                    className="card emp-card"
-                    key={emp.id}
-                  >
+                  <article className="card emp-card" key={emp.id}>
                     <div className="emp-card-top">
                       <EmployeeDirectoryPerson
                         employee={emp}
                         detail={emp.jobTitle || emp.email}
                       />
 
-                      <span className="emp-code">
-                        {emp.id}
-                      </span>
+                      <span className="emp-code">{emp.id}</span>
                     </div>
 
                     <div className="emp-card-badges">
@@ -1016,9 +1001,7 @@ export default function EmployeesPage() {
                             onClick={() => openEditModal(emp)}
                           >
                             <Pencil {...ICON} size={14} />
-                            {canEditAny
-                              ? "Edit"
-                              : "Update profile"}
+                            {canEditAny ? "Edit" : "Update profile"}
                           </button>
                         )}
                       </div>
@@ -1154,7 +1137,7 @@ export default function EmployeesPage() {
 
                 <ul>
                   {Object.entries(
-                    editingEmployee.pendingApproval.changes,
+                    editingEmployee.pendingApproval.changes
                   ).map(([key, value]) => (
                     <li key={key}>
                       <b>{key}:</b>{" "}
@@ -1169,10 +1152,7 @@ export default function EmployeesPage() {
                     type="button"
                     className="btn-primary"
                     onClick={() =>
-                      handleApprovalDecision(
-                        editingEmployee.id,
-                        true,
-                      )
+                      handleApprovalDecision(editingEmployee.id, true)
                     }
                   >
                     <Check {...ICON} size={16} />
@@ -1183,10 +1163,7 @@ export default function EmployeesPage() {
                     type="button"
                     className="btn"
                     onClick={() =>
-                      handleApprovalDecision(
-                        editingEmployee.id,
-                        false,
-                      )
+                      handleApprovalDecision(editingEmployee.id, false)
                     }
                   >
                     Reject
@@ -1235,34 +1212,13 @@ export default function EmployeesPage() {
                 />
               </label>
 
-              {/* Separate emergency contact inputs */}
               <label>
-                Emergency contact name
+                Emergency contact
                 <input
-                  type="text"
-                  value={form.emergencyContactName}
+                  value={form.emergencyContact}
                   onChange={(event) =>
-                    handleChange(
-                      "emergencyContactName",
-                      event.target.value,
-                    )
+                    handleChange("emergencyContact", event.target.value)
                   }
-                  placeholder="Enter contact person's name"
-                />
-              </label>
-
-              <label>
-                Emergency contact phone
-                <input
-                  type="tel"
-                  value={form.emergencyContactPhone}
-                  onChange={(event) =>
-                    handleChange(
-                      "emergencyContactPhone",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="Enter emergency contact phone"
                 />
               </label>
 
@@ -1287,10 +1243,7 @@ export default function EmployeesPage() {
                 <select
                   value={form.designationId}
                   onChange={(event) =>
-                    handleChange(
-                      "designationId",
-                      event.target.value,
-                    )
+                    handleChange("designationId", event.target.value)
                   }
                 >
                   <option value="">Select designation</option>
@@ -1311,10 +1264,7 @@ export default function EmployeesPage() {
                 <select
                   value={form.employmentType}
                   onChange={(event) =>
-                    handleChange(
-                      "employmentType",
-                      event.target.value,
-                    )
+                    handleChange("employmentType", event.target.value)
                   }
                 >
                   <option value="Full-time">Full-time</option>
@@ -1331,10 +1281,7 @@ export default function EmployeesPage() {
                   required
                   value={form.joiningDate}
                   onChange={(event) =>
-                    handleChange(
-                      "joiningDate",
-                      event.target.value,
-                    )
+                    handleChange("joiningDate", event.target.value)
                   }
                 />
               </label>
@@ -1384,7 +1331,7 @@ export default function EmployeesPage() {
                         onChange={(event) =>
                           handleChange(
                             "lastWorkingDay",
-                            event.target.value,
+                            event.target.value
                           )
                         }
                       />
@@ -1463,7 +1410,7 @@ export default function EmployeesPage() {
             const emp = viewingEmployee.backendData || {};
 
             const designation = designations.find(
-              (d) => Number(d.id) === Number(emp.designation_id),
+              (d) => Number(d.id) === Number(emp.designation_id)
             );
 
             const formatDate = (value) => {

@@ -2,9 +2,6 @@ import hashlib
 import json
 from datetime import date, datetime, timezone
 
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.access_control import (
@@ -124,7 +121,8 @@ async def apply_leave(
             "You already have a pending or approved leave overlapping these dates."
         )
 
-    # Pending requests reserve days too.
+    # Pending requests reserve days too, so two applications together
+    # can never exceed the yearly allowance.
     reserved = await leave_repository.sum_leave_days(
         db,
         employee.id,
@@ -132,7 +130,6 @@ async def apply_leave(
         data.from_date.year,
         ("pending", "approved"),
     )
-
     allowance = LEAVE_ALLOWANCE[data.leave_type]
 
     if reserved + total_days > allowance:
@@ -141,7 +138,6 @@ async def apply_leave(
             f"{data.from_date.year}: {allowance - reserved} day(s) remaining."
         )
 
-    # Create the leave request.
     created_leave = await leave_repository.create_leave_request(
         db,
         {
@@ -155,20 +151,10 @@ async def apply_leave(
         },
     )
 
-    # Reload the leave request with its employee relationship.
-    # This prevents MissingGreenlet during FastAPI response validation.
-    result = await db.execute(
-        select(LeaveRequest)
-        .options(selectinload(LeaveRequest.employee))
-        .where(LeaveRequest.id == created_leave.id)
-    )
-
-    created_leave = result.scalar_one()
-
-    # Invalidate cached leave information.
     await delete_cache_pattern("leave:*")
-
     return created_leave
+
+
 async def get_my_leaves(
     db: AsyncSession,
     current_user: User,

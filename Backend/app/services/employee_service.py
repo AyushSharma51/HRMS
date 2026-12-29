@@ -178,7 +178,6 @@ async def get_employee(
     )
 
 
-
 async def update_employee(
     db: AsyncSession,
     employee_id: int,
@@ -194,33 +193,6 @@ async def update_employee(
     if not update_data:
         raise ValueError("No update fields provided.")
 
-    # Employees can update only their personal information.
-    employee_editable_fields = {
-        "first_name",
-        "last_name",
-        "phone",
-        "date_of_birth",
-        "gender",
-        "address",
-        "city",
-        "state",
-        "postal_code",
-        "emergency_contact_name",
-        "emergency_contact_phone",
-    }
-
-    if current_user.role == Role.EMPLOYEE.value:
-        restricted_fields = (
-            set(update_data.keys()) - employee_editable_fields
-        )
-
-        if restricted_fields:
-            raise PermissionError(
-                "You are not allowed to update employment or "
-                "administrative information."
-            )
-
-    # HR/Admin retain the existing employee management permissions.
     new_company_id = update_data.get(
         "company_id",
         employee.company_id,
@@ -285,6 +257,7 @@ async def update_employee(
     return await employee_repository.update_employee(
         db, employee, update_data
     )
+
 
 async def delete_employee(
     db: AsyncSession,

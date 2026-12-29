@@ -119,46 +119,32 @@ export function TableScroll({ label = "Data table", children }) {
 }
 
 // Accessible modal: Escape and backdrop click close it, focus is managed on open/close.
-
-// Accessible modal with stable focus management.
 export function Modal({ title, onClose, wide, children }) {
   const titleId = useId();
   const dialogRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-
-  // Always keep the latest close callback without restarting the effect.
-  onCloseRef.current = onClose;
 
   useEffect(() => {
     const previouslyFocused = document.activeElement;
-
     dialogRef.current?.focus();
 
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        onCloseRef.current?.();
-      }
+    function onKey(event) {
+      if (event.key === "Escape") onClose();
     }
-
-    document.addEventListener("keydown", handleKeyDown);
-
+    document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-
-      // Restore focus only when the modal actually closes.
+      document.removeEventListener("keydown", onKey);
       if (previouslyFocused instanceof HTMLElement) {
         previouslyFocused.focus();
       }
     };
-  }, []);
+  }, [onClose]);
 
+  // Rendered into <body> so printing can hide the app shell behind it.
   return createPortal(
     <div
       className="modal-backdrop"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onCloseRef.current?.();
-        }
+        if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
@@ -171,21 +157,18 @@ export function Modal({ title, onClose, wide, children }) {
       >
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
-
           <button
             type="button"
             className="icon-btn no-print"
             aria-label="Close"
-            onClick={() => onCloseRef.current?.()}
+            onClick={onClose}
           >
             <X {...ICON} />
           </button>
         </div>
-
         {children}
       </div>
     </div>,
     document.body
   );
 }
-

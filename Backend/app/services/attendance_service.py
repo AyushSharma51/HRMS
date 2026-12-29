@@ -444,7 +444,6 @@ async def get_my_summary(
 # ATTENDANCE RECORD LIST
 # --------------------------------------------------
 
-
 async def get_records(
     db,
     current_user,
@@ -461,7 +460,9 @@ async def get_records(
     limit=50,
 ):
     if current_user.role != Role.ADMIN.value:
-        own_company = await get_user_company_id(db, current_user)
+        own_company = await get_user_company_id(
+            db, current_user
+        )
 
         if company_id is not None and company_id != own_company:
             raise PermissionError(
@@ -478,10 +479,6 @@ async def get_records(
         from_date=from_date,
         to_date=to_date,
         status=status,
-        work_mode=work_mode,
-        search=search,
-        sort_by=sort_by,
-        sort_order=sort_order,
         offset=offset,
         limit=limit,
     )
@@ -493,28 +490,22 @@ async def get_records(
 
     items = await attendance_repository.list_records(
         db,
-        company_id=company_id,
-        employee_id=employee_id,
-        from_date=from_date,
-        to_date=to_date,
-        status=status,
-        work_mode=work_mode,
-        search=search,
-        sort_by=sort_by,
-        sort_order=sort_order,
-        offset=offset,
-        limit=limit,
+        company_id,
+        employee_id,
+        from_date,
+        to_date,
+        status,
+        offset,
+        limit,
     )
 
     total = await attendance_repository.count_records(
         db,
-        company_id=company_id,
-        employee_id=employee_id,
-        from_date=from_date,
-        to_date=to_date,
-        status=status,
-        work_mode=work_mode,
-        search=search,
+        company_id,
+        employee_id,
+        from_date,
+        to_date,
+        status,
     )
 
     result = {
@@ -525,7 +516,6 @@ async def get_records(
     }
 
     await set_cache(cache_key, result, ttl=120)
-
     return result
 
 
