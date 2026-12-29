@@ -1,4 +1,8 @@
+# Employee repository: database queries for the Employee model.
+
+# Used to record the deletion time in UTC.
 from datetime import datetime, timezone
+# Query tools, async session, eager loading and the Employee model.
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,6 +24,7 @@ EMPLOYEE_SORT_FIELDS = {
 }
 
 
+# Inserts a new employee and returns the saved record.
 async def create_employee(
     db: AsyncSession,
     employee_data: dict,
@@ -36,6 +41,7 @@ async def create_employee(
         raise
 
 
+# Returns a non-deleted employee with company and designation, or None.
 async def get_employee_by_id(
     db: AsyncSession,
     employee_id: int,
@@ -54,6 +60,7 @@ async def get_employee_by_id(
     return result.scalar_one_or_none()
 
 
+# Returns the employee with this code (deleted or not), or None.
 async def get_employee_by_code(
     db: AsyncSession,
     employee_code: str,
@@ -69,6 +76,7 @@ async def get_employee_by_code(
     return result.scalar_one_or_none()
 
 
+# Returns all employees, including deleted ones.
 async def get_all_employees(
     db: AsyncSession,
 ) -> list[Employee]:
@@ -83,6 +91,7 @@ async def get_all_employees(
     return list(result.scalars().all())
 
 
+# Returns all employees of one company, including deleted ones.
 async def get_employees_by_company(
     db: AsyncSession,
     company_id: int,
@@ -98,6 +107,7 @@ async def get_employees_by_company(
     return list(result.scalars().all())
 
 
+# Returns all non-deleted employees.
 async def get_active_employees(
     db: AsyncSession,
 ) -> list[Employee]:
@@ -113,6 +123,7 @@ async def get_active_employees(
     return list(result.scalars().all())
 
 
+# Returns non-deleted employees of one company.
 async def get_active_employees_by_company(
     db: AsyncSession,
     company_id: int,
@@ -132,6 +143,7 @@ async def get_active_employees_by_company(
     return list(result.scalars().all())
 
 
+# Returns one page of filtered, sorted employees and the total count.
 async def get_employee_records(
     db: AsyncSession,
     *,
@@ -151,6 +163,7 @@ async def get_employee_records(
     page_size: int = 10,
 ) -> tuple[list[Employee], int]:
 
+    # Start with either active or deleted employees.
     statement = (
         select(Employee)
         .options(
@@ -186,6 +199,7 @@ async def get_employee_records(
             Employee.employment_type == employment_type
         )
 
+    # ilike is a case-insensitive partial match.
     if city:
         statement = statement.where(
             Employee.city.ilike(f"%{city.strip()}%")
@@ -223,6 +237,7 @@ async def get_employee_records(
     # Total count before pagination
     # -----------------------------
 
+    # Ordering is removed because it is not needed for counting.
     count_statement = (
         select(func.count())
         .select_from(
@@ -243,6 +258,7 @@ async def get_employee_records(
             f"Invalid sort field: {sort_by}"
         )
 
+    # nullslast() puts empty values at the end; the ID breaks ties.
     if sort_order == "desc":
         statement = statement.order_by(
             sort_column.desc().nullslast(),
@@ -258,6 +274,7 @@ async def get_employee_records(
     # Pagination
     # -----------------------------
 
+    # Skip the records on earlier pages.
     offset = (page - 1) * page_size
 
     statement = (
@@ -273,6 +290,7 @@ async def get_employee_records(
     return employees, total
 
 
+# Soft delete: marks the employee as deleted but keeps the record.
 async def soft_delete_employee(
     db: AsyncSession,
     employee: Employee,
@@ -289,6 +307,7 @@ async def soft_delete_employee(
         raise
 
 
+# Returns deleted employees, optionally for one company.
 async def get_deleted_employees(
     db: AsyncSession,
     company_id: int | None = None,
@@ -314,6 +333,7 @@ async def get_deleted_employees(
     return list(result.scalars().all())
 
 
+# Returns a deleted employee by ID, or None.
 async def get_deleted_employee_by_id(
     db: AsyncSession,
     employee_id: int,
@@ -332,6 +352,7 @@ async def get_deleted_employee_by_id(
     return result.scalar_one_or_none()
 
 
+# Clears the deleted flag and deletion time.
 async def restore_employee(
     db: AsyncSession,
     employee: Employee,
@@ -348,6 +369,7 @@ async def restore_employee(
         raise
 
 
+# Sets each given field on the employee and saves the changes.
 async def update_employee(
     db: AsyncSession,
     employee: Employee,
