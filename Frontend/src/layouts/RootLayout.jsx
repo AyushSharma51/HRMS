@@ -22,11 +22,12 @@ export default function RootLayout() {
   const [range, setRange] = useState("6 month");
 
   const currentRole = user?.role || "employee";
+
   const isHrOrAdmin = ["hr", "admin"].includes(
     String(currentRole).toLowerCase()
   );
 
-  // Only HR/Admin need the complete employee directory.
+  // Fetch the complete employee directory for HR/Admin only.
   const employeesQuery = useQuery({
     queryKey: EMPLOYEES_QUERY_KEY,
     queryFn: async () => {
@@ -42,7 +43,7 @@ export default function RootLayout() {
     staleTime: 2 * 60 * 1000,
   });
 
-  // Fetch the signed-in user's own employee profile.
+  // Fetch the signed-in user's employee profile.
   const employeeProfileQuery = useQuery({
     queryKey: ["employees", "detail", user?.employee_id],
     queryFn: () => employeeApi.getEmployee(user.employee_id),
@@ -53,8 +54,7 @@ export default function RootLayout() {
   const employees = employeesQuery.data ?? [];
   const employeeProfile = employeeProfileQuery.data ?? null;
 
-  // Keep the existing setter interface for pages using Outlet context.
-  // Updates now go directly into the shared React Query cache.
+  // Preserve the existing employee setter interface.
   const setEmployees = useCallback(
     (nextEmployees) => {
       queryClient.setQueryData(EMPLOYEES_QUERY_KEY, (currentEmployees) => {
@@ -74,11 +74,16 @@ export default function RootLayout() {
       .filter(Boolean)
       .join(" ");
 
-    const userName =
-      [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+    const userName = [
+      user?.first_name,
+      user?.last_name,
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     return {
       ...(employeeProfile || {}),
+
       fullName:
         profileName ||
         user?.full_name ||
@@ -86,17 +91,27 @@ export default function RootLayout() {
         userName ||
         user?.email ||
         "Loading profile...",
-      id:
+
+      // Authentication user ID, not employee ID.
+      id: user?.id ?? null,
+
+      // Keep the employee ID separately.
+      employeeId:
         employeeProfile?.id ??
         user?.employee_id ??
-        user?.id ??
-        "—",
+        null,
+
       role: currentRole,
+      email: user?.email ?? employeeProfile?.email ?? "",
     };
   }, [employeeProfile, user, currentRole]);
 
-  const { holidays, setHolidays, loadingHolidays, holidayError } =
-    useHolidays();
+  const {
+    holidays,
+    setHolidays,
+    loadingHolidays,
+    holidayError,
+  } = useHolidays();
 
   const { pathname } = useLocation();
 
@@ -105,19 +120,26 @@ export default function RootLayout() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  // Apply selected theme.
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  // Close mobile navigation using Escape.
   useEffect(() => {
     if (!navOpen) return undefined;
 
     function onKey(event) {
-      if (event.key === "Escape") setNavOpen(false);
+      if (event.key === "Escape") {
+        setNavOpen(false);
+      }
     }
 
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
   }, [navOpen]);
 
   return (
@@ -132,7 +154,9 @@ export default function RootLayout() {
         onClose={() => setNavOpen(false)}
         theme={theme}
         onToggleTheme={() =>
-          setTheme((value) => (value === "dark" ? "light" : "dark"))
+          setTheme((value) =>
+            value === "dark" ? "light" : "dark"
+          )
         }
         currentRole={currentRole}
       />
@@ -152,12 +176,15 @@ export default function RootLayout() {
               setEmployees,
               currentRole,
               activeUser,
+
               holidays,
               setHolidays,
               loadingHolidays,
               holidayError,
+
               range,
               setRange,
+
               loadingEmployees: employeesQuery.isLoading,
               employeeDirectoryError: employeesQuery.error,
             }}

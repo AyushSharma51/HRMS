@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -33,16 +34,25 @@ const ADMIN_HR_NAV = [
       { to: "/employees/documents", label: "Employee Documents" },
     ],
   },
-{
-  group: "Attendance",
-  icon: Clock3,
-  defaultTo: "/attendance/my-attendance",
-  items: [
-    { to: "/attendance/my-attendance", label: "My Attendance" },
-    { to: "/attendance", label: "Daily Logs" },
-    { to: "/attendance/leave-requests", label: "Leave Requests" },
-  ],
-},
+  {
+    group: "Users",
+    icon: CircleUserRound,
+    defaultTo: "/users",
+    items: [
+      { to: "/users", label: "Manage Users" },
+      { to: "/users/create", label: "Create User" },
+    ],
+  },
+  {
+    group: "Attendance",
+    icon: Clock3,
+    defaultTo: "/attendance/my-attendance",
+    items: [
+      { to: "/attendance/my-attendance", label: "My Attendance" },
+      { to: "/attendance", label: "Daily Logs" },
+      { to: "/attendance/leave-requests", label: "Leave Requests" },
+    ],
+  },
   {
     group: "Payroll",
     icon: Wallet,
@@ -58,18 +68,15 @@ const ADMIN_HR_NAV = [
 
 const EMPLOYEE_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
-
-{
-  group: "Attendance",
-  icon: Clock3,
-  defaultTo: "/attendance/my-attendance",
-  items: [
-    { to: "/attendance/my-attendance", label: "My Attendance" },
-    { to: "/attendance", label: "Daily Logs" },
-    { to: "/attendance/leave-requests", label: "Leave Requests" },
-  ],
-},
-
+  {
+    group: "Attendance",
+    icon: Clock3,
+    defaultTo: "/attendance/my-attendance",
+    items: [
+      { to: "/attendance/my-attendance", label: "My Attendance" },
+      { to: "/attendance/my-leave", label: "My Leave" },
+    ],
+  },
   { to: "/payslips", icon: Wallet, label: "My payroll" },
   { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
   { to: "/notices", icon: Megaphone, label: "Notices" },
@@ -85,8 +92,10 @@ export default function Sidebar({
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
   const isEmployeeView = currentRole === "employee";
   const navItems = isEmployeeView ? EMPLOYEE_NAV : ADMIN_HR_NAV;
+
   const activeGroup = navItems.find((entry) =>
     entry.items?.some(
       (item) => pathname === item.to || pathname.startsWith(`${item.to}/`)
@@ -111,7 +120,9 @@ export default function Sidebar({
         to={to}
         end={to === "/"}
         onClick={onClose}
-        className={({ isActive }) => `railbtn${sub ? " subnav" : ""}${isActive ? " current" : ""}`}
+        className={({ isActive }) =>
+          `railbtn${sub ? " subnav" : ""}${isActive ? " current" : ""}`
+        }
       >
         {Icon && <Icon {...ICON} size={18} />}
         <span>{label}</span>
@@ -128,15 +139,23 @@ export default function Sidebar({
           className="brand-logo"
         />
         <small>HRMS</small>
-        <button type="button" className="icon-btn rail-close" aria-label="Close menu" onClick={onClose}>
+
+        <button
+          type="button"
+          className="icon-btn rail-close"
+          aria-label="Close menu"
+          onClick={onClose}
+        >
           <X {...ICON} />
         </button>
       </div>
 
       <nav>
         <div className="label">Workspace</div>
+
         {navItems.map((entry) => {
           if (!entry.group) return navLink(entry);
+
           const GroupIcon = entry.icon;
           const expanded = openGroup === entry.group;
 
@@ -144,7 +163,9 @@ export default function Sidebar({
             <div key={entry.group}>
               <button
                 type="button"
-                className={`railbtn group${activeGroup === entry.group ? " in-group" : ""}`}
+                className={`railbtn group${
+                  activeGroup === entry.group ? " in-group" : ""
+                }`}
                 aria-expanded={expanded}
                 onClick={() => {
                   setOpenGroup((current) =>
@@ -154,11 +175,7 @@ export default function Sidebar({
               >
                 <GroupIcon {...ICON} size={18} />
                 <span>{entry.group}</span>
-                <ChevronDown
-                  {...ICON}
-                  size={15}
-                  className="chev"
-                />
+                <ChevronDown {...ICON} size={15} className="chev" />
               </button>
 
               {expanded && (
@@ -174,12 +191,12 @@ export default function Sidebar({
       <div className="spacer" />
 
       <div className="rail-foot">
-
         {navLink({
           to: "/help-centre",
           icon: CircleHelp,
           label: "Help Centre",
         })}
+
         <button
           type="button"
           className="railbtn light-switch"

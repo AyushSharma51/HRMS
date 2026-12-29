@@ -14,8 +14,6 @@ import { useAuth } from "../../components/auth/AuthContext";
 import { attendanceApi } from "../../api/modules/attendance.api";
 import "./MyAttendance.css";
 
-const PERIODS = ["Week", "Month", "Year"];
-
 function localDateString(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -24,61 +22,76 @@ function localDateString(date) {
   return `${year}-${month}-${day}`;
 }
 
-function getPeriodRange(period, currentDate = new Date()) {
-  const today = new Date(currentDate);
-  const start = new Date(today);
-  const end = new Date(today);
+function getPeriodRange(period, currentDate) {
+  const date = new Date(currentDate);
+  let from;
+  let to;
 
   if (period === "Week") {
-    const day = (today.getDay() + 6) % 7;
-    start.setDate(today.getDate() - day);
-    end.setDate(start.getDate() + 6);
+    const day = date.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+
+    from = new Date(date);
+    from.setDate(date.getDate() + diff);
+
+    to = new Date(from);
+    to.setDate(from.getDate() + 6);
   } else if (period === "Month") {
-    start.setDate(1);
-    end.setMonth(today.getMonth() + 1, 0);
+    from = new Date(date.getFullYear(), date.getMonth(), 1);
+    to = new Date(date.getFullYear(), date.getMonth() + 1, 0);
   } else {
-    start.setMonth(0, 1);
-    end.setMonth(11, 31);
+    from = new Date(date.getFullYear(), 0, 1);
+    to = new Date(date.getFullYear(), 11, 31);
   }
 
   return {
-    from: localDateString(start),
-    to: localDateString(end),
+    from: localDateString(from),
+    to: localDateString(to),
   };
 }
 
 function formatTime(value) {
   if (!value) return "—";
 
-  return new Date(value).toLocaleTimeString("en-IN", {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
   });
 }
 
 function formatHours(minutes) {
-  if (minutes == null) return "—";
+  if (minutes == null || Number.isNaN(Number(minutes))) return "—";
 
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
+  const hours = Math.floor(Number(minutes) / 60);
+  const remainingMinutes = Math.round(Number(minutes) % 60);
 
   return `${hours}h ${remainingMinutes}m`;
 }
 
 function formatDate(value) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
+  if (!value) return "—";
+
+  const date = new Date(`${value}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString([], {
     day: "2-digit",
     month: "short",
+    year: "numeric",
   });
 }
 
 function statusLabel(status) {
-  if (!status) return "Not checked in";
+  if (!status) return "—";
 
-  return status.replaceAll("_", " ").replace(/\b\w/g, (letter) =>
-    letter.toUpperCase()
-  );
+  return String(status)
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function normalizeRecords(response) {
@@ -89,35 +102,34 @@ function normalizeRecords(response) {
 
 export default function MyAttendance() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
-
   const employeeId = user?.employee_id;
+
+  const queryClient = useQueryClient();
 
   const [period, setPeriod] = useState("Week");
   const [workMode, setWorkMode] = useState("office");
   const [now, setNow] = useState(Date.now());
-
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [showCheckoutConfirmation, setShowCheckoutConfirmation] =
+    useState(false);
 
-  const [showCorrection, setShowCorrection] = useState(false);
   const [correctionDate, setCorrectionDate] = useState("");
   const [correctionCheckIn, setCorrectionCheckIn] = useState("");
   const [correctionCheckOut, setCorrectionCheckOut] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
 
   const today = localDateString(new Date());
-  const currentDate = new Date();
-
-  const currentMonth = currentDate.getMonth() + 1;
-  const currentYear = currentDate.getFullYear();
 
   const range = useMemo(
     () => getPeriodRange(period, new Date(`${today}T00:00:00`)),
     [period, today]
   );
 
-  // Shared attendance history cache for the selected date range.
+  const currentDate = new Date();
+  const currentYear = currentDate.getFullYear();
+  const currentMonth = currentDate.getMonth() + 1;
+
   const historyQuery = useQuery({
     queryKey: [
       "attendance",
@@ -138,7 +150,6 @@ export default function MyAttendance() {
     staleTime: 60 * 1000,
   });
 
-  // Monthly summary is cached independently from attendance history.
   const summaryQuery = useQuery({
     queryKey: [
       "attendance",
@@ -155,22 +166,18 @@ export default function MyAttendance() {
 
   const history = historyQuery.data ?? [];
 
-  // Every available period includes today's date.
-  const todayRecord = history.find(
-    (record) => record.work_date === today
-  ) ?? null;
+  const todayRecord =
+    history.find((record) => record.work_date === today) ?? null;
 
   const summary = summaryQuery.data ?? null;
-
   const loading = historyQuery.isLoading;
 
-  // Refresh the live working-hours display.
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const interval = setInterval(() => {
       setNow(Date.now());
     }, 1000);
 
-    return () => window.clearInterval(timer);
+    return () => clearInterval(interval);
   }, []);
 
   const activeMinutes = useMemo(() => {
@@ -178,53 +185,150 @@ export default function MyAttendance() {
       return null;
     }
 
-    return Math.max(
-      0,
-      Math.floor(
-        (now - new Date(todayRecord.check_in_at).getTime()) / 60000
-      )
-    );
+    const checkIn = new Date(todayRecord.check_in_at).getTime();
+
+    if (Number.isNaN(checkIn)) return null;
+
+    return Math.max(0, Math.floor((now - checkIn) / 60000));
   }, [todayRecord, now]);
 
-  // Refresh all attendance data for this employee after attendance changes.
-  const invalidateAttendance = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({
+  // Refresh data without making a successful attendance action fail.
+  const invalidateAttendance = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ["attendance", "history", employeeId],
+    });
+
+    void queryClient.invalidateQueries({
+      queryKey: ["attendance", "summary", employeeId],
+    });
+  };
+
+  // Update the currently displayed history immediately.
+  const updateAttendanceCache = (type, response) => {
+    const nowIso = new Date().toISOString();
+
+    const returnedRecord =
+      response?.record ??
+      response?.item ??
+      response?.data ??
+      response ??
+      {};
+
+    queryClient.setQueriesData(
+      {
         queryKey: ["attendance", "history", employeeId],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["attendance", "summary", employeeId],
-      }),
-    ]);
+      },
+      (oldRecords) => {
+        if (!Array.isArray(oldRecords)) return oldRecords;
+
+        const existing = oldRecords.find(
+          (record) => record.work_date === today
+        );
+
+        if (type === "check-in") {
+          const updatedRecord = {
+            ...(existing || {}),
+            ...(typeof returnedRecord === "object"
+              ? returnedRecord
+              : {}),
+            work_date: today,
+            check_in_at:
+              returnedRecord?.check_in_at ||
+              existing?.check_in_at ||
+              nowIso,
+            check_out_at: null,
+            status:
+              returnedRecord?.status ||
+              existing?.status ||
+              "present",
+          };
+
+          if (existing) {
+            return oldRecords.map((record) =>
+              record.work_date === today ? updatedRecord : record
+            );
+          }
+
+          return [...oldRecords, updatedRecord];
+        }
+
+        const checkInTime =
+          existing?.check_in_at || returnedRecord?.check_in_at;
+
+        const calculatedMinutes = checkInTime
+          ? Math.max(
+              0,
+              Math.floor(
+                (new Date(nowIso).getTime() -
+                  new Date(checkInTime).getTime()) /
+                  60000
+              )
+            )
+          : existing?.total_minutes;
+
+        const updatedRecord = {
+          ...(existing || {}),
+          ...(typeof returnedRecord === "object"
+            ? returnedRecord
+            : {}),
+          work_date: today,
+          check_in_at: checkInTime,
+          check_out_at:
+            returnedRecord?.check_out_at || nowIso,
+          total_minutes:
+            returnedRecord?.total_minutes ?? calculatedMinutes,
+          status:
+            returnedRecord?.status ||
+            existing?.status ||
+            "present",
+        };
+
+        if (existing) {
+          return oldRecords.map((record) =>
+            record.work_date === today ? updatedRecord : record
+          );
+        }
+
+        return [...oldRecords, updatedRecord];
+      }
+    );
+
+    invalidateAttendance();
   };
 
   const checkInMutation = useMutation({
     mutationFn: () => attendanceApi.checkIn(workMode),
-    onSuccess: invalidateAttendance,
+    onSuccess: (response) => {
+      updateAttendanceCache("check-in", response);
+    },
   });
 
   const checkOutMutation = useMutation({
     mutationFn: () => attendanceApi.checkOut(),
-    onSuccess: invalidateAttendance,
+    onSuccess: (response) => {
+      updateAttendanceCache("check-out", response);
+    },
   });
 
   const correctionMutation = useMutation({
-    mutationFn: (correctionData) =>
-      attendanceApi.requestCorrection(correctionData),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
+    mutationFn: (data) => attendanceApi.requestCorrection(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
         queryKey: ["attendance", "corrections", employeeId],
       });
     },
   });
 
-  const checkInMutationPending = checkInMutation.isPending;
-  const checkOutMutationPending = checkOutMutation.isPending;
-  const correctionMutationPending = correctionMutation.isPending;
   const actionLoading =
-  checkInMutationPending ||
-  checkOutMutationPending ||
-  correctionMutationPending;
+    checkInMutation.isPending ||
+    checkOutMutation.isPending ||
+    correctionMutation.isPending;
+
+  const isCheckedIn = Boolean(
+    todayRecord?.check_in_at && !todayRecord?.check_out_at
+  );
+
+  const isCheckedOut = Boolean(todayRecord?.check_out_at);
 
   const handleCheckIn = async () => {
     setError("");
@@ -245,6 +349,7 @@ export default function MyAttendance() {
     try {
       await checkOutMutation.mutateAsync();
       setSuccess("You have successfully checked out.");
+      setShowCheckoutConfirmation(false);
     } catch (err) {
       setError(err.message || "Unable to check out.");
     }
@@ -263,16 +368,16 @@ export default function MyAttendance() {
     }
   };
 
-  const handleCorrection = async (event) => {
+  const handleCorrectionSubmit = async (event) => {
     event.preventDefault();
-
-    if (!correctionCheckIn && !correctionCheckOut) {
-      setError("Please enter a check-in or check-out time.");
-      return;
-    }
 
     setError("");
     setSuccess("");
+
+    if (!correctionDate || !correctionReason.trim()) {
+      setError("Please provide a date and reason for your request.");
+      return;
+    }
 
     try {
       await correctionMutation.mutateAsync({
@@ -286,119 +391,122 @@ export default function MyAttendance() {
         reason: correctionReason.trim(),
       });
 
-      setSuccess("Your correction request has been submitted.");
-      setShowCorrection(false);
+      setSuccess("Your attendance correction request has been submitted.");
       setCorrectionDate("");
       setCorrectionCheckIn("");
       setCorrectionCheckOut("");
       setCorrectionReason("");
     } catch (err) {
-      setError(err.message || "Unable to submit correction request.");
+      setError(
+        err.message || "Unable to submit correction request."
+      );
     }
   };
 
   if (!employeeId) {
     return (
-      <div className="my-attendance">
-        <div className="ma-message">
-          My Attendance is available for accounts linked to an employee
-          profile.
-        </div>
+      <div className="my-attendance-page">
+        <p>Your account is not linked to an employee record.</p>
       </div>
     );
   }
 
-  const isCheckedIn = Boolean(
-    todayRecord?.check_in_at && !todayRecord?.check_out_at
-  );
-
-  const isCheckedOut = Boolean(todayRecord?.check_out_at);
-
   return (
-    <main className="my-attendance">
-      <header className="ma-page-head">
+    <div className="my-attendance-page">
+      <div className="ma-page-header">
         <div>
           <h1>My Attendance</h1>
-          <p>
-            <span>Home</span> / Attendance / My Attendance
-          </p>
+          <p>Track your daily attendance and working hours.</p>
         </div>
 
-        <div className="ma-current-date">
-          <CalendarDays size={17} />
-          {new Date().toLocaleDateString("en-IN", {
-            weekday: "long",
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })}
-        </div>
-      </header>
+        <button
+          type="button"
+          className="ma-refresh-btn"
+          onClick={handleRefresh}
+          disabled={historyQuery.isFetching || summaryQuery.isFetching}
+        >
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </div>
 
-      {error && <div className="ma-alert error">{error}</div>}
-      {success && <div className="ma-alert success">{success}</div>}
-
-      {historyQuery.isError && (
-        <div className="ma-alert error">
-          {historyQuery.error?.message ||
-            "Unable to load attendance records."}
+      {error && (
+        <div className="ma-alert ma-alert-error" role="alert">
+          {error}
         </div>
       )}
 
-      <section className="ma-card ma-today">
-        <div className="ma-card-heading">
-          <h2>Today</h2>
+      {success && (
+        <div className="ma-alert ma-alert-success" role="status">
+          {success}
+        </div>
+      )}
+
+      <section className="ma-today-card">
+        <div className="ma-today-header">
+          <div>
+            <span className="ma-section-label">Today's attendance</span>
+            <h2>{formatDate(today)}</h2>
+          </div>
+
           <span
             className={`ma-status ${
               isCheckedOut
-                ? "completed"
+                ? "ma-status-complete"
                 : isCheckedIn
-                  ? "active"
-                  : "neutral"
+                  ? "ma-status-active"
+                  : "ma-status-pending"
             }`}
           >
-            {loading ? "Loading" : statusLabel(todayRecord?.status)}
+            {isCheckedOut
+              ? "Completed"
+              : isCheckedIn
+                ? "Checked In"
+                : "Not Checked In"}
           </span>
         </div>
 
-        <div className="ma-time-row">
-          <span>Check-in</span>
-          <strong>{formatTime(todayRecord?.check_in_at)}</strong>
-        </div>
+        <div className="ma-today-details">
+          <div className="ma-detail-item">
+            <LogIn size={18} />
+            <div>
+              <span>Check In</span>
+              <strong>{formatTime(todayRecord?.check_in_at)}</strong>
+            </div>
+          </div>
 
-        <div className="ma-time-row">
-          <span>Check-out</span>
-          <strong>
-            {todayRecord?.check_out_at
-              ? formatTime(todayRecord.check_out_at)
-              : isCheckedIn
-                ? "In progress"
-                : "—"}
-          </strong>
-        </div>
+          <div className="ma-detail-item">
+            <LogOut size={18} />
+            <div>
+              <span>Check Out</span>
+              <strong>{formatTime(todayRecord?.check_out_at)}</strong>
+            </div>
+          </div>
 
-        <div className="ma-time-row">
-          <span>Working hours</span>
-          <strong>
-            {isCheckedIn
-              ? formatHours(activeMinutes)
-              : todayRecord?.total_minutes != null
-                ? formatHours(todayRecord.total_minutes)
-                : "—"}
-          </strong>
+          <div className="ma-detail-item">
+            <Clock3 size={18} />
+            <div>
+              <span>Working Hours</span>
+              <strong>
+                {isCheckedIn
+                  ? formatHours(activeMinutes)
+                  : formatHours(todayRecord?.total_minutes)}
+              </strong>
+            </div>
+          </div>
         </div>
 
         {!todayRecord && !loading && (
-          <div className="ma-checkin-controls">
-            <label htmlFor="ma-work-mode">Work mode</label>
+          <div className="ma-work-mode">
+            <label htmlFor="ma-work-mode">Work Mode</label>
             <select
               id="ma-work-mode"
               value={workMode}
               onChange={(event) => setWorkMode(event.target.value)}
-              disabled={actionLoading}
             >
               <option value="office">Office</option>
               <option value="remote">Remote</option>
+              <option value="hybrid">Hybrid</option>
             </select>
           </div>
         )}
@@ -407,57 +515,57 @@ export default function MyAttendance() {
           {!todayRecord && (
             <button
               type="button"
-              className="ma-primary-button"
+              className="ma-primary-btn"
               onClick={handleCheckIn}
-              disabled={loading || actionLoading}
+              disabled={actionLoading || loading}
             >
               <LogIn size={17} />
-              {actionLoading ? "Please wait..." : "Check in"}
+              {checkInMutation.isPending
+                ? "Checking In..."
+                : "Check In"}
             </button>
           )}
 
           {isCheckedIn && (
             <button
               type="button"
-              className="ma-primary-button"
-              onClick={handleCheckOut}
+              className="ma-primary-btn ma-checkout-btn"
+              onClick={() => setShowCheckoutConfirmation(true)}
               disabled={actionLoading}
             >
               <LogOut size={17} />
-              {actionLoading ? "Please wait..." : "Check out"}
+              Check Out
             </button>
           )}
 
           {isCheckedOut && (
             <span className="ma-completed-message">
               <Clock3 size={17} />
-              Today's attendance is complete.
+              Your attendance for today is complete.
             </span>
           )}
 
-          <button
-            type="button"
-            className="ma-refresh-button"
-            onClick={handleRefresh}
-            disabled={historyQuery.isFetching || actionLoading}
-            title="Refresh attendance"
-          >
-            <RefreshCw size={17} />
-          </button>
+          {loading && (
+            <span className="ma-loading-text">
+              Loading today's attendance...
+            </span>
+          )}
         </div>
       </section>
 
-      <section className="ma-card ma-history">
-        <div className="ma-history-heading">
-          <h2>{`This ${period.toLowerCase()}`}</h2>
+      <section className="ma-history-section">
+        <div className="ma-section-header">
+          <div>
+            <h2>Attendance History</h2>
+            <p>Review your recorded attendance.</p>
+          </div>
 
-          <div className="ma-period-switch">
-            {PERIODS.map((item) => (
+          <div className="ma-period-filter">
+            {["Week", "Month", "Year"].map((item) => (
               <button
                 type="button"
                 key={item}
-                className={period === item ? "selected" : ""}
-                aria-pressed={period === item}
+                className={period === item ? "active" : ""}
                 onClick={() => setPeriod(item)}
               >
                 {item}
@@ -466,14 +574,14 @@ export default function MyAttendance() {
           </div>
         </div>
 
-        <div className="ma-table-wrap">
-          <table>
+        <div className="ma-table-wrapper">
+          <table className="ma-table">
             <thead>
               <tr>
-                <th>Day</th>
-                <th>Check-in</th>
-                <th>Check-out</th>
-                <th>Hours</th>
+                <th>Date</th>
+                <th>Check In</th>
+                <th>Check Out</th>
+                <th>Working Hours</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -492,22 +600,12 @@ export default function MyAttendance() {
                   </td>
                 </tr>
               ) : (
-                history.map((record) => (
-                  <tr key={record.id}>
+                history.map((record, index) => (
+                  <tr key={record.id ?? record.work_date ?? index}>
                     <td>{formatDate(record.work_date)}</td>
                     <td>{formatTime(record.check_in_at)}</td>
-                    <td>
-                      {record.check_out_at
-                        ? formatTime(record.check_out_at)
-                        : record.check_in_at
-                          ? "In progress"
-                          : "—"}
-                    </td>
-                    <td>
-                      {!record.check_out_at && record.work_date === today
-                        ? formatHours(activeMinutes)
-                        : formatHours(record.total_minutes)}
-                    </td>
+                    <td>{formatTime(record.check_out_at)}</td>
+                    <td>{formatHours(record.total_minutes)}</td>
                     <td>
                       <span className="ma-table-status">
                         {statusLabel(record.status)}
@@ -521,101 +619,173 @@ export default function MyAttendance() {
         </div>
       </section>
 
-      {summary && (
-        <section className="ma-summary">
-          <div className="ma-summary-item">
-            <span>Present days</span>
-            <strong>{summary.present_days}</strong>
+      <section className="ma-summary-section">
+        <div className="ma-section-header">
+          <div>
+            <h2>Monthly Summary</h2>
+            <p>Your attendance overview for this month.</p>
           </div>
-          <div className="ma-summary-item">
-            <span>Late days</span>
-            <strong>{summary.late_days}</strong>
-          </div>
-          <div className="ma-summary-item">
-            <span>Attendance rate</span>
-            <strong>{summary.attendance_percent}%</strong>
-          </div>
-          <div className="ma-summary-item">
-            <span>Total hours this month</span>
-            <strong>{formatHours(summary.total_minutes)}</strong>
-          </div>
-        </section>
-      )}
-
-      {summaryQuery.isError && (
-        <div className="ma-alert error">
-          Unable to load the monthly attendance summary.
         </div>
-      )}
 
-      <button
-        type="button"
-        className="ma-correction-button"
-        onClick={() => setShowCorrection((value) => !value)}
-      >
-        <Pencil size={17} />
-        {showCorrection ? "Close correction form" : "Request correction"}
-      </button>
+        <div className="ma-summary-grid">
+          <div className="ma-summary-card">
+            <CalendarDays size={20} />
+            <span>Present Days</span>
+            <strong>
+              {summary?.present_days ?? summary?.present ?? "—"}
+            </strong>
+          </div>
 
-      {showCorrection && (
-        <section className="ma-card ma-correction">
-          <h2>Request attendance correction</h2>
+          <div className="ma-summary-card">
+            <Clock3 size={20} />
+            <span>Total Working Hours</span>
+            <strong>
+              {summary?.total_working_hours ??
+                (summary?.total_minutes != null
+                  ? formatHours(summary.total_minutes)
+                  : "—")}
+            </strong>
+          </div>
 
-          <form onSubmit={handleCorrection}>
-            <label>
-              Attendance date
+          <div className="ma-summary-card">
+            <CalendarDays size={20} />
+            <span>Absent Days</span>
+            <strong>
+              {summary?.absent_days ?? summary?.absent ?? "—"}
+            </strong>
+          </div>
+
+          <div className="ma-summary-card">
+            <Clock3 size={20} />
+            <span>Late Days</span>
+            <strong>{summary?.late_days ?? summary?.late ?? "—"}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section className="ma-correction-section">
+        <div className="ma-section-header">
+          <div>
+            <h2>Attendance Correction</h2>
+            <p>Request a correction if your attendance record is incorrect.</p>
+          </div>
+        </div>
+
+        <form
+          className="ma-correction-form"
+          onSubmit={handleCorrectionSubmit}
+        >
+          <div className="ma-form-grid">
+            <div className="ma-form-field">
+              <label htmlFor="ma-correction-date">Attendance Date</label>
               <input
+                id="ma-correction-date"
                 type="date"
                 value={correctionDate}
-                onChange={(event) => setCorrectionDate(event.target.value)}
+                onChange={(event) =>
+                  setCorrectionDate(event.target.value)
+                }
                 required
-                max={today}
               />
-            </label>
+            </div>
 
-            <label>
-              Requested check-in
+            <div className="ma-form-field">
+              <label htmlFor="ma-correction-in">Requested Check In</label>
               <input
+                id="ma-correction-in"
                 type="datetime-local"
                 value={correctionCheckIn}
                 onChange={(event) =>
                   setCorrectionCheckIn(event.target.value)
                 }
               />
-            </label>
+            </div>
 
-            <label>
-              Requested check-out
+            <div className="ma-form-field">
+              <label htmlFor="ma-correction-out">Requested Check Out</label>
               <input
+                id="ma-correction-out"
                 type="datetime-local"
                 value={correctionCheckOut}
                 onChange={(event) =>
                   setCorrectionCheckOut(event.target.value)
                 }
               />
-            </label>
+            </div>
+          </div>
 
-            <label>
-              Reason
-              <textarea
-                value={correctionReason}
-                onChange={(event) => setCorrectionReason(event.target.value)}
-                maxLength={500}
-                required
-                placeholder="Explain why this correction is needed..."
-              />
-            </label>
+          <div className="ma-form-field">
+            <label htmlFor="ma-correction-reason">Reason</label>
+            <textarea
+              id="ma-correction-reason"
+              rows="3"
+              value={correctionReason}
+              onChange={(event) =>
+                setCorrectionReason(event.target.value)
+              }
+              placeholder="Explain why this correction is needed..."
+              required
+            />
+          </div>
 
-            <button
-              type="submit"
-              className="ma-primary-button"
-              disabled={actionLoading}
-            >
-              {actionLoading ? "Submitting..." : "Submit request"}
-            </button>
-          </form>
-        </section>
+          <button
+            type="submit"
+            className="ma-primary-btn"
+            disabled={actionLoading}
+          >
+            <Pencil size={16} />
+            {correctionMutation.isPending
+              ? "Submitting..."
+              : "Submit Correction"}
+          </button>
+        </form>
+      </section>
+
+      {showCheckoutConfirmation && (
+        <div
+          className="ma-confirm-backdrop"
+          onClick={() => {
+            if (!checkOutMutation.isPending) {
+              setShowCheckoutConfirmation(false);
+            }
+          }}
+        >
+          <div
+            className="ma-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ma-confirm-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="ma-confirm-title">Confirm Check Out</h2>
+
+            <p>Do you want to check out?</p>
+
+            <div className="ma-confirm-actions">
+              <button
+                type="button"
+                className="ma-cancel-btn"
+                onClick={() => setShowCheckoutConfirmation(false)}
+                disabled={checkOutMutation.isPending}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="ma-primary-btn ma-checkout-btn"
+                onClick={handleCheckOut}
+                disabled={checkOutMutation.isPending}
+              >
+                {checkOutMutation.isPending
+                  ? "Checking Out..."
+                  : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
-    </main>
+    </div>
   );
 }
+
