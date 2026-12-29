@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
-  Eye,
+  Download,
   FileText,
   Receipt,
   Search,
@@ -15,7 +15,6 @@ import { useAuth } from "../../components/auth/AuthContext";
 import { payrollApi } from "../../api/modules/payroll.api";
 import { employeeApi } from "../../api/modules/employee.api";
 import { designationApi } from "../../api/modules/designation.api";
-import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Metric, PageHead, Person, TableScroll } from "../../components/UI/UI";
 import { formatINR, monthName } from "../../utils/format";
 import { ICON } from "../../utils/icons";
@@ -40,6 +39,25 @@ function toList(payload, key) {
   return [];
 }
 
+// Download the PDF Blob returned by the backend.
+function savePdf(blob, filename) {
+  const pdfBlob = new Blob([blob], {
+    type: "application/pdf",
+  });
+
+  const url = window.URL.createObjectURL(pdfBlob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  window.URL.revokeObjectURL(url);
+}
+
 export default function PayslipsPage() {
   const navigate = useNavigate();
   const onHome = () => navigate("/");
@@ -53,7 +71,8 @@ export default function PayslipsPage() {
 
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState("");
-  const [open, setOpen] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [downloadError, setDownloadError] = useState("");
 
   // Payroll records
   const payrollQuery = useQuery({
@@ -181,7 +200,49 @@ export default function PayslipsPage() {
     return `${monthName(month)} ${year}`;
   };
 
-  const openEmployee = open ? employeeById[open.employee_id] : null;
+  // Download the original payslip PDF from the backend.
+  const handleDownload = async (record) => {
+    const downloadKey = record.id;
+
+    try {
+      setDownloadError("");
+      setDownloadingId(downloadKey);
+
+      const year = record.year;
+      const month = record.month;
+
+      let pdfBlob;
+
+      if (isEmployeeView) {
+        // Employee downloads their own payslip.
+        pdfBlob = await payrollApi.downloadMyPayslip(year, month);
+      } else {
+        // Admin/HR downloads the selected employee's payslip.
+        pdfBlob = await payrollApi.downloadEmployeePayslip(
+          record.employee_id,
+          year,
+          month
+        );
+      }
+
+      const employee = employeeById[record.employee_id];
+      const employeeCode =
+        record.employee_code || employee?.employee_code || record.employee_id;
+
+      const filename =
+        `payslip-${employeeCode}-${year}-${String(month).padStart(2, "0")}.pdf`;
+
+      savePdf(pdfBlob, filename);
+    } catch (err) {
+      console.error("Payslip download failed:", err);
+
+      setDownloadError(
+        err.message || "Unable to download payslip. Please try again."
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   return (
     <>
@@ -267,6 +328,12 @@ export default function PayslipsPage() {
               </select>
             </div>
 
+            {downloadError && (
+              <div className="card state error" role="alert">
+                {downloadError}
+              </div>
+            )}
+
             {rows.length ? (
               <TableScroll label="Payslips table">
                 <table>
@@ -292,6 +359,8 @@ export default function PayslipsPage() {
                       const roleTitle =
                         r.designation ||
                         designationById[employee?.designation_id];
+
+                      const isDownloading = downloadingId === r.id;
 
                       return (
                         <tr key={r.id}>
@@ -335,10 +404,12 @@ export default function PayslipsPage() {
                             <button
                               type="button"
                               className="btn-link"
-                              onClick={() => setOpen(r)}
-                              aria-label={`View payslip for ${nameOf(r)}, ${periodLabel(periodKey(r))}`}
+                              onClick={() => handleDownload(r)}
+                              disabled={downloadingId !== null}
+                              aria-label={`Download payslip for ${nameOf(r)}, ${periodLabel(periodKey(r))}`}
                             >
-                              <Eye {...ICON} size={16} /> View
+                              <Download {...ICON} size={16} />
+                              {isDownloading ? "Downloading..." : "Download"}
                             </button>
                           </td>
                         </tr>
@@ -356,18 +427,6 @@ export default function PayslipsPage() {
             )}
           </section>
         </>
-      )}
-
-      {open && (
-        <PayslipDialog
-          record={open}
-          employee={openEmployee}
-          designation={
-            open.designation ||
-            designationById[openEmployee?.designation_id]
-          }
-          onClose={() => setOpen(null)}
-        />
       )}
     </>
   );
