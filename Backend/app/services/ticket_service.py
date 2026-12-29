@@ -1,27 +1,65 @@
+
 from datetime import datetime, timezone
+
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ticket import Ticket
+from app.models.ticket_message import TicketMessage
+from app.models.user import User
+
 from app.repositories import ticket_repository
 from app.repositories import user_repository
-from app.schemas.ticket import TicketStatus, TicketPriority
-from app.models.user import User
+
+from app.schemas.ticket import (
+    TicketStatus,
+    TicketPriority,
+    TicketMessageResponse,
+)
 
 
 # --------------------------------------------------
 # Helpers
 # --------------------------------------------------
 
-async def generate_ticket_number(db: AsyncSession) -> str:
+def serialize_ticket_message(
+    message: TicketMessage,
+) -> dict:
+    sender = message.sender
+    employee = sender.employee
+
+    employee_name = (
+        f"{employee.first_name} {employee.last_name}".strip()
+        if employee
+        else sender.email
+    )
+
+    return {
+        "id": message.id,
+        "ticket_id": message.ticket_id,
+        "sender": {
+            "id": sender.id,
+            "employee_id": sender.employee_id,
+            "email": sender.email,
+            "role": sender.role,
+            "employee_name": employee_name,
+        },
+        "message": message.message,
+        "created_at": message.created_at,
+    }
+
+
+async def generate_ticket_number(
+    db: AsyncSession,
+) -> str:
     year = datetime.now(timezone.utc).year
 
-    # Generate a unique ticket reference.
-    # Retry if the generated number already exists.
     for _ in range(5):
-        latest_ticket = await ticket_repository.get_latest_ticket_number(
-            db,
-            year,
+        latest_ticket = (
+            await ticket_repository.get_latest_ticket_number(
+                db,
+                year,
+            )
         )
 
         sequence = (
@@ -156,7 +194,7 @@ async def get_ticket_details(
     db: AsyncSession,
     ticket_id: int,
     current_user: User,
-) -> Ticket:
+) -> dict:
 
     ticket = await ticket_repository.get_ticket_by_id(
         db,
@@ -179,7 +217,27 @@ async def get_ticket_details(
             detail="You cannot access this ticket.",
         )
 
-    return ticket
+    # Build the ticket response with sender details.
+    return {
+        "id": ticket.id,
+        "ticket_number": ticket.ticket_number,
+        "employee_id": ticket.employee_id,
+        "assigned_to_id": ticket.assigned_to_id,
+        "subject": ticket.subject,
+        "description": ticket.description,
+        "category": ticket.category,
+        "priority": ticket.priority,
+        "status": ticket.status,
+        "resolution": ticket.resolution,
+        "resolved_at": ticket.resolved_at,
+        "closed_at": ticket.closed_at,
+        "created_at": ticket.created_at,
+        "updated_at": ticket.updated_at,
+        "messages": [
+            serialize_ticket_message(message)
+            for message in ticket.messages
+        ],
+    }
 
 
 # --------------------------------------------------
@@ -226,6 +284,7 @@ async def assign_ticket(
         )
 
         await db.commit()
+
         return ticket
 
     except Exception:
@@ -285,15 +344,25 @@ async def update_ticket(
 
                 if new_status == "resolved":
                     update_data["resolved_at"] = datetime.now(timezone.utc)
+
+                    if not update_data.get("resolution") and not ticket.resolution:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Resolution details are required when resolving a ticket.",
+                        )
+
                 elif new_status == "closed":
                     update_data["closed_at"] = datetime.now(timezone.utc)
+
                 elif new_status == "in_progress":
                     update_data["resolved_at"] = None
                     update_data["closed_at"] = None
+                    update_data["resolution"] = None
 
             update_data["status"] = new_status
 
         new_priority = update_data.get("priority")
+
         if new_priority is not None:
             update_data["priority"] = new_priority.value
 
@@ -324,13 +393,28 @@ async def add_ticket_message(
     ticket_id: int,
     sender: User,
     message: str,
-):
+) -> dict:
 
-    ticket = await get_ticket_details(
+    ticket = await ticket_repository.get_ticket_by_id(
         db,
         ticket_id,
-        sender,
     )
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found.",
+        )
+
+    # Employees can only reply to their own tickets.
+    if (
+        sender.role == "employee"
+        and ticket.employee_id != sender.employee_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot reply to this ticket.",
+        )
 
     if ticket.status in {"resolved", "closed"}:
         raise HTTPException(
@@ -346,17 +430,15 @@ async def add_ticket_message(
             message=message,
         )
 
-        # Keep ticket activity timestamp updated.
-        await ticket_repository.update_ticket(
+        await ticket_repository.touch_ticket(
             db,
             ticket,
-            {},
         )
 
         await db.commit()
-        await db.refresh(ticket_message)
 
-        return ticket_message
+        # Return the message with sender information.
+        return serialize_ticket_message(ticket_message)
 
     except Exception:
         await db.rollback()

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.permissions import get_current_user, get_admin_or_hr
 from app.database import get_db
 from app.models.user import User
+
 from app.schemas.ticket import (
     TicketCreate,
     TicketUpdate,
@@ -14,7 +15,11 @@ from app.schemas.ticket import (
     TicketDetailResponse,
     TicketMessageResponse,
     TicketListResponse,
+    TicketStatus,
+    TicketPriority,
+    TicketCategory,
 )
+
 from app.services import ticket_service
 
 
@@ -36,10 +41,11 @@ router = APIRouter(
     description="""
     Create a new support ticket.
 
-    **Access:** Authenticated users with an associated employee record.
+    **Access:** Employee only.
 
     **Details:**
-    - Employees can raise tickets for HR, payroll, attendance, technical, and general queries.
+    - Employees can raise tickets for HR, payroll, attendance,
+      technical, and general queries.
     - The ticket is automatically linked to the logged-in employee.
     - Ticket number and creation timestamp are generated automatically.
     - Default status is `open`.
@@ -51,6 +57,12 @@ async def create_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role != "employee":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only employees can create support tickets.",
+        )
+
     if current_user.employee_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -78,19 +90,46 @@ async def create_ticket(
     **Access:** HR and Admin only.
 
     **Features:**
-    - Filter tickets by status, priority, category, employee, or assigned HR/Admin user.
+    - Filter by status, priority, category, employee, or assigned user.
     - Supports pagination.
-    - Returns ticket details with employee and assignment information.
+    - Returns ticket information across the organization.
     """,
 )
 async def get_all_tickets(
-    page: int = Query(1, ge=1, description="Page number, starting from 1."),
-    page_size: int = Query(10, ge=1, le=100, description="Number of tickets per page (maximum 100)."),
-    status_filter: str | None = Query(None, alias="status", description="Filter by ticket status: open, in_progress, pending_employee, resolved, closed."),
-    priority: str | None = Query(None, description="Filter by priority: low, medium, high, urgent."),
-    category: str | None = Query(None, description="Filter by ticket category."),
-    employee_id: int | None = Query(None, gt=0, description="Filter tickets raised by a specific employee."),
-    assigned_to_id: int | None = Query(None, gt=0, description="Filter tickets assigned to a specific HR/Admin user."),
+    page: int = Query(
+        1,
+        ge=1,
+        description="Page number, starting from 1.",
+    ),
+    page_size: int = Query(
+        10,
+        ge=1,
+        le=100,
+        description="Number of tickets per page (maximum 100).",
+    ),
+    status_filter: TicketStatus | None = Query(
+        None,
+        alias="status",
+        description="Filter by ticket status.",
+    ),
+    priority: TicketPriority | None = Query(
+        None,
+        description="Filter by ticket priority.",
+    ),
+    category: TicketCategory | None = Query(
+        None,
+        description="Filter by ticket category.",
+    ),
+    employee_id: int | None = Query(
+        None,
+        gt=0,
+        description="Filter by employee ID.",
+    ),
+    assigned_to_id: int | None = Query(
+        None,
+        gt=0,
+        description="Filter by assigned HR/Admin user ID.",
+    ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_or_hr),
 ):
@@ -98,9 +137,15 @@ async def get_all_tickets(
         db,
         page=page,
         page_size=page_size,
-        status_filter=status_filter,
-        priority=priority,
-        category=category,
+        status_filter=(
+            status_filter.value if status_filter else None
+        ),
+        priority=(
+            priority.value if priority else None
+        ),
+        category=(
+            category.value if category else None
+        ),
         employee_id=employee_id,
         assigned_to_id=assigned_to_id,
     )
@@ -115,22 +160,37 @@ async def get_all_tickets(
     response_model=TicketListResponse,
     summary="Get My Tickets",
     description="""
-    Retrieve the support tickets raised by the currently authenticated employee.
+    Retrieve support tickets raised by the currently authenticated employee.
 
-    **Access:** Authenticated users with an associated employee record.
+    **Access:** Employee only.
 
     **Features:**
-    - Only returns tickets belonging to the logged-in employee.
+    - Returns only tickets belonging to the logged-in employee.
     - Supports pagination.
     - Does not expose other employees' tickets.
     """,
 )
 async def get_my_tickets(
-    page: int = Query(1, ge=1, description="Page number, starting from 1."),
-    page_size: int = Query(10, ge=1, le=100, description="Number of tickets per page (maximum 100)."),
+    page: int = Query(
+        1,
+        ge=1,
+        description="Page number, starting from 1.",
+    ),
+    page_size: int = Query(
+        10,
+        ge=1,
+        le=100,
+        description="Number of tickets per page (maximum 100).",
+    ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role != "employee":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only employees can access this endpoint.",
+        )
+
     if current_user.employee_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -154,7 +214,8 @@ async def get_my_tickets(
     response_model=TicketDetailResponse,
     summary="Get Ticket Details",
     description="""
-    Retrieve complete details of a specific support ticket, including its conversation history.
+    Retrieve complete details of a specific support ticket,
+    including its conversation history.
 
     **Access:**
     - Employees can access only their own tickets.
@@ -163,7 +224,8 @@ async def get_my_tickets(
     **Response includes:**
     - Ticket information and current status.
     - Employee and assigned user information where available.
-    - All messages exchanged between the employee and HR/Admin.
+    - Complete conversation history.
+    - Sender name, email, and role for every message.
     """,
 )
 async def get_ticket_details(
@@ -171,6 +233,12 @@ async def get_ticket_details(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if ticket_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ticket ID.",
+        )
+
     return await ticket_service.get_ticket_details(
         db,
         ticket_id=ticket_id,
@@ -196,8 +264,9 @@ async def get_ticket_details(
 
     **Details:**
     - Messages are stored separately from the original ticket description.
-    - Each message records its sender and creation timestamp.
+    - Sender identity and creation timestamp are recorded automatically.
     - Messages maintain the ticket's conversation history.
+    - Resolved and closed tickets cannot receive new messages.
     """,
 )
 async def add_ticket_message(
@@ -206,6 +275,12 @@ async def add_ticket_message(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if ticket_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ticket ID.",
+        )
+
     return await ticket_service.add_ticket_message(
         db,
         ticket_id=ticket_id,
@@ -229,8 +304,8 @@ async def add_ticket_message(
 
     **Details:**
     - Requires the ID of the HR/Admin user receiving the assignment.
+    - Only active HR/Admin users can be assigned.
     - Updates the ticket's assigned user.
-    - The assigned user becomes responsible for handling the ticket.
     """,
 )
 async def assign_ticket(
@@ -239,6 +314,12 @@ async def assign_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_or_hr),
 ):
+    if ticket_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ticket ID.",
+        )
+
     return await ticket_service.assign_ticket(
         db,
         ticket_id=ticket_id,
@@ -274,8 +355,9 @@ async def assign_ticket(
 
     **Details:**
     - Allows HR/Admin to manage ticket progress.
-    - Resolution details can be provided when resolving a ticket.
-    - Ticket status and timestamps are maintained by the service layer.
+    - Resolution details are required when resolving a ticket.
+    - Status transitions are validated by the service layer.
+    - Resolution and closure timestamps are maintained automatically.
     """,
 )
 async def update_ticket(
@@ -284,6 +366,12 @@ async def update_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_or_hr),
 ):
+    if ticket_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ticket ID.",
+        )
+
     return await ticket_service.update_ticket(
         db,
         ticket_id=ticket_id,
