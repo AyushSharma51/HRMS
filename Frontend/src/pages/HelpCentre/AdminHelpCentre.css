@@ -1,6 +1,7 @@
 
 /* =========================================
    ADMIN / HR HELP CENTRE
+   Supports light and dark themes
 ========================================= */
 
 .admin-help-page {
@@ -21,14 +22,14 @@
 
 .admin-help-heading h1 {
   margin: 0;
-  color: #173568;
+  color: var(--ink);
   font-size: 24px;
   font-weight: 700;
 }
 
 .admin-help-heading p {
   margin: 5px 0 0;
-  color: #778397;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -38,17 +39,18 @@
   justify-content: center;
   gap: 8px;
   padding: 10px 15px;
-  border: 1px solid #dce5ef;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fff;
-  color: #31577d;
+  background: var(--surface);
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .admin-help-refresh:hover {
-  background: #f5f9fd;
+  background: var(--hover);
+  color: var(--action);
 }
 
 .admin-help-refresh:disabled {
@@ -72,9 +74,10 @@
   gap: 13px;
   min-height: 90px;
   padding: 17px;
-  border: 1px solid #e6eaf0;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .admin-help-stat-icon {
@@ -88,23 +91,23 @@
 }
 
 .admin-help-stat-icon.blue {
-  background: #e6f3fd;
-  color: #2677b5;
+  background: var(--tone0-bg);
+  color: var(--tone0-ink);
 }
 
 .admin-help-stat-icon.orange {
-  background: #fff1d9;
-  color: #b47a20;
+  background: var(--tone3-bg);
+  color: var(--tone3-ink);
 }
 
 .admin-help-stat-icon.green {
-  background: #e3f8f0;
-  color: #278b70;
+  background: var(--tone1-bg);
+  color: var(--tone1-ink);
 }
 
 .admin-help-stat-icon.red {
-  background: #fdeaea;
-  color: #d34b4b;
+  background: var(--bad-bg);
+  color: var(--bad-ink);
 }
 
 .admin-help-stat-card > div:last-child {
@@ -115,13 +118,13 @@
 }
 
 .admin-help-stat-card span {
-  color: #778397;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 500;
 }
 
 .admin-help-stat-card strong {
-  color: #173568;
+  color: var(--text);
   font-size: 23px;
   font-weight: 700;
 }
@@ -132,9 +135,10 @@
 
 .admin-help-panel {
   overflow: hidden;
-  border: 1px solid #e6eaf0;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .admin-help-panel-heading {
@@ -147,22 +151,22 @@
 
 .admin-help-panel-heading h2 {
   margin: 0;
-  color: #173568;
+  color: var(--ink);
   font-size: 16px;
   font-weight: 700;
 }
 
 .admin-help-panel-heading p {
   margin: 5px 0 0;
-  color: #8993a0;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .admin-help-total {
   padding: 6px 10px;
   border-radius: 7px;
-  background: #e8f3fc;
-  color: #1474b8;
+  background: var(--info-bg);
+  color: var(--info-ink);
   font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
@@ -186,25 +190,32 @@
   min-width: 0;
   height: 39px;
   padding: 0 11px;
-  border: 1px solid #dfe5ec;
+  border: 1px solid var(--field-line);
   border-radius: 7px;
-  background: #fff;
-  color: #8290a0;
+  background: var(--field);
+  color: var(--muted);
+}
+
+.admin-help-search:focus-within {
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
 }
 
 .admin-help-search input {
   width: 100%;
   min-width: 0;
   height: 100%;
+  padding: 0;
   border: 0;
   outline: none;
   background: transparent;
-  color: #26384c;
+  color: var(--text);
   font-size: 12px;
+  box-shadow: none;
 }
 
 .admin-help-search input::placeholder {
-  color: #929baa;
+  color: var(--muted);
 }
 
 .admin-help-filters > select {
@@ -212,18 +223,18 @@
   min-width: 0;
   height: 39px;
   padding: 0 10px;
-  border: 1px solid #dfe5ec;
+  border: 1px solid var(--field-line);
   border-radius: 7px;
   outline: none;
-  background: #fff;
-  color: #526176;
+  background: var(--field);
+  color: var(--text);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
 .admin-help-filters > select:focus {
-  border-color: #0872c5;
+  border-color: var(--action);
 }
 
 /* =========================================
@@ -242,14 +253,15 @@
 }
 
 .admin-help-table thead {
-  background: #f7f9fc;
+  background: var(--head-cell);
 }
 
 .admin-help-table th {
   padding: 13px 15px;
-  border-top: 1px solid #edf0f4;
-  border-bottom: 1px solid #edf0f4;
-  color: #718096;
+  border-top: 1px solid var(--row-line);
+  border-bottom: 1px solid var(--row-line);
+  background: var(--head-cell);
+  color: var(--head-ink);
   font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
@@ -257,8 +269,9 @@
 
 .admin-help-table td {
   padding: 14px 15px;
-  border-bottom: 1px solid #edf0f4;
-  color: #526176;
+  border-bottom: 1px solid var(--row-line);
+  background: var(--surface);
+  color: var(--text);
   font-size: 12px;
   vertical-align: middle;
 }
@@ -267,8 +280,8 @@
   border-bottom: 0;
 }
 
-.admin-help-table tbody tr:hover {
-  background: #fafcff;
+.admin-help-table tbody tr:hover td {
+  background: var(--hover);
 }
 
 .admin-help-ticket-cell {
@@ -281,7 +294,7 @@
 .admin-help-ticket-cell strong {
   max-width: 200px;
   overflow: hidden;
-  color: #26384c;
+  color: var(--text);
   font-size: 12px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -289,7 +302,7 @@
 }
 
 .admin-help-ticket-cell span {
-  color: #8993a0;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -298,12 +311,12 @@
   align-items: center;
   gap: 7px;
   min-width: 120px;
-  color: #526176;
+  color: var(--text);
 }
 
 .admin-help-employee-cell svg {
   flex-shrink: 0;
-  color: #8290a0;
+  color: var(--muted);
 }
 
 .admin-help-employee-cell span {
@@ -327,33 +340,33 @@
 }
 
 .admin-help-priority.low {
-  background: #edf2f7;
-  color: #64748b;
+  background: var(--off-bg);
+  color: var(--off-ink);
 }
 
 .admin-help-priority.medium {
-  background: #e8f3fc;
-  color: #1474b8;
+  background: var(--info-bg);
+  color: var(--info-ink);
 }
 
 .admin-help-priority.high {
-  background: #fff1d9;
-  color: #a66b0c;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 .admin-help-priority.urgent {
-  background: #fdeaea;
-  color: #d34b4b;
+  background: var(--bad-bg);
+  color: var(--bad-ink);
 }
 
 /* Manage button */
 
 .admin-help-view-btn {
   padding: 7px 12px;
-  border: 1px solid #cfe3f4;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #f0f7fd;
-  color: #1474b8;
+  background: var(--tint);
+  color: var(--action);
   font-size: 11px;
   font-weight: 650;
   cursor: pointer;
@@ -361,7 +374,8 @@
 }
 
 .admin-help-view-btn:hover {
-  background: #e2f0fc;
+  background: var(--hover);
+  border-color: var(--action);
 }
 
 /* Empty and error states */
@@ -372,14 +386,14 @@
   justify-content: center;
   min-height: 120px;
   padding: 20px;
-  border-top: 1px solid #edf0f4;
-  color: #8993a0;
+  border-top: 1px solid var(--row-line);
+  color: var(--muted);
   font-size: 13px;
   text-align: center;
 }
 
 .admin-help-error {
-  color: #dc3545;
+  color: var(--bad-ink);
 }
 
 /* =========================================
@@ -404,18 +418,18 @@
   flex-direction: column;
   gap: 10px;
   padding: 17px 0;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--line);
 }
 
 .admin-ticket-management h3 {
   margin: 0 0 5px;
-  color: #173568;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 700;
 }
 
 .admin-ticket-management label {
-  color: #344256;
+  color: var(--text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -425,19 +439,19 @@
   width: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid #dfe5ec;
+  border: 1px solid var(--field-line);
   border-radius: 7px;
   outline: none;
-  background: #fff;
-  color: #26384c;
+  background: var(--field);
+  color: var(--text);
   font-family: inherit;
   font-size: 13px;
 }
 
 .admin-ticket-management select:focus,
 .admin-ticket-management textarea:focus {
-  border-color: #0872c5;
-  box-shadow: 0 0 0 3px rgba(8, 114, 197, 0.08);
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
 }
 
 .admin-ticket-management textarea {
@@ -464,15 +478,15 @@
   padding: 9px 15px;
   border: 0;
   border-radius: 7px;
-  background: #0872c5;
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-action);
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
 }
 
 .admin-help-save-btn:hover {
-  background: #075fa5;
+  background: var(--primary-hover);
 }
 
 .admin-help-save-btn:disabled {
@@ -482,13 +496,13 @@
 
 .admin-help-muted {
   margin: 0;
-  color: #8993a0;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .admin-help-success {
   margin: 3px 0;
-  color: #278b70;
+  color: var(--ok-ink);
   font-size: 12px;
   font-weight: 600;
 }

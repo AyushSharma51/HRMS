@@ -9,8 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.core.permissions import Role
-from app.core.permissions import require_roles
+from app.core.permissions import Role, require_roles
 from app.core.access_control import check_company_access
 from app.models.employee import Employee
 from app.models.user import User
@@ -27,12 +26,15 @@ async def get_organization_tree(
     company_id: int | None = Query(default=None, gt=0),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(
-        require_roles(Role.ADMIN, Role.HR)
+        require_roles(Role.ADMIN, Role.HR, Role.EMPLOYEE)
     ),
 ) -> dict[str, Any]:
 
-    # HR must use their own company.
-    if current_user.role == Role.HR.value:
+    # HR and Employees automatically use their own company.
+    if current_user.role in (
+        Role.HR.value,
+        Role.EMPLOYEE.value,
+    ):
         if not current_user.employee_id:
             raise HTTPException(
                 status_code=403,
@@ -56,7 +58,7 @@ async def get_organization_tree(
 
         company_id = current_employee.company_id
 
-    # Admin must select a company.
+    # Admin must provide a company ID.
     elif company_id is None:
         raise HTTPException(
             status_code=400,
