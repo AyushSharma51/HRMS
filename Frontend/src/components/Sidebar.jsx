@@ -93,6 +93,9 @@ export default function Sidebar({
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   const isEmployeeView = currentRole === "employee";
   const navItems = isEmployeeView ? EMPLOYEE_NAV : ADMIN_HR_NAV;
 
@@ -106,10 +109,16 @@ export default function Sidebar({
   const dark = theme === "dark";
 
   async function handleLogout() {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+
     try {
       await logout();
-    } finally {
       navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Logout failed:", error);
+      setIsLoggingOut(false);
     }
   }
 
@@ -131,89 +140,158 @@ export default function Sidebar({
   }
 
   return (
-    <aside className="rail" aria-label="Main navigation">
-      <div className="logo">
-        <img
-          src={dark ? sofsureWhiteLogo : sofsureBlackLogo}
-          alt="Sofsure"
-          className="brand-logo"
-        />
-        <small>HRMS</small>
+    <>
+      <aside className="rail" aria-label="Main navigation">
+        <div className="logo">
+          <img
+            src={dark ? sofsureWhiteLogo : sofsureBlackLogo}
+            alt="Sofsure"
+            className="brand-logo"
+          />
+          <small>HRMS</small>
 
-        <button
-          type="button"
-          className="icon-btn rail-close"
-          aria-label="Close menu"
-          onClick={onClose}
+          <button
+            type="button"
+            className="icon-btn rail-close"
+            aria-label="Close menu"
+            onClick={onClose}
+          >
+            <X {...ICON} />
+          </button>
+        </div>
+
+        <nav>
+          <div className="label">Workspace</div>
+
+          {navItems.map((entry) => {
+            if (!entry.group) return navLink(entry);
+
+            const GroupIcon = entry.icon;
+            const expanded = openGroup === entry.group;
+
+            return (
+              <div key={entry.group}>
+                <button
+                  type="button"
+                  className={`railbtn group${
+                    activeGroup === entry.group ? " in-group" : ""
+                  }`}
+                  aria-expanded={expanded}
+                  onClick={() => {
+                    setOpenGroup((current) =>
+                      current === entry.group ? "" : entry.group
+                    );
+                  }}
+                >
+                  <GroupIcon {...ICON} size={18} />
+                  <span>{entry.group}</span>
+                  <ChevronDown {...ICON} size={15} className="chev" />
+                </button>
+
+                {expanded && (
+                  <div className="subgroup">
+                    {entry.items.map((item) => navLink(item, true))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="spacer" />
+
+        <div className="rail-foot">
+          {navLink({
+            to: "/help-centre",
+            icon: CircleHelp,
+            label: "Help Centre",
+          })}
+
+          <button
+            type="button"
+            className="railbtn light-switch"
+            aria-pressed={dark}
+            title={`Switch to ${dark ? "light" : "dark"} mode`}
+            onClick={onToggleTheme}
+          >
+            <Lamp {...ICON} size={18} />
+            <span>{dark ? "Dark mode" : "Light mode"}</span>
+            <i aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className="railbtn"
+            onClick={() => setShowLogoutModal(true)}
+          >
+            <LogOut {...ICON} size={18} />
+            <span>Log out</span>
+          </button>
+        </div>
+      </aside>
+
+      {showLogoutModal && (
+        <div
+          className="logout-modal-overlay"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !isLoggingOut
+            ) {
+              setShowLogoutModal(false);
+            }
+          }}
         >
-          <X {...ICON} />
-        </button>
-      </div>
+          <div
+            className="logout-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logout-modal-title"
+          >
+            <button
+              type="button"
+              className="logout-modal-close"
+              aria-label="Close dialog"
+              disabled={isLoggingOut}
+              onClick={() => setShowLogoutModal(false)}
+            >
+              <X size={20} />
+            </button>
 
-      <nav>
-        <div className="label">Workspace</div>
+            <div className="logout-modal-icon">
+              <LogOut size={27} />
+            </div>
 
-        {navItems.map((entry) => {
-          if (!entry.group) return navLink(entry);
+            <h2 id="logout-modal-title">Confirm Logout</h2>
 
-          const GroupIcon = entry.icon;
-          const expanded = openGroup === entry.group;
+            <p>
+              Are you sure you want to logout from your
+              Sofsure HRMS account?
+            </p>
 
-          return (
-            <div key={entry.group}>
+            <div className="logout-modal-actions">
               <button
                 type="button"
-                className={`railbtn group${
-                  activeGroup === entry.group ? " in-group" : ""
-                }`}
-                aria-expanded={expanded}
-                onClick={() => {
-                  setOpenGroup((current) =>
-                    current === entry.group ? "" : entry.group
-                  );
-                }}
+                className="logout-cancel-btn"
+                disabled={isLoggingOut}
+                onClick={() => setShowLogoutModal(false)}
               >
-                <GroupIcon {...ICON} size={18} />
-                <span>{entry.group}</span>
-                <ChevronDown {...ICON} size={15} className="chev" />
+                Cancel
               </button>
 
-              {expanded && (
-                <div className="subgroup">
-                  {entry.items.map((item) => navLink(item, true))}
-                </div>
-              )}
+              <button
+                type="button"
+                className="logout-confirm-btn"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+              >
+                <LogOut size={16} />
+                {isLoggingOut ? "Logging out..." : "Yes, Logout"}
+              </button>
             </div>
-          );
-        })}
-      </nav>
-
-      <div className="spacer" />
-
-      <div className="rail-foot">
-        {navLink({
-          to: "/help-centre",
-          icon: CircleHelp,
-          label: "Help Centre",
-        })}
-
-        <button
-          type="button"
-          className="railbtn light-switch"
-          aria-pressed={dark}
-          title={`Switch to ${dark ? "light" : "dark"} mode`}
-          onClick={onToggleTheme}
-        >
-          <Lamp {...ICON} size={18} />
-          <span>{dark ? "Dark mode" : "Light mode"}</span>
-          <i aria-hidden="true" />
-        </button>
-
-        <button type="button" className="railbtn" onClick={handleLogout}>
-          <LogOut {...ICON} size={18} />
-          <span>Log out</span>
-        </button>
-      </div>
-    </aside>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
