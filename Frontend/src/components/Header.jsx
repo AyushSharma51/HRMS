@@ -1,18 +1,18 @@
-
+ 
 import { Menu, Settings, Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-
+ 
 import sofsureBlackLogo from "../assets/images/sofsure-black-logo.PNG";
 import sofsureWhiteLogo from "../assets/images/sofsure-white-logo.PNG";
 import { Avatar } from "./UI/UI";
 import { employeeApi } from "../api/modules/employee.api";
 import { ICON } from "../utils/icons";
 import "./Header.css";
-
+ 
 function getPhotoUrl(response) {
   if (typeof response === "string") return response;
-
+ 
   return (
     response?.photo_url ||
     response?.signed_url ||
@@ -23,7 +23,7 @@ function getPhotoUrl(response) {
     ""
   );
 }
-
+ 
 export default function Header({
   onOpenMenu,
   activeUser,
@@ -33,14 +33,14 @@ export default function Header({
 }) {
   const dark = theme === "dark";
   const navigate = useNavigate();
-
+ 
   // Use the employee ID to retrieve the profile photo.
   const employeeId =
     activeUser?.employee_id ??
     activeUser?.employeeId ??
     activeUser?.apiId ??
     activeUser?.id;
-
+ 
   const photoQuery = useQuery({
     queryKey: ["employees", "photo", employeeId],
     queryFn: () => employeeApi.getEmployeePhoto(employeeId),
@@ -48,9 +48,9 @@ export default function Header({
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
-
+ 
   const photoUrl = getPhotoUrl(photoQuery.data);
-
+ 
   return (
     <header className="topbar">
       {/* Mobile navigation */}
@@ -62,7 +62,7 @@ export default function Header({
       >
         <Menu {...ICON} size={20} />
       </button>
-
+ 
       {/* Mobile/tablet logo */}
       <span className="topbar-logo">
         <img
@@ -70,7 +70,7 @@ export default function Header({
           alt="Sofsure"
         />
       </span>
-
+ 
       {/* Right-side header actions */}
       <div className="topbar-tools">
         <button
@@ -81,7 +81,7 @@ export default function Header({
           onClick={() => navigate("/notices")}
         >
           <Bell {...ICON} size={19} />
-
+ 
           {notificationBadge && (
             <span
               className="notification-indicator"
@@ -89,7 +89,7 @@ export default function Header({
             />
           )}
         </button>
-
+ 
         <button
           type="button"
           className="icon-btn header-settings-btn"
@@ -99,7 +99,7 @@ export default function Header({
         >
           <Settings {...ICON} size={19} />
         </button>
-
+ 
         <button
           type="button"
           className="topbar-user"
@@ -129,7 +129,7 @@ export default function Header({
               seed={activeUser?.id}
             />
           )}
-
+ 
           <div className="topbar-user-info">
             <b>{activeUser?.fullName || "Employee"}</b>
             <small>
@@ -141,3 +141,5 @@ export default function Header({
     </header>
   );
 }
+ 
+ 
