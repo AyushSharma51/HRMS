@@ -1,11 +1,16 @@
+# Application entry point: creates the FastAPI app and connects all routes.
+
+# FastAPI, CORS support and a helper for running raw SQL.
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+# Settings and database engine.
 from app.core.config import settings
 from app.database import engine
 
+# One router per feature.
 from app.routes.auth_routes import router as auth_router
 from app.routes.company_routes import router as company_router
 from app.routes.designation_routes import router as designation_router
@@ -17,7 +22,9 @@ from app.routes.attendance_routes import router as attendance_router
 from app.routes.holiday_routes import router as holiday_router
 from app.routes.leave_routes import router as leave_router
 from app.routes.payslip_routes import router as payslip_router
+from app.routes.organization_routes import router as organization_router
 
+# Code before yield runs at startup; code after it runs at shutdown.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Application startup
@@ -34,12 +41,14 @@ app = FastAPI(
 )
 
 
+# Frontend addresses that browsers may call this API from.
 origins = [
     "https://hrms-mocha-five.vercel.app",
     "http://localhost:5173",
 ]
 
 
+# Allows cross-origin requests from the frontends above.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -61,10 +70,14 @@ app.include_router(attendance_router, prefix="/api")
 app.include_router(holiday_router, prefix="/api")
 app.include_router(leave_router, prefix="/api")
 app.include_router(payslip_router, prefix="/api")
+app.include_router(organization_router,prefix="/api",
+)
 
+# GET /health: reports whether the app can reach the database.
 @app.get("/health")
 async def health_check():
     try:
+        # A trivial query is enough to test the connection.
         async with engine.connect() as connection:
             await connection.execute(text("SELECT 1"))
 
@@ -78,5 +91,3 @@ async def health_check():
             "status": "error",
             "database": "disconnected",
         }
-
-
