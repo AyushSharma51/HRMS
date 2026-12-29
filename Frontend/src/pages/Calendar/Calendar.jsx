@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Trash2 } from "lucide-react";
 
 import { holidayApi } from "../../api/modules/holiday.api";
 import HolidayCalendar from "../../components/calendar/HolidayCalendar";
@@ -28,8 +29,10 @@ export default function Calendar() {
   const [notice, setNotice] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_HOLIDAY);
+  const [holidayToDelete, setHolidayToDelete] = useState(null);
 
   const normalizedRole = String(currentRole || "").toLowerCase();
+
   const canManageHolidays =
     normalizedRole === "admin" || normalizedRole === "hr";
 
@@ -73,6 +76,37 @@ export default function Calendar() {
     },
   });
 
+  const deleteHolidayMutation = useMutation({
+    mutationFn: (holidayId) =>
+      holidayApi.deleteHoliday(holidayId),
+
+    onSuccess: async (_, deletedId) => {
+      queryClient.setQueryData(["holidays"], (current = []) =>
+        current.filter(
+          (holiday) => holiday.id !== deletedId
+        )
+      );
+
+      setNotice({
+        type: "ok",
+        text: "Holiday deleted successfully.",
+      });
+
+      setHolidayToDelete(null);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["holidays"],
+      });
+    },
+
+    onError: (error) => {
+      setNotice({
+        type: "warn",
+        text: error?.message || "Could not delete holiday.",
+      });
+    },
+  });
+
   async function handleSaveHoliday(e) {
     e.preventDefault();
 
@@ -102,6 +136,22 @@ export default function Calendar() {
     }
   }
 
+  async function handleDeleteHoliday() {
+    if (
+      !canManageHolidays ||
+      !holidayToDelete ||
+      deleteHolidayMutation.isPending
+    ) {
+      return;
+    }
+
+    setNotice(null);
+
+    await deleteHolidayMutation.mutateAsync(
+      holidayToDelete.id
+    );
+  }
+
   return (
     <>
       {notice && (
@@ -110,6 +160,7 @@ export default function Calendar() {
           role="status"
         >
           <span>{notice.text}</span>
+
           <button
             type="button"
             className="icon-btn"
@@ -130,6 +181,10 @@ export default function Calendar() {
           setForm(EMPTY_HOLIDAY);
           setNotice(null);
           setModalOpen(true);
+        }}
+        onDeleteHoliday={(holiday) => {
+          setNotice(null);
+          setHolidayToDelete(holiday);
         }}
         onHome={() => navigate("/")}
       />
@@ -223,6 +278,59 @@ export default function Calendar() {
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {canManageHolidays && holidayToDelete && (
+        <Modal
+          title="Delete holiday"
+          onClose={() => {
+            if (!deleteHolidayMutation.isPending) {
+              setHolidayToDelete(null);
+            }
+          }}
+        >
+          <div className="holiday-delete-confirm">
+            <div className="holiday-delete-warning-icon">
+              <AlertTriangle size={27} />
+            </div>
+
+            <h3>Are you sure you want to delete this holiday?</h3>
+
+            <p>
+              <strong>{holidayToDelete.name}</strong>
+              <br />
+              {holidayToDelete.date}
+            </p>
+
+            <p>
+              This action cannot be undone. The holiday will
+              be removed from the company calendar.
+            </p>
+          </div>
+
+          <div className="modal-foot">
+            <button
+              type="button"
+              className="btn"
+              disabled={deleteHolidayMutation.isPending}
+              onClick={() => setHolidayToDelete(null)}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              className="btn-danger"
+              disabled={deleteHolidayMutation.isPending}
+              onClick={handleDeleteHoliday}
+            >
+              <Trash2 size={16} />
+              {deleteHolidayMutation.isPending
+                ? "Deleting..."
+                : "Yes, Delete"}
+            </button>
+          </div>
         </Modal>
       )}
     </>

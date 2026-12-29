@@ -1459,13 +1459,6 @@ export default function EmployeesPage() {
                       />
                     )}
                   </div>
-
-                  <dl className="employee-details-grid">
-                    <Detail
-                      label="Stored Photo Path"
-                      value={emp.profile_photo_path}
-                    />
-                  </dl>
                 </section>
 
                 <div className="employee-details-footer">
