@@ -916,3 +916,33 @@ select.compact {
     display: none !important;
   }
 }
+
+/* =========================================
+   SETTINGS: COMPACT ROWS
+========================================= */
+
+html[data-compact-rows] th {
+  height: 30px;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+html[data-compact-rows] td {
+  height: 38px;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+/* =========================================
+   SETTINGS: REDUCE MOTION
+========================================= */
+
+/* Reduce Motion - prevent animated overlays */
+
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
