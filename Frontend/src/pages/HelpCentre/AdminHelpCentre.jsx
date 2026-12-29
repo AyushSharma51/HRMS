@@ -1,10 +1,5 @@
-
 import { useEffect, useMemo, useState } from "react";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   Search,
@@ -49,15 +44,15 @@ const categoryOptions = [
 ];
 
 const statusLabels = Object.fromEntries(
-  statusOptions.map((item) => [item.value, item.label])
+  statusOptions.map((item) => [item.value, item.label]),
 );
 
 const priorityLabels = Object.fromEntries(
-  priorityOptions.map((item) => [item.value, item.label])
+  priorityOptions.map((item) => [item.value, item.label]),
 );
 
 const categoryLabels = Object.fromEntries(
-  categoryOptions.map((item) => [item.value, item.label])
+  categoryOptions.map((item) => [item.value, item.label]),
 );
 
 const getErrorMessage = (error, fallback) =>
@@ -76,10 +71,7 @@ const getList = (data, possibleKeys = []) => {
 const getEmployeeName = (employee) => {
   if (!employee) return "Loading employee...";
 
-  const name = [
-    employee.first_name,
-    employee.last_name,
-  ]
+  const name = [employee.first_name, employee.last_name]
     .filter(Boolean)
     .join(" ");
 
@@ -111,15 +103,10 @@ export default function AdminHelpCentre() {
   const {
     data: ticketData,
     isLoading: ticketsLoading,
+    isFetching: ticketsFetching,
     isError: ticketsError,
-    refetch: refetchTickets,
   } = useQuery({
-    queryKey: [
-      "admin-tickets",
-      statusFilter,
-      priorityFilter,
-      categoryFilter,
-    ],
+    queryKey: ["admin-tickets", statusFilter, priorityFilter, categoryFilter],
     queryFn: () =>
       ticketApi.getAllTickets({
         page: 1,
@@ -131,6 +118,18 @@ export default function AdminHelpCentre() {
   });
 
   const tickets = ticketData?.tickets || [];
+
+  const handleRefresh = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["admin-tickets"],
+    });
+
+    if (selectedTicket) {
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-ticket-details", selectedTicket],
+      });
+    }
+  };
 
   // --------------------------------------------------
   // Get active Admin users
@@ -165,12 +164,9 @@ export default function AdminHelpCentre() {
   const adminUsers = getList(adminUsersQuery.data, ["items", "users"]);
   const hrUsers = getList(hrUsersQuery.data, ["items", "users"]);
 
-  const assignees = [
-    ...adminUsers,
-    ...hrUsers,
-  ].filter(
+  const assignees = [...adminUsers, ...hrUsers].filter(
     (user, index, array) =>
-      array.findIndex((item) => item.id === user.id) === index
+      array.findIndex((item) => item.id === user.id) === index,
   );
 
   // --------------------------------------------------
@@ -178,8 +174,10 @@ export default function AdminHelpCentre() {
   // --------------------------------------------------
 
   const employeeIds = useMemo(
-    () => [...new Set(tickets.map((ticket) => ticket.employee_id).filter(Boolean))],
-    [tickets]
+    () => [
+      ...new Set(tickets.map((ticket) => ticket.employee_id).filter(Boolean)),
+    ],
+    [tickets],
   );
 
   const employeesQuery = useQuery({
@@ -187,7 +185,7 @@ export default function AdminHelpCentre() {
     enabled: employeeIds.length > 0,
     queryFn: async () => {
       const results = await Promise.allSettled(
-        employeeIds.map((id) => employeeApi.getEmployee(id))
+        employeeIds.map((id) => employeeApi.getEmployee(id)),
       );
 
       const employeeMap = {};
@@ -266,8 +264,7 @@ export default function AdminHelpCentre() {
   // --------------------------------------------------
 
   const updateMutation = useMutation({
-    mutationFn: ({ ticketId, data }) =>
-      ticketApi.updateTicket(ticketId, data),
+    mutationFn: ({ ticketId, data }) => ticketApi.updateTicket(ticketId, data),
 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-tickets"] });
@@ -282,8 +279,7 @@ export default function AdminHelpCentre() {
   // --------------------------------------------------
 
   const messageMutation = useMutation({
-    mutationFn: () =>
-      ticketApi.addTicketMessage(selectedTicket, reply.trim()),
+    mutationFn: () => ticketApi.addTicketMessage(selectedTicket, reply.trim()),
 
     onSuccess: () => {
       setReply("");
@@ -354,17 +350,16 @@ export default function AdminHelpCentre() {
   // Dashboard counts
   // --------------------------------------------------
 
-  const openCount = tickets.filter(
-    (ticket) =>
-      ["open", "in_progress", "pending_employee"].includes(ticket.status)
+  const openCount = tickets.filter((ticket) =>
+    ["open", "in_progress", "pending_employee"].includes(ticket.status),
   ).length;
 
-  const resolvedCount = tickets.filter(
-    (ticket) => ["resolved", "closed"].includes(ticket.status)
+  const resolvedCount = tickets.filter((ticket) =>
+    ["resolved", "closed"].includes(ticket.status),
   ).length;
 
   const urgentCount = tickets.filter(
-    (ticket) => ticket.priority === "urgent"
+    (ticket) => ticket.priority === "urgent",
   ).length;
 
   return (
@@ -380,11 +375,15 @@ export default function AdminHelpCentre() {
         <button
           type="button"
           className="admin-help-refresh"
-          onClick={() => refetchTickets()}
-          disabled={ticketsLoading}
+          onClick={handleRefresh}
+          disabled={ticketsFetching}
         >
-          <RefreshCw size={16} />
-          Refresh
+          <RefreshCw
+            size={16}
+            className={ticketsFetching ? "refresh-spinning" : ""}
+          />
+
+          {ticketsFetching ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
@@ -507,17 +506,13 @@ export default function AdminHelpCentre() {
         {/* Ticket list */}
 
         {ticketsLoading ? (
-          <div className="admin-help-empty">
-            Loading support tickets...
-          </div>
+          <div className="admin-help-empty">Loading support tickets...</div>
         ) : ticketsError ? (
           <div className="admin-help-empty admin-help-error">
             Unable to load tickets. Please try again.
           </div>
         ) : filteredTickets.length === 0 ? (
-          <div className="admin-help-empty">
-            No support tickets found.
-          </div>
+          <div className="admin-help-empty">No support tickets found.</div>
         ) : (
           <div className="admin-help-table-wrapper">
             <table className="admin-help-table">
@@ -550,9 +545,7 @@ export default function AdminHelpCentre() {
                         <div className="admin-help-employee-cell">
                           <UserRound size={16} />
 
-                          <span>
-                            {getEmployeeName(employee)}
-                          </span>
+                          <span>{getEmployeeName(employee)}</span>
                         </div>
                       </td>
 
@@ -569,9 +562,7 @@ export default function AdminHelpCentre() {
                       </td>
 
                       <td>
-                        <span
-                          className={`ticket-status ${ticket.status}`}
-                        >
+                        <span className={`ticket-status ${ticket.status}`}>
                           {statusLabels[ticket.status] || ticket.status}
                         </span>
                       </td>
@@ -626,9 +617,7 @@ export default function AdminHelpCentre() {
             {detailQuery.isLoading ? (
               <p>Loading ticket details...</p>
             ) : detailQuery.isError ? (
-              <p className="ticket-error">
-                Unable to load ticket details.
-              </p>
+              <p className="ticket-error">Unable to load ticket details.</p>
             ) : ticketDetails ? (
               <>
                 {/* Ticket information */}
@@ -663,14 +652,11 @@ export default function AdminHelpCentre() {
                     {getEmployeeName(employees[ticketDetails.employee_id])}
                   </p>
 
-                  <p>
-                    {ticketDetails.description}
-                  </p>
+                  <p>{ticketDetails.description}</p>
 
                   {ticketDetails.resolution && (
                     <p>
-                      <strong>Resolution:</strong>{" "}
-                      {ticketDetails.resolution}
+                      <strong>Resolution:</strong> {ticketDetails.resolution}
                     </p>
                   )}
                 </div>
@@ -710,9 +696,7 @@ export default function AdminHelpCentre() {
                         assignMutation.isPending
                       }
                     >
-                      {assignMutation.isPending
-                        ? "Assigning..."
-                        : "Assign"}
+                      {assignMutation.isPending ? "Assigning..." : "Assign"}
                     </button>
                   </div>
 
@@ -734,7 +718,7 @@ export default function AdminHelpCentre() {
                     <p className="ticket-error">
                       {getErrorMessage(
                         assignMutation.error,
-                        "Unable to assign ticket."
+                        "Unable to assign ticket.",
                       )}
                     </p>
                   )}
@@ -790,9 +774,7 @@ export default function AdminHelpCentre() {
                     ))}
                   </select>
 
-                  {["resolved", "closed"].includes(
-                    managementForm.status
-                  ) && (
+                  {["resolved", "closed"].includes(managementForm.status) && (
                     <>
                       <label>Resolution details</label>
 
@@ -816,7 +798,7 @@ export default function AdminHelpCentre() {
                     <p className="ticket-error">
                       {getErrorMessage(
                         updateMutation.error,
-                        "Unable to update ticket."
+                        "Unable to update ticket.",
                       )}
                     </p>
                   )}
@@ -832,9 +814,7 @@ export default function AdminHelpCentre() {
                     className="admin-help-save-btn"
                     disabled={updateMutation.isPending}
                   >
-                    {updateMutation.isPending
-                      ? "Saving..."
-                      : "Save changes"}
+                    {updateMutation.isPending ? "Saving..." : "Save changes"}
                   </button>
                 </form>
 
@@ -862,10 +842,7 @@ export default function AdminHelpCentre() {
                 </div>
 
                 {!["resolved", "closed"].includes(ticketDetails.status) && (
-                  <form
-                    className="ticket-reply-form"
-                    onSubmit={handleReply}
-                  >
+                  <form className="ticket-reply-form" onSubmit={handleReply}>
                     <textarea
                       rows={3}
                       minLength={1}
@@ -883,16 +860,14 @@ export default function AdminHelpCentre() {
                     >
                       <Send size={16} />
 
-                      {messageMutation.isPending
-                        ? "Sending..."
-                        : "Send reply"}
+                      {messageMutation.isPending ? "Sending..." : "Send reply"}
                     </button>
 
                     {messageMutation.isError && (
                       <p className="ticket-error">
                         {getErrorMessage(
                           messageMutation.error,
-                          "Unable to send reply."
+                          "Unable to send reply.",
                         )}
                       </p>
                     )}
