@@ -30,7 +30,10 @@ const ADMIN_HR_NAV = [
     defaultTo: "/employees",
     items: [
       { to: "/employees", label: "Manage Employees" },
-      { to: "/employees/org-chart", label: "Org Chart" },
+      {
+        to: "/employees/org-chart",
+        label: "Organisation Chart",
+      },
       { to: "/employees/documents", label: "Employee Documents" },
     ],
   },
@@ -43,7 +46,7 @@ const ADMIN_HR_NAV = [
       { to: "/users/create", label: "Create User" },
     ],
   },
- {
+  {
     group: "Attendance",
     icon: Clock3,
     defaultTo: "/attendance/my-attendance",
@@ -70,6 +73,11 @@ const ADMIN_HR_NAV = [
 const EMPLOYEE_NAV = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
   {
+    to: "/employees/org-chart",
+    icon: Users,
+    label: "Organisation Chart",
+  },
+  {
     group: "Attendance",
     icon: Clock3,
     defaultTo: "/attendance/my-attendance",
@@ -80,6 +88,7 @@ const EMPLOYEE_NAV = [
   },
   { to: "/payslips", icon: Wallet, label: "My payroll" },
   { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
+  { to: "/notices", icon: Megaphone, label: "Notices" },
   { to: "/profile", icon: CircleUserRound, label: "My profile" },
 ];
 
@@ -204,7 +213,7 @@ export default function Sidebar({
           {navLink({
             to: "/help-centre",
             icon: CircleHelp,
-            label: "Help Center",
+            label: "Help Centre",
           })}
 
           <button
