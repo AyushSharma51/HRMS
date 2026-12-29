@@ -1,24 +1,333 @@
-.otp-inputs {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 9px;
+
+/* =========================================
+   VERIFY OTP FORM - COMPACT LAYOUT
+========================================= */
+
+.verify-otp-form {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  min-height: 0;
+  color: #172b4d;
+  font-family: inherit;
 }
 
-.auth-page .otp-inputs input {
-  min-width: 0;
-  height: 49px;
-  padding: 0;
-  text-align: center;
-  font-size: 18px;
+/* HEADER */
+
+.verify-header {
+  margin-bottom: 16px;
+}
+
+.verify-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 11px;
+}
+
+/* ICON */
+
+.verify-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 11px;
+  background: #eaf3ff;
+  color: #1769c2;
+}
+
+/* BACK BUTTON */
+
+.verify-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: #1769c2;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.verify-back-button:hover {
+  color: #084a96;
+}
+
+.verify-back-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* HEADING */
+
+.verify-header h2 {
+  margin: 0 0 6px;
+  color: #102f70;
+  font-size: 23px;
   font-weight: 700;
+  letter-spacing: -0.6px;
+  line-height: 1.3;
 }
 
-@media (max-width: 380px) {
-  .otp-inputs {
-    gap: 5px;
+.verify-header p {
+  margin: 0;
+  color: #66758d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* EMAIL */
+
+.verify-email {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #f1f6fd;
+  color: #164b91;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* FORM */
+
+.verify-form {
+  width: 100%;
+}
+
+.verify-field-label,
+.verify-backup-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #263c5d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* OTP INPUTS */
+
+.verify-otp-inputs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.verify-otp-input {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1.5px solid #cbd6e5;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #123d80;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  transition: 0.2s ease;
+}
+
+.verify-otp-input:hover {
+  border-color: #8aaedb;
+}
+
+.verify-otp-input:focus {
+  border-color: #2478d4;
+  background: #f8fbff;
+  box-shadow: 0 0 0 3px rgba(36, 120, 212, 0.10);
+}
+
+.verify-otp-input:disabled {
+  background: #f3f5f8;
+  cursor: not-allowed;
+}
+
+/* BACKUP INPUT */
+
+.verify-backup-input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1.5px solid #cbd6e5;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #263c5d;
+  font-family: inherit;
+  font-size: 13px;
+  transition: 0.2s ease;
+}
+
+.verify-backup-input::placeholder {
+  color: #9aa8ba;
+}
+
+.verify-backup-input:focus {
+  border-color: #2478d4;
+  box-shadow: 0 0 0 3px rgba(36, 120, 212, 0.10);
+}
+
+/* HELPER TEXT */
+
+.verify-helper-text {
+  margin: 7px 0 13px;
+  color: #66758d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ERROR */
+
+.verify-error {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid #f3c6c6;
+  border-radius: 8px;
+  background: #fff4f4;
+  color: #bd3434;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* PRIMARY BUTTON */
+
+.verify-submit-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1769c2, #1554a5);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 9px rgba(23, 105, 194, 0.16);
+  transition: 0.2s ease;
+}
+
+.verify-submit-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #125caf, #10488f);
+  box-shadow: 0 5px 12px rgba(23, 105, 194, 0.22);
+  transform: translateY(-1px);
+}
+
+.verify-submit-button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* SPINNER */
+
+.verify-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: verify-spin 0.7s linear infinite;
+}
+
+@keyframes verify-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ALTERNATIVE OPTION */
+
+.verify-alternative {
+  margin-top: 14px;
+}
+
+.verify-divider {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 11px;
+  color: #a0aabb;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.verify-divider::before,
+.verify-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e7ecf2;
+}
+
+/* BACKUP BUTTON */
+
+.verify-alternative-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #d8e7f8;
+  border-radius: 8px;
+  background: #f3f8ff;
+  color: #1769c2;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.verify-alternative-button:hover:not(:disabled) {
+  border-color: #9fc3ec;
+  background: #e8f2ff;
+}
+
+.verify-alternative-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 480px) {
+  .verify-otp-form {
+    max-width: 100%;
   }
 
-  .auth-page .otp-inputs input {
-    height: 43px;
+  .verify-header h2 {
+    font-size: 21px;
+  }
+
+  .verify-otp-inputs {
+    gap: 7px;
+  }
+
+  .verify-otp-input {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 42px;
   }
 }

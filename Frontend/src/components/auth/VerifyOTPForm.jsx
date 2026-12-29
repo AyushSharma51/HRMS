@@ -1,6 +1,11 @@
 
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ShieldCheck,
+  KeyRound,
+} from "lucide-react";
 import { authApi, getApiError } from "../../api/auth";
 import "./VerifyOTPForm.css";
 
@@ -18,11 +23,14 @@ export default function VerifyOTPForm({
 
   const inputRefs = useRef([]);
 
+  // OTP INPUT HANDLING
+
   const handleChange = (index, value) => {
     const digit = value.replace(/\D/g, "").slice(-1);
 
     const updatedOtp = [...otp];
     updatedOtp[index] = digit;
+
     setOtp(updatedOtp);
     setError("");
 
@@ -41,7 +49,7 @@ export default function VerifyOTPForm({
 
     if (!pastedValue) return;
 
-    const updatedOtp = [...otp];
+    const updatedOtp = ["", "", "", "", "", ""];
 
     pastedValue.split("").forEach((digit, index) => {
       updatedOtp[index] = digit;
@@ -73,6 +81,8 @@ export default function VerifyOTPForm({
     }
   };
 
+  // FORM SUBMISSION
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
@@ -83,7 +93,9 @@ export default function VerifyOTPForm({
     }
 
     if (!useBackupCode && otp.some((digit) => !digit)) {
-      setError("Please enter the complete 6-digit verification code.");
+      setError(
+        "Please enter the complete 6-digit verification code."
+      );
       return;
     }
 
@@ -121,31 +133,69 @@ export default function VerifyOTPForm({
     }
   };
 
-  return (
-    <div className="auth-form-container">
-      <button
-        type="button"
-        className="auth-back-button"
-        onClick={onBack}
-        disabled={submitting}
-      >
-        <ArrowLeft size={16} />
-        Back
-      </button>
+  // UI
 
-      <div className="auth-form-header">
+  return (
+    <div className="auth-form-container verify-otp-form">
+
+      {/* HEADER */}
+
+      <div className="verify-header">
+
+        {/* Icon left and Back button right */}
+
+        <div className="verify-header-top">
+
+          <div className="verify-icon">
+            {useBackupCode ? (
+              <KeyRound size={22} />
+            ) : (
+              <ShieldCheck size={22} />
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="verify-back-button"
+            onClick={onBack}
+            disabled={submitting}
+          >
+            <ArrowLeft size={17} />
+            Back
+          </button>
+
+        </div>
+
         <h2>Verify your identity</h2>
 
         <p>
-          Enter the verification code from Microsoft
-          Authenticator for <strong>{email}</strong>.
+          {useBackupCode
+            ? "Enter one of your saved backup codes to securely verify your identity."
+            : "Enter the verification code from Microsoft Authenticator to continue."}
         </p>
+
+        <div className="verify-email">
+          {email}
+        </div>
+
       </div>
 
-      <form onSubmit={handleSubmit}>
+      {/* VERIFICATION FORM */}
+
+      <form
+        onSubmit={handleSubmit}
+        className="verify-form"
+      >
+
         {!useBackupCode ? (
           <>
-            <div className="otp-inputs">
+
+            <label className="verify-field-label">
+              Authentication code
+            </label>
+
+            <div className="verify-otp-inputs">
+
               {otp.map((digit, index) => (
                 <input
                   key={index}
@@ -166,17 +216,22 @@ export default function VerifyOTPForm({
                   }
                   onPaste={handlePaste}
                   aria-label={`Verification digit ${index + 1}`}
+                  className="verify-otp-input"
                 />
               ))}
+
             </div>
 
-            <p className="auth-helper">
+            <p className="verify-helper-text">
               Open Microsoft Authenticator and enter
               the current 6-digit code.
             </p>
+
           </>
         ) : (
-          <div className="auth-form-group">
+
+          <div className="verify-backup-group">
+
             <label htmlFor="backupCode">
               Backup code
             </label>
@@ -192,66 +247,82 @@ export default function VerifyOTPForm({
               placeholder="Enter your backup code"
               autoComplete="off"
               disabled={submitting}
+              className="verify-backup-input"
             />
 
-            <p className="auth-helper">
-              Enter one of the unused backup codes you
-              saved when setting up two-factor authentication.
+            <p className="verify-helper-text">
+              Enter one of the unused backup codes
+              you saved when setting up two-factor authentication.
             </p>
+
           </div>
+
         )}
 
+        {/* ERROR MESSAGE */}
+
         {error && (
-          <div className="auth-error" role="alert">
+          <div className="verify-error" role="alert">
             {error}
           </div>
         )}
 
+        {/* VERIFY BUTTON */}
+
         <button
           type="submit"
-          className="auth-submit-button"
+          className="verify-submit-button"
           disabled={submitting}
         >
           {submitting ? (
-            "Verifying..."
+            <>
+              <span className="verify-spinner" />
+              Verifying...
+            </>
           ) : (
             <>
               Verify and continue
-              <ArrowRight size={16} />
+              <ArrowRight size={18} />
             </>
           )}
         </button>
+
       </form>
 
-      <div className="auth-helper">
-        {useBackupCode ? (
-          <button
-            type="button"
-            className="auth-text-button"
-            onClick={() => {
-              setUseBackupCode(false);
-              setBackupCode("");
-              setError("");
-            }}
-            disabled={submitting}
-          >
-            Use authenticator code instead
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="auth-text-button"
-            onClick={() => {
-              setUseBackupCode(true);
-              setOtp(["", "", "", "", "", ""]);
-              setError("");
-            }}
-            disabled={submitting}
-          >
-            Use a backup code instead
-          </button>
-        )}
+      {/* ALTERNATIVE VERIFICATION */}
+
+      <div className="verify-alternative">
+
+        <div className="verify-divider">
+          <span>OR</span>
+        </div>
+
+        <button
+          type="button"
+          className="verify-alternative-button"
+          onClick={() => {
+            setUseBackupCode(!useBackupCode);
+            setBackupCode("");
+            setOtp(["", "", "", "", "", ""]);
+            setError("");
+          }}
+          disabled={submitting}
+        >
+          {useBackupCode ? (
+            <>
+              <ShieldCheck size={18} />
+              Use authenticator code instead
+            </>
+          ) : (
+            <>
+              <KeyRound size={18} />
+              Use a backup code instead
+            </>
+          )}
+        </button>
+
       </div>
+
     </div>
   );
 }
