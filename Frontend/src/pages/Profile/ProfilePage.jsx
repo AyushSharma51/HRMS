@@ -1,14 +1,22 @@
 
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   Briefcase,
+  Camera,
   Eye,
   KeyRound,
   Phone,
   ShieldAlert,
   Wallet,
+  Trash2,
+  X,
+  Upload,
 } from "lucide-react";
 
 import { useAuth } from "../../components/auth/AuthContext";
@@ -50,11 +58,8 @@ function toEmployee(payload) {
   return payload?.employee ?? payload;
 }
 
-// Extract the photo URL from the API response.
 function getPhotoUrl(payload) {
-  if (typeof payload === "string") {
-    return payload;
-  }
+  if (typeof payload === "string") return payload;
 
   return (
     payload?.photo_url ||
@@ -97,14 +102,48 @@ function Fields({ rows }) {
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef(null);
+
   const { user: me } = useAuth();
 
   const employeeId = me?.employee_id;
 
   const [open, setOpen] = useState(null);
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [previewPhoto, setPreviewPhoto] = useState("");
+  const [photoMessage, setPhotoMessage] = useState("");
+  const [photoError, setPhotoError] = useState("");
 
-  // Employee profile
+  // Clean up temporary preview URLs.
+  useEffect(() => {
+    return () => {
+      if (previewPhoto) {
+        URL.revokeObjectURL(previewPhoto);
+      }
+    };
+  }, [previewPhoto]);
+
+  // Close the photo popup with Escape.
+  useEffect(() => {
+    if (!photoModalOpen) return;
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        closePhotoModal();
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [photoModalOpen]);
+
+  // Employee profile.
   const employeeQuery = useQuery({
     queryKey: ["employees", "detail", employeeId],
     queryFn: () => employeeApi.getEmployee(employeeId),
@@ -115,7 +154,7 @@ export default function ProfilePage() {
 
   const employee = employeeQuery.data ?? null;
 
-  // Employee profile photo
+  // Employee profile photo.
   const employeePhotoQuery = useQuery({
     queryKey: ["employees", "photo", employeeId],
     queryFn: () => employeeApi.getEmployeePhoto(employeeId),
@@ -126,12 +165,156 @@ export default function ProfilePage() {
 
   const photoUrl = getPhotoUrl(employeePhotoQuery.data);
 
-  // Reset image error if the photo URL changes.
   useEffect(() => {
     setPhotoFailed(false);
   }, [photoUrl]);
 
-  // Reporting manager
+  // Upload profile photo.
+  const uploadPhotoMutation = useMutation({
+    mutationFn: (file) =>
+      employeeApi.uploadEmployeePhoto(employeeId, file),
+
+    onSuccess: async () => {
+      setSelectedPhoto(null);
+      setPreviewPhoto("");
+      setPhotoFailed(false);
+      setPhotoError("");
+      setPhotoMessage("Profile photo updated successfully.");
+      setPhotoModalOpen(false);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      await queryClient.invalidateQueries({
+        queryKey: ["employees", "photo", employeeId],
+      });
+    },
+
+    onError: (error) => {
+      setPhotoError(
+        error.message || "Unable to upload your profile photo."
+      );
+    },
+  });
+
+  // Delete profile photo.
+  const deletePhotoMutation = useMutation({
+    mutationFn: () =>
+      employeeApi.deleteEmployeePhoto(employeeId),
+
+    onSuccess: async () => {
+      setSelectedPhoto(null);
+      setPreviewPhoto("");
+      setPhotoFailed(false);
+      setPhotoError("");
+      setPhotoMessage("Profile photo deleted successfully.");
+      setPhotoModalOpen(false);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      await queryClient.invalidateQueries({
+        queryKey: ["employees", "photo", employeeId],
+      });
+    },
+
+    onError: (error) => {
+      setPhotoError(
+        error.message || "Unable to delete your profile photo."
+      );
+    },
+  });
+
+  function closePhotoModal() {
+    if (
+      uploadPhotoMutation.isPending ||
+      deletePhotoMutation.isPending
+    ) {
+      return;
+    }
+
+    if (previewPhoto) {
+      URL.revokeObjectURL(previewPhoto);
+    }
+
+    setSelectedPhoto(null);
+    setPreviewPhoto("");
+    setPhotoError("");
+    setPhotoModalOpen(false);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function handlePhotoSelection(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setPhotoMessage("");
+    setPhotoError("");
+
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select a valid image file.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Image size must not exceed 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    if (previewPhoto) {
+      URL.revokeObjectURL(previewPhoto);
+    }
+
+    setSelectedPhoto(file);
+    setPreviewPhoto(URL.createObjectURL(file));
+  }
+
+  function cancelPhotoSelection() {
+    if (previewPhoto) {
+      URL.revokeObjectURL(previewPhoto);
+    }
+
+    setSelectedPhoto(null);
+    setPreviewPhoto("");
+    setPhotoError("");
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function handleUploadPhoto() {
+    if (!selectedPhoto || uploadPhotoMutation.isPending) return;
+
+    setPhotoMessage("");
+    setPhotoError("");
+
+    uploadPhotoMutation.mutate(selectedPhoto);
+  }
+
+  function handleDeletePhoto() {
+    if (!photoUrl || deletePhotoMutation.isPending) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete your profile photo?"
+    );
+
+    if (!confirmed) return;
+
+    setPhotoMessage("");
+    setPhotoError("");
+
+    deletePhotoMutation.mutate();
+  }
+
   const canViewManager = ["admin", "hr"].includes(
     String(me?.role || "").toLowerCase()
   );
@@ -150,7 +333,7 @@ export default function ProfilePage() {
 
   const manager = managerQuery.data ?? null;
 
-  // Designations
+  // Designations.
   const designationsQuery = useQuery({
     queryKey: ["designations", 1],
     queryFn: async () => {
@@ -169,7 +352,7 @@ export default function ProfilePage() {
         String(item.id) === String(employee?.designation_id)
     )?.title || "";
 
-  // Payslips
+  // Payslips.
   const payrollQuery = useQuery({
     queryKey: ["payroll", "employee", employeeId],
     queryFn: async () => {
@@ -189,8 +372,6 @@ export default function ProfilePage() {
 
   const payroll = payrollQuery.data ?? [];
 
-  // Wait for required profile data.
-  // Photo loading is intentionally excluded.
   const loading =
     Boolean(employeeId) &&
     (
@@ -270,6 +451,9 @@ export default function ProfilePage() {
     );
   }
 
+  const displayedPhoto = previewPhoto || photoUrl;
+  const hasPhoto = Boolean(photoUrl && !photoFailed);
+
   return (
     <>
       {heading}
@@ -286,27 +470,49 @@ export default function ProfilePage() {
           ))}
         </svg>
 
-        {photoUrl && !photoFailed ? (
-          <img
-            src={photoUrl}
-            alt={`${fullName}'s profile`}
-            className="avatar-xl profile-photo"
-            onError={() => setPhotoFailed(true)}
-            style={{
-              width: "104px",
-              height: "104px",
-              borderRadius: "50%",
-              objectFit: "cover",
-              flexShrink: 0,
+        <div className="profile-photo-area">
+          <button
+            type="button"
+            className="profile-photo-trigger"
+            onClick={() => {
+              setPhotoError("");
+              setPhotoModalOpen(true);
             }}
-          />
-        ) : (
-          <Avatar
-            name={fullName}
-            seed={employee?.id ?? me.id}
-            className="avatar-xl"
-          />
-        )}
+            aria-label="View and manage profile photo"
+            title="View profile photo"
+          >
+            {hasPhoto ? (
+              <img
+                src={photoUrl}
+                alt={`${fullName}'s profile`}
+                className="avatar-xl profile-photo"
+                onError={() => setPhotoFailed(true)}
+              />
+            ) : (
+              <Avatar
+                name={fullName}
+                seed={employee?.id ?? me.id}
+                className="avatar-xl"
+              />
+            )}
+
+            {employeeId && (
+              <span className="profile-camera-badge">
+                <Camera size={17} />
+              </span>
+            )}
+          </button>
+
+          {employeeId && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoSelection}
+              hidden
+            />
+          )}
+        </div>
 
         <div className="bio">
           <div className="row wrap">
@@ -332,8 +538,148 @@ export default function ProfilePage() {
               .filter(Boolean)
               .join("  /  ") || me.email}
           </span>
+
+          {photoMessage && (
+            <p className="profile-photo-message" role="status">
+              {photoMessage}
+            </p>
+          )}
         </div>
       </div>
+
+      {/* Profile photo popup */}
+      {photoModalOpen && employeeId && (
+        <div
+          className="profile-photo-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closePhotoModal();
+            }
+          }}
+        >
+          <section
+            className="profile-photo-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-photo-modal-title"
+          >
+            <div className="profile-photo-modal-header">
+              <div>
+                <h2 id="profile-photo-modal-title">
+                  Profile photo
+                </h2>
+                <p>View or update your profile picture.</p>
+              </div>
+
+              <button
+                type="button"
+                className="profile-photo-close"
+                onClick={closePhotoModal}
+                aria-label="Close"
+                disabled={
+                  uploadPhotoMutation.isPending ||
+                  deletePhotoMutation.isPending
+                }
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="profile-photo-modal-preview">
+              {previewPhoto ? (
+                <img
+                  src={previewPhoto}
+                  alt="Selected profile preview"
+                  className="profile-photo-large"
+                />
+              ) : hasPhoto ? (
+                <img
+                  src={photoUrl}
+                  alt={`${fullName}'s profile`}
+                  className="profile-photo-large"
+                />
+              ) : (
+                <Avatar
+                  name={fullName}
+                  seed={employee?.id ?? me.id}
+                  className="profile-photo-large-avatar"
+                />
+              )}
+            </div>
+
+            <p className="profile-photo-name">{fullName}</p>
+
+            {photoError && (
+              <p className="profile-photo-modal-error" role="alert">
+                {photoError}
+              </p>
+            )}
+
+            <div className="profile-photo-modal-actions">
+              {previewPhoto ? (
+                <>
+                  <button
+                    type="button"
+                    className="profile-modal-primary"
+                    onClick={handleUploadPhoto}
+                    disabled={uploadPhotoMutation.isPending}
+                  >
+                    <Upload size={16} />
+                    {uploadPhotoMutation.isPending
+                      ? "Saving..."
+                      : "Save Photo"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-modal-secondary"
+                    onClick={cancelPhotoSelection}
+                    disabled={uploadPhotoMutation.isPending}
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="profile-modal-primary"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={
+                      uploadPhotoMutation.isPending ||
+                      deletePhotoMutation.isPending
+                    }
+                  >
+                    <Camera size={16} />
+                    {hasPhoto ? "Change Photo" : "Add Photo"}
+                  </button>
+
+                  {hasPhoto && (
+                    <button
+                      type="button"
+                      className="profile-modal-danger"
+                      onClick={handleDeletePhoto}
+                      disabled={
+                        uploadPhotoMutation.isPending ||
+                        deletePhotoMutation.isPending
+                      }
+                    >
+                      <Trash2 size={16} />
+                      {deletePhotoMutation.isPending
+                        ? "Deleting..."
+                        : "Delete Photo"}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            <p className="profile-photo-hint">
+              JPG, PNG or other image formats · Maximum 5 MB
+            </p>
+          </section>
+        </div>
+      )}
 
       <div className="file-grid">
         <div className="stack">
