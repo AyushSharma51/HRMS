@@ -485,6 +485,7 @@ async def get_my_summary(
 # --------------------------------------------------
 
 # Returns a filtered, paginated list of attendance records.
+
 async def get_records(
     db,
     current_user,
@@ -500,7 +501,7 @@ async def get_records(
     offset=0,
     limit=50,
 ):
-    # Non-admins are limited to their own company.
+    # Non-admin users can only access their own company.
     if current_user.role != Role.ADMIN.value:
         own_company = await get_user_company_id(
             db, current_user
@@ -513,6 +514,7 @@ async def get_records(
 
         company_id = own_company
 
+    # Include every filter in the cache key.
     cache_key = attendance_cache_key(
         "records",
         current_user,
@@ -521,6 +523,10 @@ async def get_records(
         from_date=from_date,
         to_date=to_date,
         status=status,
+        work_mode=work_mode,
+        search=search,
+        sort_by=sort_by,
+        sort_order=sort_order,
         offset=offset,
         limit=limit,
     )
@@ -530,25 +536,31 @@ async def get_records(
     if cached is not None:
         return cached
 
+    # Use keyword arguments to prevent positional argument errors.
     items = await attendance_repository.list_records(
-        db,
-        company_id,
-        employee_id,
-        from_date,
-        to_date,
-        status,
-        offset,
-        limit,
+        db=db,
+        company_id=company_id,
+        employee_id=employee_id,
+        from_date=from_date,
+        to_date=to_date,
+        status=status,
+        work_mode=work_mode,
+        search=search,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        offset=offset,
+        limit=limit,
     )
 
-    # Total matching records, used for pagination.
     total = await attendance_repository.count_records(
-        db,
-        company_id,
-        employee_id,
-        from_date,
-        to_date,
-        status,
+        db=db,
+        company_id=company_id,
+        employee_id=employee_id,
+        from_date=from_date,
+        to_date=to_date,
+        status=status,
+        work_mode=work_mode,
+        search=search,
     )
 
     result = {
@@ -556,10 +568,13 @@ async def get_records(
         "total": total,
         "offset": offset,
         "limit": limit,
+        "pages": (total + limit - 1) // limit if limit else 0,
     }
 
     await set_cache(cache_key, result, ttl=120)
+
     return result
+
 
 
 # Returns one record after checking access.
@@ -590,6 +605,7 @@ async def get_record(
 # --------------------------------------------------
 
 # Returns attendance counts for one day, cached for 1 minute.
+
 async def get_dashboard(
     db,
     current_user,
@@ -597,9 +613,15 @@ async def get_dashboard(
 ):
     day = day or today_ist()
 
+    # Get the company linked to the logged-in user.
+    # This works for Admin and HR because both have employee records.
+    employee = await get_user_employee(db, current_user)
+    company_id = employee.company_id
+
     cache_key = attendance_cache_key(
         "dashboard",
         current_user,
+        company_id=company_id,
         day=day,
     )
 
@@ -608,19 +630,19 @@ async def get_dashboard(
     if cached is not None:
         return cached
 
-    employee = await get_user_employee(db, current_user)
-
     counts = await attendance_repository.status_counts(
-        db, employee.company_id, day
+        db, company_id, day
     )
 
     active = await employee_repository.get_active_employees_by_company(
-        db, employee.company_id
+        db, company_id
     )
+
+    total_employees = len(active)
 
     result = {
         "date": day,
-        "total_employees": len(active),
+        "total_employees": total_employees,
         "present": (
             counts.get("present", 0)
             + counts.get("late", 0)
@@ -628,20 +650,21 @@ async def get_dashboard(
         "late": counts.get("late", 0),
         "absent": counts.get("absent", 0),
         "on_leave": counts.get("on_leave", 0),
-        # Active employees with no attendance status for this day.
         "not_checked_in": max(
-            len(active) - sum(counts.values()),
+            total_employees - sum(counts.values()),
             0,
         ),
         "average_minutes": (
             await attendance_repository.average_minutes(
-                db, employee.company_id, day
+                db, company_id, day
             )
         ),
     }
 
     await set_cache(cache_key, result, ttl=60)
+
     return result
+
 
 
 # --------------------------------------------------

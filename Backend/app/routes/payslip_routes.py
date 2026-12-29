@@ -18,7 +18,7 @@ from app.utils.payslip_generator import generate_payslip_pdf
 
 # No prefix: the full path is written on the route.
 router = APIRouter(
-    tags=["Payroll"],
+    tags=["Payslip"],
 )
 
 
