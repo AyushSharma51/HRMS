@@ -1,12 +1,18 @@
+# User routes: Admin and HR manage user accounts.
+
+# Literal restricts a parameter to a fixed set of values.
 from typing import Literal
 
+# FastAPI tools and the async database session type.
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Roles and role checking.
 from app.core.permissions import (
     Role,
     require_roles,
 )
+# Database session, User model, schemas and business logic.
 from app.database import get_db
 from app.models.user import User
 from app.schemas.user import (
@@ -18,6 +24,7 @@ from app.schemas.user import (
 from app.services import user_service
 
 
+# All routes in this file start with /users.
 router = APIRouter(
     prefix="/users",
     tags=["Users"],
@@ -28,6 +35,7 @@ router = APIRouter(
 # Create user account
 # --------------------------------------------------
 
+# POST /users/: create a user account.
 @router.post(
     "/",
     response_model=UserResponse,
@@ -46,6 +54,7 @@ async def create_user(
             user_data,
             current_user,
         )
+    # Business rule failures are returned as 400 Bad Request.
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -57,6 +66,7 @@ async def create_user(
 # Get all user accounts
 # --------------------------------------------------
 
+# GET /users/: paginated list with search, filters and sorting.
 @router.get(
     "/",
     response_model=UserListResponse,
@@ -93,6 +103,7 @@ async def get_users(
 # Get individual user account
 # --------------------------------------------------
 
+# GET /users/{user_id}: view one account.
 @router.get(
     "/{user_id}",
     response_model=UserResponse,
@@ -110,6 +121,7 @@ async def get_user(
             user_id,
             current_user,
         )
+    # A ValueError here is returned as 404 Not Found.
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -121,6 +133,7 @@ async def get_user(
 # Update user account
 # --------------------------------------------------
 
+# PATCH /users/{user_id}: update an account.
 @router.patch(
     "/{user_id}",
     response_model=UserResponse,
@@ -151,6 +164,7 @@ async def update_user(
 # Deactivate user account
 # --------------------------------------------------
 
+# DELETE /users/{user_id}: deactivates the account.
 @router.delete(
     "/{user_id}",
     response_model=UserResponse,

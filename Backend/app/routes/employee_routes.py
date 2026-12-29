@@ -1,3 +1,6 @@
+# Employee routes: employee CRUD, soft delete/restore and profile photos.
+
+# FastAPI tools for routing, file uploads, query validation and errors.
 from fastapi import (
     APIRouter,
     Depends,
@@ -7,18 +10,22 @@ from fastapi import (
     status,
     Query
 )
+# Async database session and date type.
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import date
+# Roles, current user and role checking.
 from app.core.permissions import (
     Role,
     get_current_user,
     require_roles,
 )
+# Helpers that check access to a company or employee.
 from app.core.access_control import (
     check_company_access,
     check_employee_access,
     get_user_company_id,
 )
+# Database session, User model, schemas and services.
 from app.database import get_db
 from app.models.user import User
 from app.schemas.employee import (
@@ -31,6 +38,7 @@ from app.services.storage_service import storage_service
 from app.schemas.employee import EmployeeListResponse
 
 
+# All routes in this file start with /employees.
 router = APIRouter(
     prefix="/employees",
     tags=["Employees"],
@@ -41,6 +49,7 @@ router = APIRouter(
 # Employee CRUD
 # --------------------------------------------------
 
+# POST /employees/: create an employee (Admin and HR only).
 @router.post(
     "/",
     response_model=EmployeeResponse,
@@ -53,6 +62,7 @@ async def create_employee(
         require_roles(Role.ADMIN, Role.HR)
     ),
 ):
+    # Check that the user may add employees to this company.
     await check_company_access(
         db, current_user, employee_data.company_id
     )
@@ -71,6 +81,7 @@ async def create_employee(
 
 
 
+# GET /employees/: list employees with filters, sorting and pagination.
 @router.get("/", response_model=EmployeeListResponse)
 async def get_employees(
     company_id: int | None = Query(default=None, gt=0),
@@ -97,6 +108,7 @@ async def get_employees(
             current_user.employee_id,
         )
 
+        # The single record is shaped like a paginated list; filters are not applied.
         return {
             "items": [
                 EmployeeResponse.model_validate(employee).model_dump(
@@ -132,6 +144,7 @@ async def get_employees(
 
         company_id = own_company_id
 
+    # Admins reach this with any company_id; HR is limited to their own.
     try:
         return await employee_service.get_employees(
             db,
@@ -164,6 +177,8 @@ async def get_employees(
         ) from error
 
 
+# GET /employees/deleted: list soft-deleted employees (Admin and HR only).
+# Declared before /{employee_id} so 'deleted' is not read as an ID.
 @router.get(
     "/deleted",
     response_model=EmployeeListResponse,
@@ -241,6 +256,7 @@ async def get_deleted_employees(
 
 
 
+# GET /employees/{employee_id}: the access check also returns the employee.
 @router.get("/{employee_id}", response_model=EmployeeResponse)
 async def get_employee(
     employee_id: int,
@@ -254,6 +270,7 @@ async def get_employee(
     )
 
 
+# PATCH /employees/{employee_id}: update an employee (Admin and HR only).
 @router.patch(
     "/{employee_id}",
     response_model=EmployeeResponse,
@@ -272,10 +289,12 @@ async def update_employee(
         employee_id,
     )
 
+    # Read only the fields the client sent.
     update_data = employee_data.model_dump(
         exclude_unset=True
     )
 
+    # Moving the employee to another company needs access to that company too.
     if update_data.get("company_id") is not None:
         await check_company_access(
             db,
@@ -297,6 +316,7 @@ async def update_employee(
         ) from error
 
 
+# DELETE /employees/{employee_id}: soft delete (Admin and HR only).
 @router.delete(
     "/{employee_id}",
     response_model=EmployeeResponse,
@@ -327,6 +347,7 @@ async def delete_employee(
         ) from error
 
 
+# PATCH /employees/{employee_id}/restore: restore a deleted employee (Admin and HR only).
 @router.patch(
     "/{employee_id}/restore",
     response_model=EmployeeResponse,
@@ -355,6 +376,7 @@ async def restore_employee(
 # Employee profile photos
 # --------------------------------------------------
 
+# POST /employees/{employee_id}/photo: upload a profile photo (Admin and HR only).
 @router.post(
     "/{employee_id}/photo",
     status_code=status.HTTP_200_OK,
@@ -374,10 +396,12 @@ async def upload_employee_photo(
     )
 
     try:
+        # Read at most 1 byte over the limit, enough to detect an oversized file.
         content = await file.read(
             storage_service.MAX_FILE_SIZE + 1
         )
 
+        # Validate the file before uploading it.
         storage_service.validate_image(
             content,
             file.content_type or "",
@@ -403,10 +427,12 @@ async def upload_employee_photo(
             detail=str(error),
         ) from error
 
+    # Always close the uploaded file, even after an error.
     finally:
         await file.close()
 
 
+# GET /employees/{employee_id}/photo: get a temporary URL for the photo.
 @router.get("/{employee_id}/photo")
 async def get_employee_photo(
     employee_id: int,
@@ -429,6 +455,7 @@ async def get_employee_photo(
         return {
             "employee_id": employee_id,
             "photo_url": signed_url,
+            # Lifetime of the URL in seconds (1 hour).
             "expires_in": 3600,
         }
 
@@ -439,6 +466,7 @@ async def get_employee_photo(
         ) from error
 
 
+# DELETE /employees/{employee_id}/photo: delete the photo (Admin and HR only).
 @router.delete("/{employee_id}/photo")
 async def delete_employee_photo(
     employee_id: int,
@@ -471,6 +499,7 @@ async def delete_employee_photo(
             detail=str(error),
         ) from error
 
+    # A RuntimeError here is returned as 502 Bad Gateway.
     except RuntimeError as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

@@ -142,3 +142,24 @@ get_admin_or_employee = require_roles(
 )
 
 get_any_authenticated_user = get_current_user
+
+
+async def get_current_user_optional(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User | None:
+    """
+    Return the authenticated user if a valid bearer token is provided.
+    Return None if no token is provided.
+    Invalid or expired tokens still raise 401.
+    """
+
+    if token is None:
+        return None
+
+    return await get_current_user(
+        request=request,
+        token=token,
+        db=db,
+    )
