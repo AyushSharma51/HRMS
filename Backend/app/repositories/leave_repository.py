@@ -1,3 +1,6 @@
+# Leave repository: database queries for leave requests.
+
+# Date type, leave year helpers, query tools and models.
 from datetime import date
 from app.core.leave_policy import leave_year_start, leave_year_end
 from sqlalchemy import func, select
@@ -14,6 +17,7 @@ SORTABLE_COLUMNS = {
     "created_at": LeaveRequest.created_at,
 }
  
+# Inserts a leave request and also loads its employee.
 async def create_leave_request(
     db: AsyncSession,
     leave_data: dict,
@@ -31,6 +35,7 @@ async def create_leave_request(
         raise
  
  
+# Returns a leave request with its employee, or None.
 async def get_leave_by_id(
     db: AsyncSession,
     leave_id: int,
@@ -43,6 +48,7 @@ async def get_leave_by_id(
     return result.scalar_one_or_none()
  
  
+# Returns a pending or approved leave that overlaps the dates, or None.
 async def get_overlapping_leave(
     db: AsyncSession,
     employee_id: int,
@@ -53,6 +59,7 @@ async def get_overlapping_leave(
         select(LeaveRequest).where(
             LeaveRequest.employee_id == employee_id,
             LeaveRequest.status.in_(("pending", "approved")),
+            # Two ranges overlap if each starts on or before the other ends.
             LeaveRequest.from_date <= to_date,
             LeaveRequest.to_date >= from_date,
         )
@@ -60,6 +67,7 @@ async def get_overlapping_leave(
     return result.scalars().first()
  
  
+# Total days of one leave type in a leave year, for the given statuses.
 async def sum_leave_days(
     db: AsyncSession,
     employee_id: int,
@@ -68,6 +76,7 @@ async def sum_leave_days(
     statuses: tuple[str, ...],
 ) -> int:
     result = await db.execute(
+        # coalesce returns 0 instead of NULL when nothing matches.
         select(func.coalesce(func.sum(LeaveRequest.total_days), 0)).where(
             LeaveRequest.employee_id == employee_id,
             LeaveRequest.leave_type == leave_type,
@@ -79,6 +88,7 @@ async def sum_leave_days(
     return int(result.scalar_one())
  
  
+# Returns one employee's leave requests with filters and sorting.
 async def list_my_leaves(
     db: AsyncSession,
     employee_id: int,
@@ -108,6 +118,7 @@ async def list_my_leaves(
     if leave_type is not None:
         statement = statement.where(LeaveRequest.leave_type == leave_type)
  
+    # Unknown sort fields fall back to from_date.
     sort_column = SORTABLE_COLUMNS.get(sort_by, LeaveRequest.from_date)
     ordering = (
         sort_column.asc() if sort_order == "asc" else sort_column.desc()
@@ -115,6 +126,7 @@ async def list_my_leaves(
  
     statement = statement.order_by(ordering, LeaveRequest.id.desc())
  
+    # Paginate only when a limit is given.
     if limit is not None:
         statement = statement.offset(offset).limit(limit)
  
@@ -122,6 +134,7 @@ async def list_my_leaves(
     return list(result.scalars().all())
  
  
+# Returns a page of leave requests and the total count.
 async def list_leaves(
     db: AsyncSession,
     company_id: int | None = None,
@@ -134,6 +147,7 @@ async def list_leaves(
     sort_by: str = "created_at",
     sort_order: str = "desc",
 ) -> tuple[list[LeaveRequest], int]:
+    # Built once so the count and the data use the same filters.
     conditions = []
  
     if company_id is not None:
@@ -152,6 +166,7 @@ async def list_leaves(
         conditions.append(LeaveRequest.from_date <= leave_year_end(year))
         conditions.append(LeaveRequest.to_date >= leave_year_start(year))
  
+    # Employee is joined so results can be filtered by company.
     count_statement = (
         select(func.count())
         .select_from(LeaveRequest)
@@ -183,6 +198,7 @@ async def list_leaves(
     return list(result.scalars().all()), total
  
  
+# Applies changes to a leave request and saves it.
 async def update_leave(
     db: AsyncSession,
     leave: LeaveRequest,
@@ -198,4 +214,3 @@ async def update_leave(
     except Exception:
         await db.rollback()
         raise
- 
