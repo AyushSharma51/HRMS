@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  Camera,
   Check,
   Eye,
   LayoutGrid,
@@ -259,6 +260,8 @@ export default function EmployeesPage() {
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
 
   const [banner, setBanner] = useState(null);
 
@@ -396,6 +399,9 @@ export default function EmployeesPage() {
 
     setEditingEmployee(null);
     setForm({ ...EMPTY_FORM });
+
+    removeNewPhoto();
+
     setModalMode("create");
   }
 
@@ -493,6 +499,46 @@ export default function EmployeesPage() {
     }));
   }
 
+    function handleNewPhotoChange(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setBanner({
+        type: "warn",
+        text: "Please select a valid image file.",
+      });
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setBanner({
+        type: "warn",
+        text: "Image size must not exceed 5 MB.",
+      });
+      event.target.value = "";
+      return;
+    }
+
+    if (photoPreview) {
+      URL.revokeObjectURL(photoPreview);
+    }
+
+    setSelectedPhoto(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  }
+
+  function removeNewPhoto() {
+    if (photoPreview) {
+      URL.revokeObjectURL(photoPreview);
+    }
+
+    setSelectedPhoto(null);
+    setPhotoPreview("");
+  }
+
 
   // --------------------------------------------------
   // Create and update employee
@@ -542,9 +588,33 @@ export default function EmployeesPage() {
 
         const row = toRow(created, designations);
 
+        let successMessage = `Created ${row.fullName} (${row.id}).`;
+
+        if (selectedPhoto && created?.id) {
+          try {
+            await employeeApi.uploadEmployeePhoto(
+              created.id,
+              selectedPhoto
+            );
+
+            await queryClient.invalidateQueries({
+              queryKey: ["employees", "photo", created.id],
+            });
+
+            successMessage += " Profile photo uploaded successfully.";
+          } catch (photoError) {
+            successMessage +=
+              ` However, the employee was created but photo upload failed: ${
+                photoError?.message || "Please try uploading it again."
+              }`;
+          }
+        }
+
+        removeNewPhoto();
+
         setBanner({
-          type: "ok",
-          text: `Created ${row.fullName} (${row.id}).`,
+          type: selectedPhoto ? "ok" : "ok",
+          text: successMessage,
         });
 
         setModalMode(null);
@@ -1151,6 +1221,54 @@ export default function EmployeesPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-section">Personal information</div>
+            {modalMode === "create" && (
+              <div className="employee-photo-upload">
+                <div className="employee-photo-preview">
+                  {photoPreview ? (
+                    <img
+                      src={photoPreview}
+                      alt="New employee preview"
+                    />
+                  ) : (
+                    <div className="employee-photo-placeholder">
+                      <Camera size={26} />
+                      <span>No photo selected</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="employee-photo-upload-actions">
+                  <strong>Profile photo</strong>
+
+                  <p>
+                    Select a photo for this employee. Maximum size: 5 MB.
+                  </p>
+
+                  <label className="btn employee-photo-select">
+                    <Camera size={15} />
+                    Choose photo
+
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={handleNewPhotoChange}
+                    />
+                  </label>
+
+                  {photoPreview && (
+                    <button
+                      type="button"
+                      className="btn employee-photo-remove"
+                      onClick={removeNewPhoto}
+                    >
+                      <X size={15} />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="form-grid">
               <label>
                 First name *
