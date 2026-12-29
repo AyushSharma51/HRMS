@@ -1,5 +1,5 @@
 from datetime import date
-
+from app.core.leave_policy import leave_year_start, leave_year_end
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -24,6 +24,7 @@ async def create_leave_request(
         db.add(leave)
         await db.commit()
         await db.refresh(leave)
+        await db.refresh(leave, ["employee"])
         return leave
     except Exception:
         await db.rollback()
@@ -71,8 +72,8 @@ async def sum_leave_days(
             LeaveRequest.employee_id == employee_id,
             LeaveRequest.leave_type == leave_type,
             LeaveRequest.status.in_(statuses),
-            LeaveRequest.from_date <= date(year, 12, 31),
-            LeaveRequest.to_date >= date(year, 1, 1),
+            LeaveRequest.from_date <= leave_year_end(year),
+            LeaveRequest.to_date >= leave_year_start(year),
         )
     )
     return int(result.scalar_one())
@@ -97,8 +98,8 @@ async def list_my_leaves(
 
     if year is not None:
         statement = statement.where(
-            LeaveRequest.from_date <= date(year, 12, 31),
-            LeaveRequest.to_date >= date(year, 1, 1),
+            LeaveRequest.from_date <= leave_year_end(year),
+            LeaveRequest.to_date >= leave_year_start(year),
         )
 
     if status is not None:
@@ -148,8 +149,8 @@ async def list_leaves(
         conditions.append(LeaveRequest.status == status)
 
     if year is not None:
-        conditions.append(LeaveRequest.from_date <= date(year, 12, 31))
-        conditions.append(LeaveRequest.to_date >= date(year, 1, 1))
+        conditions.append(LeaveRequest.from_date <= leave_year_end(year))
+        conditions.append(LeaveRequest.to_date >= leave_year_start(year))
 
     count_statement = (
         select(func.count())
