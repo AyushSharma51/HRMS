@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
@@ -49,6 +50,24 @@ function toEmployee(payload) {
   return payload?.employee ?? payload;
 }
 
+// Extract the photo URL from the API response.
+function getPhotoUrl(payload) {
+  if (typeof payload === "string") {
+    return payload;
+  }
+
+  return (
+    payload?.photo_url ||
+    payload?.profile_photo_url ||
+    payload?.signed_url ||
+    payload?.url ||
+    payload?.photo?.url ||
+    payload?.data?.photo_url ||
+    payload?.data?.url ||
+    ""
+  );
+}
+
 function Section({ icon: Icon, tone = 0, title, children }) {
   return (
     <section className="card dossier">
@@ -81,7 +100,9 @@ export default function ProfilePage() {
   const { user: me } = useAuth();
 
   const employeeId = me?.employee_id;
+
   const [open, setOpen] = useState(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   // Employee profile
   const employeeQuery = useQuery({
@@ -93,6 +114,22 @@ export default function ProfilePage() {
   });
 
   const employee = employeeQuery.data ?? null;
+
+  // Employee profile photo
+  const employeePhotoQuery = useQuery({
+    queryKey: ["employees", "photo", employeeId],
+    queryFn: () => employeeApi.getEmployeePhoto(employeeId),
+    enabled: Boolean(employeeId),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const photoUrl = getPhotoUrl(employeePhotoQuery.data);
+
+  // Reset image error if the photo URL changes.
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [photoUrl]);
 
   // Reporting manager
   const canViewManager = ["admin", "hr"].includes(
@@ -111,7 +148,7 @@ export default function ProfilePage() {
     staleTime: 5 * 60 * 1000,
   });
 
-const manager = managerQuery.data ?? null;
+  const manager = managerQuery.data ?? null;
 
   // Designations
   const designationsQuery = useQuery({
@@ -152,7 +189,8 @@ const manager = managerQuery.data ?? null;
 
   const payroll = payrollQuery.data ?? [];
 
-  // Wait for all required profile data.
+  // Wait for required profile data.
+  // Photo loading is intentionally excluded.
   const loading =
     Boolean(employeeId) &&
     (
@@ -248,11 +286,27 @@ const manager = managerQuery.data ?? null;
           ))}
         </svg>
 
-        <Avatar
-          name={fullName}
-          seed={employee?.id ?? me.id}
-          className="avatar-xl"
-        />
+        {photoUrl && !photoFailed ? (
+          <img
+            src={photoUrl}
+            alt={`${fullName}'s profile`}
+            className="avatar-xl profile-photo"
+            onError={() => setPhotoFailed(true)}
+            style={{
+              width: "104px",
+              height: "104px",
+              borderRadius: "50%",
+              objectFit: "cover",
+              flexShrink: 0,
+            }}
+          />
+        ) : (
+          <Avatar
+            name={fullName}
+            seed={employee?.id ?? me.id}
+            className="avatar-xl"
+          />
+        )}
 
         <div className="bio">
           <div className="row wrap">
