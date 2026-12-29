@@ -1,4 +1,3 @@
-
 import { queryClient } from "../../api/queryClient";
 
 import {
@@ -10,11 +9,7 @@ import {
   useState,
 } from "react";
 
-import {
-  authApi,
-  clearToken,
-  getToken,
-} from "../../api/auth";
+import { authApi, clearToken, getToken } from "../../api/auth";
 
 import { employeeApi } from "../../api/modules/employee.api";
 import { designationApi } from "../../api/modules/designation.api";
@@ -83,9 +78,7 @@ function preloadUserData(authenticatedUser) {
   const tasks = [];
 
   // Holidays are shared by all authenticated roles.
-  tasks.push(
-    queryClient.prefetchQuery(holidaysQueryOptions())
-  );
+  tasks.push(queryClient.prefetchQuery(holidaysQueryOptions()));
 
   // Notices are also shared by all authenticated roles.
   tasks.push(
@@ -93,7 +86,7 @@ function preloadUserData(authenticatedUser) {
       queryKey: ["notices", DEFAULT_NOTICE_PARAMS],
       queryFn: () => noticeApi.getNotices(DEFAULT_NOTICE_PARAMS),
       staleTime: 60 * 1000,
-    })
+    }),
   );
 
   if (employeeId) {
@@ -103,7 +96,7 @@ function preloadUserData(authenticatedUser) {
         queryKey: ["employees", "detail", employeeId],
         queryFn: () => employeeApi.getEmployee(employeeId),
         staleTime: 5 * 60 * 1000,
-      })
+      }),
     );
 
     // Own payroll.
@@ -111,12 +104,9 @@ function preloadUserData(authenticatedUser) {
       queryClient.prefetchQuery({
         queryKey: ["payroll", "employee", employeeId],
         queryFn: async () =>
-          toList(
-            await payrollApi.getEmployeePayroll(employeeId),
-            "payslips"
-          ),
+          toList(await payrollApi.getEmployeePayroll(employeeId), "payslips"),
         staleTime: 2 * 60 * 1000,
-      })
+      }),
     );
 
     // Current week's attendance.
@@ -124,19 +114,11 @@ function preloadUserData(authenticatedUser) {
 
     tasks.push(
       queryClient.prefetchQuery({
-        queryKey: [
-          "attendance",
-          "history",
-          employeeId,
-          range.from,
-          range.to,
-        ],
+        queryKey: ["attendance", "history", employeeId, range.from, range.to],
         queryFn: async () =>
-          toList(
-            await attendanceApi.getMyRecords(range.from, range.to)
-          ),
+          toList(await attendanceApi.getMyRecords(range.from, range.to)),
         staleTime: 60 * 1000,
-      })
+      }),
     );
 
     // Current month's attendance summary.
@@ -152,12 +134,9 @@ function preloadUserData(authenticatedUser) {
           today.getMonth() + 1,
         ],
         queryFn: () =>
-          attendanceApi.getMySummary(
-            today.getMonth() + 1,
-            today.getFullYear()
-          ),
+          attendanceApi.getMySummary(today.getMonth() + 1, today.getFullYear()),
         staleTime: 2 * 60 * 1000,
-      })
+      }),
     );
   }
 
@@ -169,7 +148,7 @@ function preloadUserData(authenticatedUser) {
         queryFn: async () =>
           toList(await employeeApi.getEmployees(1), "employees"),
         staleTime: 2 * 60 * 1000,
-      })
+      }),
     );
 
     // Shared designations.
@@ -177,22 +156,18 @@ function preloadUserData(authenticatedUser) {
       queryClient.prefetchQuery({
         queryKey: ["designations", 1],
         queryFn: async () =>
-          toList(
-            await designationApi.getDesignations(1),
-            "designations"
-          ),
+          toList(await designationApi.getDesignations(1), "designations"),
         staleTime: 15 * 60 * 1000,
-      })
+      }),
     );
 
     // HR/Admin payroll records.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["payroll", "all"],
-        queryFn: async () =>
-          toList(await payrollApi.getPayrolls()),
+        queryFn: async () => toList(await payrollApi.getPayrolls()),
         staleTime: 2 * 60 * 1000,
-      })
+      }),
     );
   }
 
@@ -233,7 +208,7 @@ export function AuthProvider({ children }) {
       } catch (error) {
         const status = error?.response?.status;
 
-        if (status === 401 || status === 403) {
+        if (status === 401) {
           clearToken();
 
           if (!cancelled) {
@@ -305,14 +280,10 @@ export function AuthProvider({ children }) {
       login,
       logout,
     }),
-    [user, isLoading, login, logout]
+    [user, isLoading, login, logout],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

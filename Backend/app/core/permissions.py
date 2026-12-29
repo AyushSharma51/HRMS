@@ -75,12 +75,14 @@ async def get_current_user(
 
         # Store only the fields needed for authentication
         user_data = {
-            "id": user.id,
-            "email": user.email,
-            "role": user.role,
-            "employee_id": user.employee_id,
-            "is_active": user.is_active,
-        }
+    "id": user.id,
+    "email": user.email,
+    "role": user.role,
+    "employee_id": user.employee_id,
+    "is_active": user.is_active,
+    "totp_enabled": user.totp_enabled,
+    "password_changed_at": user.password_changed_at,
+}
 
         await set_cache(
             cache_key,

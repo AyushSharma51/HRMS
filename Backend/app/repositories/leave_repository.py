@@ -192,8 +192,18 @@ async def update_leave(
 
     try:
         await db.commit()
-        await db.refresh(leave)
-        return leave
+
+        # Reload the updated leave with its employee relationship.
+        result = await db.execute(
+            select(LeaveRequest)
+            .options(selectinload(LeaveRequest.employee))
+            .where(LeaveRequest.id == leave.id)
+        )
+
+        updated_leave = result.scalar_one()
+
+        return updated_leave
+
     except Exception:
         await db.rollback()
         raise
