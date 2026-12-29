@@ -1,27 +1,42 @@
+# Attendance repository: database queries for attendance records and corrections.
+
+# Date type used in filters.
 from datetime import date
 
+# Query tools, async session and eager loading of related records.
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+# Database models.
 from app.models import AttendanceCorrection, AttendanceRecord, Employee
 
+
 async def create_record(
-    db: AsyncSession,
-    record_data: dict,
-) -> AttendanceRecord:
-    record = AttendanceRecord(**record_data)
+        db: AsyncSession,
+        record_data: dict,
+    ) -> AttendanceRecord:
+        record = AttendanceRecord(**record_data)
 
-    try:
-        db.add(record)
-        await db.commit()
-        await db.refresh(record)
-        return record
-    except Exception:
-        await db.rollback()
-        raise
+        try:
+            db.add(record)
+            await db.commit()
+
+            result = await db.execute(
+                select(AttendanceRecord)
+                .options(selectinload(AttendanceRecord.employee))
+                .where(AttendanceRecord.id == record.id)
+            )
+
+            return result.scalar_one()
+
+        except Exception:
+            await db.rollback()
+            raise
 
 
+
+# Returns a record with its employee, or None.
 async def get_record_by_id(
     db: AsyncSession,
     record_id: int,
@@ -34,6 +49,7 @@ async def get_record_by_id(
     return result.scalar_one_or_none()
 
 
+# Returns an employee's record for one date, or None.
 async def get_record_for_day(
     db: AsyncSession,
     employee_id: int,
@@ -47,6 +63,7 @@ async def get_record_for_day(
     )
     return result.scalar_one_or_none()
 
+# Adds the given filters to a query that is joined with Employee.
 def _apply_record_filters(
     statement,
     company_id: int | None,
@@ -60,6 +77,7 @@ def _apply_record_filters(
     if company_id is not None:
         statement = statement.where(Employee.company_id == company_id)
 
+    # Always hide records of deleted employees.
     statement = statement.where(Employee.is_deleted.is_(False))
     if employee_id is not None:
         statement = statement.where(AttendanceRecord.employee_id == employee_id)
@@ -71,6 +89,7 @@ def _apply_record_filters(
         statement = statement.where(AttendanceRecord.status == status)
     if work_mode is not None:
         statement = statement.where(AttendanceRecord.work_mode == work_mode)
+    # Search matches first name, last name or employee code.
     if search:
         term = f"%{search.strip()}%"
         statement = statement.where(
@@ -82,6 +101,7 @@ def _apply_record_filters(
         )
     return statement
 
+# Allowed sort options; anything else falls back to work_date.
 SORTABLE_COLUMNS = {
     "work_date": AttendanceRecord.work_date,
     "check_in_at": AttendanceRecord.check_in_at,
@@ -96,6 +116,7 @@ SORTABLE_COLUMNS = {
 }
 
 
+# Sorts by the chosen column, with the ID as a tie-breaker.
 def _apply_record_sort(statement, sort_by: str, sort_order: str):
     column = SORTABLE_COLUMNS.get(sort_by, AttendanceRecord.work_date)
     order = column.asc() if sort_order == "asc" else column.desc()
@@ -103,6 +124,7 @@ def _apply_record_sort(statement, sort_by: str, sort_order: str):
     return statement.order_by(order, tiebreaker)
 
 
+# Returns a filtered, sorted page of records.
 async def list_records(
     db: AsyncSession,
     company_id: int | None,
@@ -138,6 +160,7 @@ async def list_records(
     return list(result.scalars().all())
 
 
+# Counts records matching the same filters, for pagination.
 async def count_records(
     db: AsyncSession,
     company_id: int | None,
@@ -163,6 +186,7 @@ async def count_records(
     result = await db.execute(statement)
     return result.scalar_one()
 
+# Totals per status for one employee; to_date is excluded.
 async def monthly_summary(
     db: AsyncSession,
     employee_id: int,
@@ -186,6 +210,7 @@ async def monthly_summary(
     return list(result.all())
 
 
+# Number of records per status for a company on one day.
 async def status_counts(
     db: AsyncSession,
     company_id: int,
@@ -204,6 +229,7 @@ async def status_counts(
     return dict(result.all())
 
 
+# Average minutes worked for a company on one day (0 if none).
 async def average_minutes(
     db: AsyncSession,
     company_id: int,
@@ -220,23 +246,33 @@ async def average_minutes(
     )
     return float(result.scalar_one())
 
+
 async def update_record(
-    db: AsyncSession,
-    record: AttendanceRecord,
-    changes: dict,
-) -> AttendanceRecord:
-    for field, value in changes.items():
-        setattr(record, field, value)
+        db: AsyncSession,
+        record: AttendanceRecord,
+        changes: dict,
+    ) -> AttendanceRecord:
+        for field, value in changes.items():
+            setattr(record, field, value)
 
-    try:
-        await db.commit()
-        await db.refresh(record)
-        return record
-    except Exception:
-        await db.rollback()
-        raise
+        try:
+            await db.commit()
+
+            result = await db.execute(
+                select(AttendanceRecord)
+                .options(selectinload(AttendanceRecord.employee))
+                .where(AttendanceRecord.id == record.id)
+            )
+
+            return result.scalar_one()
+
+        except Exception:
+            await db.rollback()
+            raise
 
 
+
+# Inserts a new correction request.
 async def create_correction(
     db: AsyncSession,
     correction_data: dict,
@@ -253,6 +289,7 @@ async def create_correction(
         raise
 
 
+# Returns a correction by ID, or None.
 async def get_correction_by_id(
     db: AsyncSession,
     correction_id: int,
@@ -263,6 +300,7 @@ async def get_correction_by_id(
     return result.scalar_one_or_none()
 
 
+# Returns a pending correction for an employee and date, or None.
 async def get_pending_correction_for_day(
     db: AsyncSession,
     employee_id: int,
@@ -278,6 +316,7 @@ async def get_pending_correction_for_day(
     return result.scalar_one_or_none()
 
 
+# Returns correction requests, newest first.
 async def list_corrections(
     db: AsyncSession,
     company_id: int | None = None,
@@ -309,6 +348,7 @@ async def list_corrections(
     return list(result.scalars().all())
 
 
+# Applies changes to a correction and saves it.
 async def update_correction(
     db: AsyncSession,
     correction: AttendanceCorrection,

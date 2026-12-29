@@ -1,3 +1,4 @@
+
 import api from "../client";
 
 const RESET_API_READY = import.meta.env.VITE_RESET_API_READY === "true";
@@ -8,15 +9,27 @@ const endpoints = {
   login: import.meta.env.VITE_AUTH_LOGIN_PATH || "/api/auth/login",
   me: import.meta.env.VITE_AUTH_ME_PATH || "/api/auth/me",
   logout: import.meta.env.VITE_AUTH_LOGOUT_PATH || "",
+
   forgotPassword:
     import.meta.env.VITE_AUTH_FORGOT_PASSWORD_PATH ||
     "/api/auth/forgot-password",
+
   verifyOtp:
     import.meta.env.VITE_AUTH_VERIFY_OTP_PATH ||
     "/api/auth/verify-otp",
+
   resetPassword:
     import.meta.env.VITE_AUTH_RESET_PASSWORD_PATH ||
     "/api/auth/reset-password",
+
+  // TOTP Authenticator Setup
+  setupTotp:
+    import.meta.env.VITE_AUTH_TOTP_SETUP_PATH ||
+    "/api/auth/totp/setup",
+
+  verifyTotpSetup:
+    import.meta.env.VITE_AUTH_TOTP_VERIFY_SETUP_PATH ||
+    "/api/auth/totp/verify-setup",
 };
 
 function assertResetAvailable() {
@@ -79,6 +92,19 @@ export const authApi = {
     return data;
   },
 
+  // TOTP AUTHENTICATOR SETUP
+
+  async setupTotp() {
+    const { data } = await api.post(endpoints.setupTotp);
+    return data;
+  },
+
+  async verifyTotpSetup(code) {
+    await api.post(endpoints.verifyTotpSetup, { code });
+  },
+
+  // LOGOUT
+
   async logout() {
     const token = getToken();
 
@@ -92,6 +118,8 @@ export const authApi = {
 
     return { success: true };
   },
+
+  // PASSWORD RESET
 
   async forgotPassword(email) {
     assertResetAvailable();

@@ -1,11 +1,17 @@
+# Attendance routes: HTTP endpoints that call the attendance service.
+
+# Date type for query parameters.
 from datetime import date
 
+# FastAPI tools and the async database session type.
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Authentication and role checks, database session and User model.
 from app.core.permissions import Role, get_current_user, require_roles
 from app.database import get_db
 from app.models.user import User
+# Request and response schemas.
 from app.schemas.attendance import (
     AttendanceCreate,
     AttendanceDashboard,
@@ -17,13 +23,16 @@ from app.schemas.attendance import (
     CorrectionDecision,
     CorrectionResponse,
 )
+# Business logic and its not-found error.
 from app.services import attendance_service
 from app.services.attendance_service import AttendanceNotFoundError
 
 
+# All routes in this file start with /attendance.
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
 
+# POST /attendance/check-in: any logged-in user marks their own check-in.
 @router.post(
     "/check-in",
     response_model=AttendanceResponse,
@@ -42,11 +51,13 @@ async def check_in(
 ):
     try:
         return await attendance_service.check_in(db, current_user, work_mode)
+    # Service ValueError is returned as 409 Conflict.
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 
+# POST /attendance/check-out: marks the user's own check-out.
 @router.post("/check-out", response_model=AttendanceResponse)
 async def check_out(
     db: AsyncSession = Depends(get_db),
@@ -58,6 +69,7 @@ async def check_out(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
 
 
+# GET /attendance/me: the user's own records, with an optional date range.
 @router.get("/me", response_model=list[AttendanceResponse])
 async def get_my_records(
     from_date: date | None = None,
@@ -68,8 +80,10 @@ async def get_my_records(
     return await attendance_service.get_my_records(db, current_user, from_date, to_date)
 
 
+# GET /attendance/me/summary: the user's own monthly summary.
 @router.get("/me/summary", response_model=AttendanceSummary)
 async def get_my_summary(
+    # month must be 1-12 and year 2000 or later.
     month: int = Query(ge=1, le=12),
     year: int = Query(ge=2000),
     db: AsyncSession = Depends(get_db),
@@ -77,6 +91,7 @@ async def get_my_summary(
 ):
     return await attendance_service.get_my_summary(db, current_user, month, year)
 
+# POST /attendance/corrections: the user requests a correction.
 @router.post("/corrections", response_model=CorrectionResponse, status_code=status.HTTP_201_CREATED)
 async def request_correction(
     correction_data: CorrectionCreate,
@@ -89,6 +104,7 @@ async def request_correction(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
 
 
+# GET /attendance/corrections/me: the user's own correction requests.
 @router.get("/corrections/me", response_model=list[CorrectionResponse])
 async def get_my_corrections(
     db: AsyncSession = Depends(get_db),
@@ -97,6 +113,7 @@ async def get_my_corrections(
     return await attendance_service.get_my_corrections(db, current_user)
 
 
+# GET /attendance/dashboard: daily counts (Admin and HR only).
 @router.get("/dashboard", response_model=AttendanceDashboard)
 async def get_dashboard(
     day: date | None = None,
@@ -106,8 +123,10 @@ async def get_dashboard(
     return await attendance_service.get_dashboard(db, current_user, day)
 
 
+# GET /attendance/corrections: all correction requests (Admin and HR only).
 @router.get("/corrections", response_model=list[CorrectionResponse])
 async def list_corrections(
+    # The query parameter is named 'status' in the URL.
     review_status: str | None = Query(default=None, alias="status"),
     offset: int = 0,
     limit: int = Query(default=50, le=200),
@@ -117,6 +136,7 @@ async def list_corrections(
     return await attendance_service.list_corrections(db, current_user, review_status, offset, limit)
 
 
+# PATCH /attendance/corrections/{id}: approve or reject (Admin and HR only).
 @router.patch("/corrections/{correction_id}", response_model=CorrectionResponse)
 async def review_correction(
     correction_id: int,
@@ -126,11 +146,13 @@ async def review_correction(
 ):
     try:
         return await attendance_service.review_correction(db, current_user, correction_id, decision)
+    # Must come before ValueError, because it is a subclass of ValueError.
     except AttendanceNotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     
+# GET /attendance/: filtered, paginated records (Admin and HR only).
 @router.get("/", response_model=AttendanceList)
 async def get_records(
     company_id: int | None = None,
@@ -163,9 +185,11 @@ async def get_records(
             offset=offset,
             limit=limit,
         )
+    # Access to another company is returned as 403 Forbidden.
     except PermissionError as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
 
+# POST /attendance/: add a record manually (Admin and HR only).
 @router.post("/", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED)
 async def create_record(
     record_data: AttendanceCreate,
@@ -178,6 +202,7 @@ async def create_record(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
 
 
+# GET /attendance/{id}: one record (Admin and HR only). Kept below the fixed paths.
 @router.get("/{record_id}", response_model=AttendanceResponse)
 async def get_record(
     record_id: int,
@@ -190,6 +215,7 @@ async def get_record(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
+# PATCH /attendance/{id}: update a record (Admin and HR only).
 @router.patch("/{record_id}", response_model=AttendanceResponse)
 async def update_record(
     record_id: int,

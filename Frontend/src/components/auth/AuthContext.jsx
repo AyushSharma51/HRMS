@@ -59,7 +59,6 @@ function getCurrentWeekRange() {
   };
 }
 
-// Must match the default query parameters used by Notices.jsx.
 const DEFAULT_NOTICE_PARAMS = {
   page: 1,
   page_size: 10,
@@ -70,8 +69,6 @@ const DEFAULT_NOTICE_PARAMS = {
   sort_order: "desc",
 };
 
-// Preload frequently used data after authentication.
-// Query keys must match the keys used by the respective pages.
 function preloadUserData(authenticatedUser) {
   if (!authenticatedUser) return;
 
@@ -82,12 +79,10 @@ function preloadUserData(authenticatedUser) {
 
   const tasks = [];
 
-  // Holidays are shared by all authenticated roles.
   tasks.push(
     queryClient.prefetchQuery(holidaysQueryOptions())
   );
 
-  // Notices are also shared by all authenticated roles.
   tasks.push(
     queryClient.prefetchQuery({
       queryKey: ["notices", DEFAULT_NOTICE_PARAMS],
@@ -97,7 +92,6 @@ function preloadUserData(authenticatedUser) {
   );
 
   if (employeeId) {
-    // Own employee profile.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["employees", "detail", employeeId],
@@ -106,7 +100,6 @@ function preloadUserData(authenticatedUser) {
       })
     );
 
-    // Own payroll.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["payroll", "employee", employeeId],
@@ -119,7 +112,6 @@ function preloadUserData(authenticatedUser) {
       })
     );
 
-    // Current week's attendance.
     const range = getCurrentWeekRange();
 
     tasks.push(
@@ -139,7 +131,6 @@ function preloadUserData(authenticatedUser) {
       })
     );
 
-    // Current month's attendance summary.
     const today = new Date();
 
     tasks.push(
@@ -162,7 +153,6 @@ function preloadUserData(authenticatedUser) {
   }
 
   if (isHrOrAdmin) {
-    // Shared employee directory.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["employees", "directory", 1],
@@ -172,7 +162,6 @@ function preloadUserData(authenticatedUser) {
       })
     );
 
-    // Shared designations.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["designations", 1],
@@ -185,7 +174,6 @@ function preloadUserData(authenticatedUser) {
       })
     );
 
-    // HR/Admin payroll records.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["payroll", "all"],
@@ -196,7 +184,6 @@ function preloadUserData(authenticatedUser) {
     );
   }
 
-  // Background requests must never block login.
   Promise.allSettled(tasks);
 }
 
@@ -204,14 +191,23 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore the authenticated session when the application loads.
+  const updateAuthenticatedUser = useCallback((data) => {
+    const authenticatedUser = toUser(data);
+
+    if (!authenticatedUser) {
+      throw new Error("Unable to retrieve your user session.");
+    }
+
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  }, []);
+
+  // Restore session when the application loads.
   useEffect(() => {
     let cancelled = false;
 
     const restoreSession = async () => {
-      const token = getToken();
-
-      if (!token) {
+      if (!getToken()) {
         setIsLoading(false);
         return;
       }
@@ -220,13 +216,10 @@ export function AuthProvider({ children }) {
         const data = await authApi.getSession();
 
         if (!cancelled) {
-          const authenticatedUser = toUser(data);
+          const authenticatedUser = updateAuthenticatedUser(data);
 
-          if (!authenticatedUser) {
-            clearToken();
-            setUser(null);
-          } else {
-            setUser(authenticatedUser);
+          // Preload only after authenticator enrollment.
+          if (authenticatedUser.totp_enabled === true) {
             preloadUserData(authenticatedUser);
           }
         }
@@ -253,9 +246,9 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [updateAuthenticatedUser]);
 
-  // Authenticate using the FastAPI backend.
+  // Login using email and password.
   const login = useCallback(async (email, password) => {
     queryClient.clear();
     setIsLoading(true);
@@ -264,16 +257,11 @@ export function AuthProvider({ children }) {
       await authApi.login({ email, password });
 
       const data = await authApi.getSession();
-      const authenticatedUser = toUser(data);
+      const authenticatedUser = updateAuthenticatedUser(data);
 
-      if (!authenticatedUser) {
-        throw new Error("Unable to retrieve your user session.");
+      if (authenticatedUser.totp_enabled === true) {
+        preloadUserData(authenticatedUser);
       }
-
-      setUser(authenticatedUser);
-
-      // Start background data preloading.
-      preloadUserData(authenticatedUser);
 
       return authenticatedUser;
     } catch (error) {
@@ -284,9 +272,33 @@ export function AuthProvider({ children }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [updateAuthenticatedUser]);
 
-  // Close the frontend session and clear authentication state.
+  // Refresh user information after authenticator enrollment.
+  const refreshSession = useCallback(async () => {
+    const data = await authApi.getSession();
+    const authenticatedUser = updateAuthenticatedUser(data);
+
+    if (authenticatedUser.totp_enabled === true) {
+      preloadUserData(authenticatedUser);
+    }
+
+    return authenticatedUser;
+  }, [updateAuthenticatedUser]);
+
+  const completeTotpSetup = useCallback(async () => {
+    const authenticatedUser = await refreshSession();
+
+    if (authenticatedUser.totp_enabled !== true) {
+      throw new Error(
+        "Authenticator setup has not been confirmed by the server."
+      );
+    }
+
+    return authenticatedUser;
+  }, [refreshSession]);
+
+  // Logout and clear all authenticated data.
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -297,15 +309,29 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const requiresTotpSetup =
+    Boolean(user) && user.totp_enabled !== true;
+
   const value = useMemo(
     () => ({
       user,
       isAuthenticated: Boolean(user),
       isLoading,
+      requiresTotpSetup,
       login,
       logout,
+      refreshSession,
+      completeTotpSetup,
     }),
-    [user, isLoading, login, logout]
+    [
+      user,
+      isLoading,
+      requiresTotpSetup,
+      login,
+      logout,
+      refreshSession,
+      completeTotpSetup,
+    ]
   );
 
   return (
