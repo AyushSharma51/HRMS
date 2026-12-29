@@ -14,15 +14,15 @@ const endpoints = {
     import.meta.env.VITE_AUTH_FORGOT_PASSWORD_PATH ||
     "/api/auth/forgot-password",
 
-  verifyOtp:
-    import.meta.env.VITE_AUTH_VERIFY_OTP_PATH ||
-    "/api/auth/verify-otp",
+  verifyPasswordChange:
+    "/api/auth/verify-password-change",
 
-  resetPassword:
-    import.meta.env.VITE_AUTH_RESET_PASSWORD_PATH ||
-    "/api/auth/reset-password",
+  verifyBackupCode:
+    "/api/auth/forgot-password/verify-backup",
 
-  // TOTP Authenticator Setup
+  setPassword:
+    "/api/auth/set-password",
+
   setupTotp:
     import.meta.env.VITE_AUTH_TOTP_SETUP_PATH ||
     "/api/auth/totp/setup",
@@ -119,36 +119,71 @@ export const authApi = {
     return { success: true };
   },
 
-  // PASSWORD RESET
+  // PASSWORD RECOVERY
 
   async forgotPassword(email) {
     assertResetAvailable();
 
-    const { data } = await api.post(endpoints.forgotPassword, {
-      email: email.trim().toLowerCase(),
-    });
+    const { data } = await api.post(
+      endpoints.forgotPassword,
+      {
+        email: email.trim().toLowerCase(),
+      },
+      {
+        skipAuth: true,
+      }
+    );
 
     return data;
   },
 
-  async verifyOtp(email, otp) {
+  async verifyPasswordChange(code, challengeToken) {
     assertResetAvailable();
 
-    const { data } = await api.post(endpoints.verifyOtp, {
-      email: email.trim().toLowerCase(),
-      otp,
-    });
+    const { data } = await api.post(
+      endpoints.verifyPasswordChange,
+      {
+        code,
+        challenge_token: challengeToken,
+      },
+      {
+        skipAuth: true,
+      }
+    );
 
     return data;
   },
 
-  async resetPassword(resetToken, password) {
+  async verifyForgotPasswordBackup(challengeToken, code) {
     assertResetAvailable();
 
-    const { data } = await api.post(endpoints.resetPassword, {
-      reset_token: resetToken,
-      password,
-    });
+    const { data } = await api.post(
+      endpoints.verifyBackupCode,
+      {
+        challenge_token: challengeToken,
+        code: code.trim().toUpperCase(),
+      },
+      {
+        skipAuth: true,
+      }
+    );
+
+    return data;
+  },
+
+  async setPassword(passwordChangeToken, newPassword) {
+    assertResetAvailable();
+
+    const { data } = await api.post(
+      endpoints.setPassword,
+      {
+        password_change_token: passwordChangeToken,
+        new_password: newPassword,
+      },
+      {
+        skipAuth: true,
+      }
+    );
 
     return data;
   },

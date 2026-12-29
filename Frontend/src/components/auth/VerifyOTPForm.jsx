@@ -4,39 +4,63 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { authApi, getApiError } from "../../api/auth";
 import "./VerifyOTPForm.css";
 
-export default function VerifyOTPForm({ email, onVerify, onBack }) {
+export default function VerifyOTPForm({
+  email,
+  challengeToken,
+  onVerify,
+  onBack,
+}) {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [backupCode, setBackupCode] = useState("");
+  const [useBackupCode, setUseBackupCode] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
   const inputRefs = useRef([]);
 
   const handleChange = (index, value) => {
-    const digits = value.replace(/\D/g, "");
+    const digit = value.replace(/\D/g, "").slice(-1);
 
-    if (!digits) {
-      const updated = [...otp];
-      updated[index] = "";
-      setOtp(updated);
-      setError("");
-      return;
-    }
-
-    const updated = [...otp];
-    const pastedDigits = digits.slice(0, 6 - index);
-
-    pastedDigits.split("").forEach((digit, offset) => {
-      updated[index + offset] = digit;
-    });
-
-    setOtp(updated);
+    const updatedOtp = [...otp];
+    updatedOtp[index] = digit;
+    setOtp(updatedOtp);
     setError("");
 
-    const nextIndex = Math.min(index + pastedDigits.length, 5);
+    if (digit && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handlePaste = (event) => {
+    event.preventDefault();
+
+    const pastedValue = event.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, 6);
+
+    if (!pastedValue) return;
+
+    const updatedOtp = [...otp];
+
+    pastedValue.split("").forEach((digit, index) => {
+      updatedOtp[index] = digit;
+    });
+
+    setOtp(updatedOtp);
+
+    const nextIndex = Math.min(pastedValue.length, 5);
     inputRefs.current[nextIndex]?.focus();
+
+    setError("");
   };
 
   const handleKeyDown = (index, event) => {
-    if (event.key === "Backspace" && !otp[index] && index > 0) {
+    if (
+      event.key === "Backspace" &&
+      !otp[index] &&
+      index > 0
+    ) {
       inputRefs.current[index - 1]?.focus();
     }
 
@@ -51,93 +75,183 @@ export default function VerifyOTPForm({ email, onVerify, onBack }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setError("");
 
-    if (otp.some((digit) => !digit)) {
-      setError("Please enter the complete 6-digit OTP.");
+    if (useBackupCode && !backupCode.trim()) {
+      setError("Please enter your backup code.");
       return;
     }
 
-    setError("");
+    if (!useBackupCode && otp.some((digit) => !digit)) {
+      setError("Please enter the complete 6-digit verification code.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const data = await authApi.verifyOtp(email, otp.join(""));
+      const data = useBackupCode
+        ? await authApi.verifyForgotPasswordBackup(
+            challengeToken,
+            backupCode.trim()
+          )
+        : await authApi.verifyPasswordChange(
+            otp.join(""),
+            challengeToken
+          );
 
-      const resetToken = data?.reset_token ?? data?.token;
+      const passwordChangeToken =
+        data?.password_change_token;
 
-      if (!resetToken) {
-        throw new Error("The server did not return a valid reset token.");
+      if (!passwordChangeToken) {
+        throw new Error(
+          "Verification failed. Please try again."
+        );
       }
 
-      onVerify(resetToken);
+      onVerify(passwordChangeToken);
     } catch (err) {
-      setError(getApiError(err));
+      setError(
+        !challengeToken
+          ? "The verification code is invalid or expired. Please try again."
+          : getApiError(err)
+      );
+
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-content">
+    <div className="auth-form-container">
       <button
         type="button"
         className="auth-back-button"
         onClick={onBack}
         disabled={submitting}
       >
-        <ArrowLeft size={17} /> Back
+        <ArrowLeft size={16} />
+        Back
       </button>
 
-      <div className="auth-heading">
-        <span className="auth-eyebrow">VERIFY YOUR IDENTITY</span>
-        <h1>Check your email</h1>
+      <div className="auth-form-header">
+        <h2>Verify your identity</h2>
+
         <p>
-          Enter the 6-digit verification code sent to{" "}
-          <strong>{email}</strong>.
+          Enter the verification code from Microsoft
+          Authenticator for <strong>{email}</strong>.
         </p>
       </div>
 
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <div className="otp-inputs">
-          {otp.map((digit, index) => (
+      <form onSubmit={handleSubmit}>
+        {!useBackupCode ? (
+          <>
+            <div className="otp-inputs">
+              {otp.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={(element) => {
+                    inputRefs.current[index] = element;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={1}
+                  value={digit}
+                  disabled={submitting}
+                  onChange={(event) =>
+                    handleChange(index, event.target.value)
+                  }
+                  onKeyDown={(event) =>
+                    handleKeyDown(index, event)
+                  }
+                  onPaste={handlePaste}
+                  aria-label={`Verification digit ${index + 1}`}
+                />
+              ))}
+            </div>
+
+            <p className="auth-helper">
+              Open Microsoft Authenticator and enter
+              the current 6-digit code.
+            </p>
+          </>
+        ) : (
+          <div className="auth-form-group">
+            <label htmlFor="backupCode">
+              Backup code
+            </label>
+
             <input
-              key={index}
-              ref={(element) => {
-                inputRefs.current[index] = element;
-              }}
+              id="backupCode"
               type="text"
-              inputMode="numeric"
-              autoComplete={index === 0 ? "one-time-code" : "off"}
-              maxLength={6}
-              aria-label={`OTP digit ${index + 1}`}
-              value={digit}
-              onChange={(event) =>
-                handleChange(index, event.target.value)
-              }
-              onKeyDown={(event) => handleKeyDown(index, event)}
+              value={backupCode}
+              onChange={(event) => {
+                setBackupCode(event.target.value);
+                setError("");
+              }}
+              placeholder="Enter your backup code"
+              autoComplete="off"
               disabled={submitting}
             />
-          ))}
-        </div>
+
+            <p className="auth-helper">
+              Enter one of the unused backup codes you
+              saved when setting up two-factor authentication.
+            </p>
+          </div>
+        )}
 
         {error && (
-          <p className="auth-error" role="alert">
+          <div className="auth-error" role="alert">
             {error}
-          </p>
+          </div>
         )}
 
         <button
           type="submit"
-          className="auth-submit"
+          className="auth-submit-button"
           disabled={submitting}
         >
-          <span>{submitting ? "Verifying…" : "Verify code"}</span>
-          {!submitting && <ArrowRight size={18} />}
+          {submitting ? (
+            "Verifying..."
+          ) : (
+            <>
+              Verify and continue
+              <ArrowRight size={16} />
+            </>
+          )}
         </button>
       </form>
 
-      <p className="auth-helper">
-        Didn't receive a code? Resend will be available soon.
-      </p>
+      <div className="auth-helper">
+        {useBackupCode ? (
+          <button
+            type="button"
+            className="auth-text-button"
+            onClick={() => {
+              setUseBackupCode(false);
+              setBackupCode("");
+              setError("");
+            }}
+            disabled={submitting}
+          >
+            Use authenticator code instead
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="auth-text-button"
+            onClick={() => {
+              setUseBackupCode(true);
+              setOtp(["", "", "", "", "", ""]);
+              setError("");
+            }}
+            disabled={submitting}
+          >
+            Use a backup code instead
+          </button>
+        )}
+      </div>
     </div>
   );
 }
