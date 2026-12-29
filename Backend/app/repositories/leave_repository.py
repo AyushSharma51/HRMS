@@ -22,9 +22,19 @@ async def create_leave_request(
 
     try:
         db.add(leave)
+        await db.flush()
+
+        leave_id = leave.id
         await db.commit()
-        await db.refresh(leave)
-        return leave
+
+        result = await db.execute(
+            select(LeaveRequest)
+            .options(selectinload(LeaveRequest.employee))
+            .where(LeaveRequest.id == leave_id)
+        )
+
+        return result.scalar_one()
+
     except Exception:
         await db.rollback()
         raise
@@ -187,13 +197,22 @@ async def update_leave(
     leave: LeaveRequest,
     changes: dict,
 ) -> LeaveRequest:
+    leave_id = leave.id
+
     for field, value in changes.items():
         setattr(leave, field, value)
 
     try:
         await db.commit()
-        await db.refresh(leave)
-        return leave
+
+        result = await db.execute(
+            select(LeaveRequest)
+            .options(selectinload(LeaveRequest.employee))
+            .where(LeaveRequest.id == leave_id)
+        )
+
+        return result.scalar_one()
+
     except Exception:
         await db.rollback()
         raise
