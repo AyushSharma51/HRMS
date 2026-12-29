@@ -8,6 +8,7 @@
   flex-direction: column;
   gap: 22px;
   min-width: 0;
+  color: var(--text);
 }
 
 /* =========================================
@@ -27,24 +28,24 @@
   align-items: center;
   gap: 9px;
   margin-bottom: 8px;
-  color: #929bad;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .org-breadcrumb span {
-  color: #c1c8d3;
+  color: var(--muted);
 }
 
 .org-page-header h1 {
   margin: 0;
-  color: #172033;
+  color: var(--ink);
   font-size: 25px;
   font-weight: 700;
 }
 
 .org-page-header > div:first-child > p {
   margin: 7px 0 0;
-  color: #8993a4;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -53,16 +54,16 @@
   align-items: center;
   gap: 9px;
   padding: 11px 17px;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fff;
-  color: #34445e;
+  background: var(--surface);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
 }
 
 .org-total-badge svg {
-  color: #5876bd;
+  color: var(--action);
 }
 
 /* =========================================
@@ -178,17 +179,21 @@
   height: 46px;
   padding: 0 14px;
   box-sizing: border-box;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--field-line);
   border-radius: 9px;
-  background: #fff;
-  color: #9aa4b4;
+  background: var(--field);
+  color: var(--muted);
   overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .org-search:focus-within {
-  border-color: #8ba9dc;
-  box-shadow: 0 0 0 3px rgba(75, 119, 190, 0.1);
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(
+    in srgb,
+    var(--action) 12%,
+    transparent
+  );
 }
 
 .org-search > svg {
@@ -209,7 +214,7 @@
   box-shadow: none !important;
   border-radius: 0;
   background: transparent !important;
-  color: #26364d;
+  color: var(--text);
   font-size: 12px;
 }
 
@@ -221,8 +226,8 @@
 }
 
 .org-search input::placeholder {
-  color: #a0a9b7;
-  opacity: 1;
+  color: var(--muted);
+  opacity: 0.8;
 }
 
 .org-toolbar-actions {
@@ -234,10 +239,10 @@
 .org-toolbar-actions button {
   height: 36px;
   padding: 0 13px;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
-  color: #526078;
+  background: var(--surface);
+  color: var(--text);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -245,9 +250,9 @@
 }
 
 .org-toolbar-actions button:hover {
-  border-color: #9bb5dc;
-  background: #f4f8ff;
-  color: #315f9d;
+  border-color: var(--action);
+  background: var(--hover);
+  color: var(--action);
 }
 
 /* =========================================
@@ -257,10 +262,10 @@
 .org-chart-panel {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #e8edf3;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 3px 12px rgba(25, 45, 75, 0.035);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .org-chart-heading {
@@ -270,19 +275,20 @@
   gap: 15px;
   min-height: 75px;
   padding: 15px 19px;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .org-chart-heading h2 {
   margin: 0;
-  color: #263449;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 700;
 }
 
 .org-chart-heading p {
   margin: 6px 0 0;
-  color: #929baa;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -298,17 +304,17 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid #e6ebf2;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
-  color: #64748b;
+  background: var(--surface);
+  color: var(--text);
   cursor: pointer;
 }
 
 .org-zoom-controls button:hover:not(:disabled) {
-  border-color: #9bb5dc;
-  background: #f4f8ff;
-  color: #315f9d;
+  border-color: var(--action);
+  background: var(--hover);
+  color: var(--action);
 }
 
 .org-zoom-controls button:disabled {
@@ -318,7 +324,7 @@
 
 .org-zoom-controls span {
   min-width: 38px;
-  color: #7b8798;
+  color: var(--muted);
   font-size: 11px;
   text-align: center;
 }
@@ -332,9 +338,9 @@
   width: 100%;
   height: 590px;
   overflow: auto;
-  background-color: #fcfdff;
+  background-color: var(--bg);
   background-image: radial-gradient(
-    #e8edf5 0.8px,
+    color-mix(in srgb, var(--muted) 20%, transparent) 0.8px,
     transparent 0.8px
   );
   background-size: 18px 18px;
@@ -381,15 +387,15 @@
   width: 205px;
   min-height: 112px;
   padding: 13px;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--line);
   border-top: 3px solid var(--card-accent);
   border-radius: 10px;
   background: linear-gradient(
     180deg,
     var(--card-tint) 0%,
-    #ffffff 75%
+    var(--surface) 85%
   );
-  box-shadow: 0 3px 9px rgba(32, 51, 80, 0.045);
+  box-shadow: var(--shadow-card);
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease,
@@ -401,7 +407,7 @@
   border-color: var(--card-accent);
   box-shadow: 0 7px 18px color-mix(
     in srgb,
-    var(--card-accent) 15%,
+    var(--card-accent) 18%,
     transparent
   );
   transform: translateY(-2px);
@@ -459,7 +465,7 @@
   position: relative;
   border: 1px solid color-mix(
     in srgb,
-    var(--card-accent) 18%,
+    var(--card-accent) 25%,
     transparent
   );
   border-radius: 50%;
@@ -485,7 +491,7 @@
 .org-employee-info h3 {
   overflow: hidden;
   margin: 0;
-  color: #263449;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
@@ -496,7 +502,7 @@
 .org-employee-info p {
   overflow: hidden;
   margin: 4px 0 0;
-  color: #8994a5;
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -506,7 +512,7 @@
 .org-card-divider {
   height: 1px;
   margin: 12px 0 9px;
-  background: #edf0f4;
+  background: var(--line);
 }
 
 .org-card-bottom {
@@ -519,7 +525,7 @@
 
 .org-employee-code {
   overflow: hidden;
-  color: #8b96a8;
+  color: var(--muted);
   font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -551,17 +557,17 @@
   height: 25px;
   padding: 0;
   transform: translateX(-50%);
-  border: 1px solid #e3e9f2;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   color: var(--card-accent);
-  box-shadow: 0 2px 5px rgba(30, 50, 80, 0.08);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
 }
 
 .org-expand-button:hover {
   border-color: var(--card-accent);
-  background: var(--card-tint);
+  background: var(--hover);
 }
 
 /* =========================================
@@ -584,7 +590,7 @@
   top: 0;
   left: 50%;
   height: 19px;
-  border-left: 1px solid #cbd5e3;
+  border-left: 1px solid var(--line);
 }
 
 .org-children::after {
@@ -593,7 +599,7 @@
   top: 19px;
   left: 102px;
   right: 102px;
-  border-top: 1px solid #cbd5e3;
+  border-top: 1px solid var(--line);
 }
 
 .org-children > .org-node::before {
@@ -602,7 +608,7 @@
   top: -20px;
   left: 50%;
   height: 20px;
-  border-left: 1px solid #cbd5e3;
+  border-left: 1px solid var(--line);
 }
 
 /* =========================================
@@ -621,14 +627,14 @@
 
 .org-state h3 {
   margin: 16px 0 6px;
-  color: #263449;
+  color: var(--ink);
   font-size: 16px;
 }
 
 .org-state p {
   max-width: 420px;
   margin: 0;
-  color: #8994a5;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -636,8 +642,8 @@
 .org-loading-spinner {
   width: 35px;
   height: 35px;
-  border: 3px solid #e6edf7;
-  border-top-color: #5278bd;
+  border: 3px solid var(--line);
+  border-top-color: var(--action);
   border-radius: 50%;
   animation: org-spin 0.8s linear infinite;
 }
@@ -649,7 +655,7 @@
 }
 
 .org-error > svg {
-  color: #d97777;
+  color: var(--bad-ink);
 }
 
 .org-primary-button {
@@ -660,15 +666,15 @@
   padding: 10px 15px;
   border: none;
   border-radius: 7px;
-  background: #315f9d;
-  color: #fff;
+  background: var(--action);
+  color: var(--on-action);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .org-primary-button:hover {
-  background: #254d83;
+  background: var(--action-hover);
 }
 
 .org-empty {
@@ -682,19 +688,95 @@
 }
 
 .org-empty > svg {
-  color: #9aabc4;
+  color: var(--muted);
 }
 
 .org-empty h3 {
   margin: 14px 0 6px;
-  color: #34445e;
+  color: var(--ink);
   font-size: 15px;
 }
 
 .org-empty p {
   margin: 0;
-  color: #929baa;
+  color: var(--muted);
   font-size: 12px;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+:root[data-theme="dark"] .org-employee-card {
+  --card-tint: #1c2d46;
+
+  border-color: #354761;
+  background: linear-gradient(
+    180deg,
+    #233751 0%,
+    #19283e 100%
+  );
+}
+
+:root[data-theme="dark"] .org-tree > .org-node:nth-child(5n + 1) > .org-employee-card,
+:root[data-theme="dark"] .org-children > .org-node:nth-child(5n + 1) > .org-employee-card {
+  --card-accent: #8da9f0;
+  --card-tint: #233654;
+}
+
+:root[data-theme="dark"] .org-tree > .org-node:nth-child(5n + 2) > .org-employee-card,
+:root[data-theme="dark"] .org-children > .org-node:nth-child(5n + 2) > .org-employee-card {
+  --card-accent: #b19ae8;
+  --card-tint: #302b4b;
+}
+
+:root[data-theme="dark"] .org-tree > .org-node:nth-child(5n + 3) > .org-employee-card,
+:root[data-theme="dark"] .org-children > .org-node:nth-child(5n + 3) > .org-employee-card {
+  --card-accent: #72c7b5;
+  --card-tint: #203d3d;
+}
+
+:root[data-theme="dark"] .org-tree > .org-node:nth-child(5n + 4) > .org-employee-card,
+:root[data-theme="dark"] .org-children > .org-node:nth-child(5n + 4) > .org-employee-card {
+  --card-accent: #e8aa82;
+  --card-tint: #40332f;
+}
+
+:root[data-theme="dark"] .org-tree > .org-node:nth-child(5n + 5) > .org-employee-card,
+:root[data-theme="dark"] .org-children > .org-node:nth-child(5n + 5) > .org-employee-card {
+  --card-accent: #82bfdc;
+  --card-tint: #233b4b;
+}
+
+:root[data-theme="dark"] .org-employee-card {
+  border-color: #354761;
+}
+
+:root[data-theme="dark"] .org-card-divider {
+  background: #354761;
+}
+
+:root[data-theme="dark"] .org-employee-info h3 {
+  color: #edf4ff;
+}
+
+:root[data-theme="dark"] .org-employee-info p,
+:root[data-theme="dark"] .org-employee-code {
+  color: #b3c2d6;
+}
+
+:root[data-theme="dark"] .org-chart-scroll {
+  background-color: #101b2d;
+  background-image: radial-gradient(
+    rgba(170, 190, 220, 0.14) 0.8px,
+    transparent 0.8px
+  );
+}
+
+:root[data-theme="dark"] .org-children::before,
+:root[data-theme="dark"] .org-children::after,
+:root[data-theme="dark"] .org-children > .org-node::before {
+  border-color: #526780;
 }
 
 /* =========================================
