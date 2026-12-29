@@ -606,3 +606,23 @@
     grid-template-columns: 1fr;
   }
 }
+/* Refresh button loading animation */
+
+.admin-help-refresh:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.refresh-spinning {
+  animation: help-centre-spin 0.8s linear infinite;
+}
+
+@keyframes help-centre-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}

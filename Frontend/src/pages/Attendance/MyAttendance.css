@@ -1,4 +1,3 @@
-
 /* =========================================
    MY ATTENDANCE PAGE
 ========================================= */
@@ -7,12 +6,10 @@
   width: 100%;
   min-width: 0;
   padding-bottom: 30px;
-  color: #263653;
+  color: var(--text);
 }
 
-/* =========================================
-   PAGE HEADER ==
-========================================= */
+/* PAGE HEADER */
 
 .ma-page-header {
   display: flex;
@@ -24,14 +21,14 @@
 
 .ma-page-header h1 {
   margin: 0 0 5px;
-  color: #17366f;
+  color: var(--ink);
   font-size: 27px;
   font-weight: 700;
 }
 
 .ma-page-header p {
   margin: 0;
-  color: #758198;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -42,17 +39,18 @@
   gap: 8px;
   min-height: 40px;
   padding: 0 14px;
-  border: 1px solid #dce4ef;
+  border: 1px solid var(--field-line);
   border-radius: 9px;
-  background: #fff;
-  color: #50617c;
+  background: var(--surface);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .ma-refresh-btn:hover {
-  background: #f5f8fc;
+  background: var(--hover);
 }
 
 .ma-refresh-btn:disabled {
@@ -60,9 +58,7 @@
   cursor: not-allowed;
 }
 
-/* =========================================
-   ALERTS
-========================================= */
+/* ALERTS */
 
 .ma-alert {
   padding: 12px 15px;
@@ -72,28 +68,26 @@
 }
 
 .ma-alert-error {
-  color: #a12c35;
-  background: #fff0f0;
-  border: 1px solid #f5d4d6;
+  color: var(--bad-ink);
+  background: var(--bad-bg);
+  border: 1px solid var(--line);
 }
 
 .ma-alert-success {
-  color: #167344;
-  background: #eaf8ef;
-  border: 1px solid #ccebd7;
+  color: var(--ok-ink);
+  background: var(--ok-bg);
+  border: 1px solid var(--line);
 }
 
-/* =========================================
-   TODAY'S ATTENDANCE CARD
-========================================= */
+/* TODAY'S ATTENDANCE CARD */
 
 .ma-today-card {
   padding: 22px;
   margin-bottom: 18px;
-  background: #fff;
-  border: 1px solid #e1e8f2;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 1px 3px rgba(22, 45, 83, 0.025);
+  box-shadow: var(--shadow-card);
 }
 
 .ma-today-header {
@@ -107,7 +101,7 @@
 .ma-section-label {
   display: block;
   margin-bottom: 7px;
-  color: #758198;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -116,7 +110,7 @@
 
 .ma-today-header h2 {
   margin: 0;
-  color: #193b78;
+  color: var(--ink);
   font-size: 20px;
   font-weight: 700;
 }
@@ -132,31 +126,29 @@
 }
 
 .ma-status-complete {
-  color: #16834c;
-  background: #e5f7ed;
+  color: var(--ok-ink);
+  background: var(--ok-bg);
 }
 
 .ma-status-active {
-  color: #1768b5;
-  background: #e7f1ff;
+  color: var(--info-ink);
+  background: var(--info-bg);
 }
 
 .ma-status-pending {
-  color: #6d7789;
-  background: #f0f2f6;
+  color: var(--off-ink);
+  background: var(--off-bg);
 }
 
-/* =========================================
-   TODAY'S TIME DETAILS
-========================================= */
+/* TODAY'S TIME DETAILS */
 
 .ma-today-details {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   padding: 18px 0;
-  border-top: 1px solid #e5eaf2;
-  border-bottom: 1px solid #e5eaf2;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .ma-detail-item {
@@ -164,7 +156,7 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  color: #1768b5;
+  color: var(--action);
 }
 
 .ma-detail-item > div {
@@ -175,42 +167,38 @@
 }
 
 .ma-detail-item span {
-  color: #738096;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .ma-detail-item strong {
-  color: #202b3d;
+  color: var(--text);
   font-size: 15px;
   font-weight: 650;
 }
 
-/* =========================================
-   WORK MODE
-========================================= */
+/* WORK MODE */
 
 .ma-work-mode {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-top: 17px;
-  color: #66738a;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .ma-work-mode select {
   min-width: 140px;
   padding: 9px 12px;
-  border: 1px solid #dce4ef;
+  border: 1px solid var(--field-line);
   border-radius: 8px;
-  background: #fff;
-  color: #293b59;
+  background: var(--field);
+  color: var(--text);
   font: inherit;
 }
 
-/* =========================================
-   ACTION BUTTONS
-========================================= */
+/* ACTION BUTTONS */
 
 .ma-action-row {
   display: flex;
@@ -229,8 +217,8 @@
   padding: 0 17px;
   border: 0;
   border-radius: 9px;
-  background: #1768b5;
-  color: #fff;
+  background: #0565b3;
+  color: var(--on-action);
   font-size: 14px;
   font-weight: 650;
   cursor: pointer;
@@ -238,7 +226,7 @@
 }
 
 .ma-primary-btn:hover {
-  background: #105697;
+  background: var(--action-hover);
 }
 
 .ma-primary-btn:disabled {
@@ -248,6 +236,7 @@
 
 .ma-checkout-btn {
   background: #dc4545;
+  color: #fff;
 }
 
 .ma-checkout-btn:hover {
@@ -258,18 +247,16 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #16834c;
+  color: var(--ok-ink);
   font-size: 13px;
 }
 
 .ma-loading-text {
-  color: #758198;
+  color: var(--muted);
   font-size: 13px;
 }
 
-/* =========================================
-   SECTION HEADINGS
-========================================= */
+/* SECTION HEADINGS */
 
 .ma-section-header {
   display: flex;
@@ -281,26 +268,24 @@
 
 .ma-section-header h2 {
   margin: 0 0 5px;
-  color: #193b78;
+  color: var(--ink);
   font-size: 17px;
   font-weight: 700;
 }
 
 .ma-section-header p {
   margin: 0;
-  color: #758198;
+  color: var(--muted);
   font-size: 13px;
 }
 
-/* =========================================
-   ATTENDANCE HISTORY
-========================================= */
+/* ATTENDANCE HISTORY */
 
 .ma-history-section {
   overflow: hidden;
   margin-bottom: 20px;
-  background: #fff;
-  border: 1px solid #e1e8f2;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 14px;
 }
 
@@ -313,7 +298,8 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: #f1f4f9;
+  background: var(--field);
+  border: 1px solid var(--line);
   border-radius: 9px;
 }
 
@@ -322,16 +308,16 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #64728a;
+  color: var(--muted);
   font-size: 12px;
   cursor: pointer;
 }
 
 .ma-period-filter button.active {
-  background: #fff;
-  color: #1768b5;
+  background: var(--surface);
+  color: var(--action);
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(25, 50, 85, 0.12);
+  box-shadow: var(--shadow-card);
 }
 
 .ma-table-wrapper {
@@ -347,38 +333,36 @@
 }
 
 .ma-table thead {
-  background: #f0f3f9;
+  background: var(--head-cell);
 }
 
 .ma-table th {
   padding: 13px 20px;
-  color: #65728b;
+  color: var(--head-ink);
   font-size: 12px;
   font-weight: 650;
 }
 
 .ma-table td {
   padding: 16px 20px;
-  border-top: 1px solid #e5eaf2;
-  color: #354158;
+  border-top: 1px solid var(--row-line);
+  color: var(--text);
   font-size: 13px;
 }
 
 .ma-table-status {
   display: inline-block;
-  color: #536783;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .ma-empty {
   padding: 28px 20px !important;
-  color: #7b879b !important;
+  color: var(--muted) !important;
   text-align: center;
 }
 
-/* =========================================
-   MONTHLY SUMMARY
-========================================= */
+/* MONTHLY SUMMARY */
 
 .ma-summary-section {
   margin-bottom: 20px;
@@ -397,31 +381,29 @@
   gap: 9px;
   min-width: 0;
   padding: 18px;
-  background: #fff;
-  border: 1px solid #e1e8f2;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  color: #1768b5;
+  color: var(--action);
 }
 
 .ma-summary-card span {
-  color: #738096;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .ma-summary-card strong {
-  color: #193b78;
+  color: var(--ink);
   font-size: 20px;
   font-weight: 700;
 }
 
-/* =========================================
-   ATTENDANCE CORRECTION
-========================================= */
+/* ATTENDANCE CORRECTION */
 
 .ma-correction-section {
   padding: 22px;
-  background: #fff;
-  border: 1px solid #e1e8f2;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 14px;
 }
 
@@ -445,7 +427,7 @@
 }
 
 .ma-form-field label {
-  color: #596780;
+  color: var(--label);
   font-size: 13px;
   font-weight: 550;
 }
@@ -455,20 +437,25 @@
   width: 100%;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid #dce4ef;
+  border: 1px solid var(--field-line);
   border-radius: 8px;
-  background: #fff;
-  color: #293b59;
+  background: var(--field);
+  color: var(--text);
   font: inherit;
   font-size: 13px;
+}
+
+.ma-form-field input::placeholder,
+.ma-form-field textarea::placeholder {
+  color: var(--muted);
 }
 
 .ma-form-field input:focus,
 .ma-form-field textarea:focus,
 .ma-work-mode select:focus {
   outline: none;
-  border-color: #1768b5;
-  box-shadow: 0 0 0 3px rgba(23, 104, 181, 0.1);
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
 }
 
 .ma-form-field textarea {
@@ -476,9 +463,7 @@
   resize: vertical;
 }
 
-/* =========================================
-   CHECKOUT CONFIRMATION MODAL
-========================================= */
+/* CHECKOUT CONFIRMATION MODAL */
 
 .ma-confirm-backdrop {
   position: fixed;
@@ -488,31 +473,31 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--overlay);
 }
 
 .ma-confirm-dialog {
   width: 100%;
   max-width: 420px;
   padding: 26px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
-  color: #1f2937;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
   animation: ma-modal-appear 0.18s ease-out;
 }
 
 .ma-confirm-dialog h2 {
   margin: 0 0 12px;
-  color: #17366f;
+  color: var(--ink);
   font-size: 20px;
   font-weight: 700;
 }
 
 .ma-confirm-dialog p {
   margin: 0 0 24px;
-  color: #6b7280;
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -534,13 +519,13 @@
 }
 
 .ma-cancel-btn {
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #374151;
+  border: 1px solid var(--field-line);
+  background: var(--field);
+  color: var(--text);
 }
 
 .ma-cancel-btn:hover {
-  background: #f3f4f6;
+  background: var(--hover);
 }
 
 .ma-confirm-actions .ma-checkout-btn {
@@ -570,9 +555,7 @@
   }
 }
 
-/* =========================================
-   RESPONSIVE
-========================================= */
+/* RESPONSIVE */
 
 @media (max-width: 900px) {
   .ma-summary-grid {
