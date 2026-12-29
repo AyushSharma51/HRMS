@@ -43,12 +43,13 @@ const ADMIN_HR_NAV = [
       { to: "/users/create", label: "Create User" },
     ],
   },
-  {
+ {
     group: "Attendance",
     icon: Clock3,
     defaultTo: "/attendance/my-attendance",
     items: [
       { to: "/attendance/my-attendance", label: "My Attendance" },
+      { to: "/attendance/my-leave", label: "My Leave" },
       { to: "/attendance", label: "Daily Logs" },
       { to: "/attendance/leave-requests", label: "Leave Requests" },
     ],
@@ -79,7 +80,6 @@ const EMPLOYEE_NAV = [
   },
   { to: "/payslips", icon: Wallet, label: "My payroll" },
   { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
-  { to: "/notices", icon: Megaphone, label: "Notices" },
   { to: "/profile", icon: CircleUserRound, label: "My profile" },
 ];
 
