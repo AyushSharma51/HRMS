@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -20,6 +19,7 @@ import {
 } from "../../components/UI/UI";
 
 import "../../styles/module-pages.css";
+import "./Attendance.css";
 
 function getToday() {
   const today = new Date();
@@ -57,10 +57,7 @@ function formatName(employee) {
 function normalizeDashboard(response) {
   // Handle direct responses and common API response wrappers.
   return (
-    response?.data?.data ??
-    response?.data ??
-    response?.dashboard ??
-    response
+    response?.data?.data ?? response?.data ?? response?.dashboard ?? response
   );
 }
 
@@ -108,7 +105,7 @@ export default function Attendance() {
       setError(
         err?.response?.data?.detail ||
           err?.message ||
-          "Unable to load attendance data."
+          "Unable to load attendance data.",
       );
     } finally {
       setLoading(false);
@@ -154,6 +151,7 @@ export default function Attendance() {
             </span>
 
             <input
+              className="attendance-date-input"
               type="date"
               value={selectedDate}
               onChange={(event) => setSelectedDate(event.target.value)}
@@ -166,6 +164,7 @@ export default function Attendance() {
             </span>
 
             <input
+              className="attendance-search-input"
               type="search"
               placeholder="Search name or employee code..."
               value={search}
@@ -193,14 +192,14 @@ export default function Attendance() {
       <div className="metrics three">
         <Metric
           label="Total employees"
-          value={loading ? "..." : dashboard?.total_employees ?? 0}
+          value={loading ? "..." : (dashboard?.total_employees ?? 0)}
           note="Active employees"
           icon={Users}
         />
 
         <Metric
           label="Present"
-          value={loading ? "..." : dashboard?.present ?? 0}
+          value={loading ? "..." : (dashboard?.present ?? 0)}
           note="Employees present"
           icon={UserCheck}
           tone={1}
@@ -208,7 +207,7 @@ export default function Attendance() {
 
         <Metric
           label="Late arrivals"
-          value={loading ? "..." : dashboard?.late ?? 0}
+          value={loading ? "..." : (dashboard?.late ?? 0)}
           note="Late attendance records"
           icon={Clock3}
           tone={2}
@@ -216,14 +215,14 @@ export default function Attendance() {
 
         <Metric
           label="Absent"
-          value={loading ? "..." : dashboard?.absent ?? 0}
+          value={loading ? "..." : (dashboard?.absent ?? 0)}
           note="Employees marked absent"
           icon={CalendarDays}
         />
 
         <Metric
           label="On leave"
-          value={loading ? "..." : dashboard?.on_leave ?? 0}
+          value={loading ? "..." : (dashboard?.on_leave ?? 0)}
           note="Employees on approved leave"
           icon={CalendarCheck}
           tone={1}
@@ -231,7 +230,7 @@ export default function Attendance() {
 
         <Metric
           label="Not checked in"
-          value={loading ? "..." : dashboard?.not_checked_in ?? 0}
+          value={loading ? "..." : (dashboard?.not_checked_in ?? 0)}
           note="Employees without attendance"
           icon={Clock3}
           tone={2}

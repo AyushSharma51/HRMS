@@ -829,6 +829,16 @@ export default function AdminHelpCentre() {
                   {ticketDetails.messages?.length ? (
                     ticketDetails.messages.map((message) => (
                       <div className="ticket-message" key={message.id}>
+                        <div className="ticket-message-header">
+                          <strong>
+                            {message.sender?.employee_name ||
+                              message.sender?.email ||
+                              "Unknown sender"}
+                          </strong>
+
+                          <span>{message.sender?.role || "User"}</span>
+                        </div>
+
                         <p>{message.message}</p>
 
                         <small>
