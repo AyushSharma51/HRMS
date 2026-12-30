@@ -1,14 +1,12 @@
+
 # Payroll repository: database queries for payroll records.
 
-# Decimal is used for exact money values.
 from decimal import Decimal
 
-# Query tools, async session and eager loading.
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-# Employee and Payroll database models.
 from app.models.employee import Employee
 from app.models.payroll import Payroll
 
@@ -38,7 +36,6 @@ async def get_payroll_by_id(
         .join(Employee, Payroll.employee_id == Employee.id)
         .where(
             Payroll.id == payroll_id,
-            # Records of deleted employees are hidden.
             Employee.is_deleted.is_(False),
         )
     )
@@ -110,6 +107,8 @@ async def get_payroll_records(
     sort_columns = {
         "id": Payroll.id,
         "employee_id": Payroll.employee_id,
+        "salary_profile_id": Payroll.salary_profile_id,
+        "status": Payroll.status,
         "employee_name": Payroll.employee_name,
         "employee_code": Payroll.employee_code,
         "month": Payroll.month,
@@ -137,7 +136,6 @@ async def get_payroll_records(
     }
 
     # Validate sorting
-    # Only listed columns can be sorted, so user input never reaches the query directly.
     if sort_by not in sort_columns:
         raise ValueError(f"Invalid sort field: {sort_by}")
 
@@ -231,7 +229,6 @@ async def get_payroll_records(
         )
 
     # Employee name and code search
-    # Ignore a search made only of spaces.
     if search and search.strip():
         search_term = f"%{search.strip()}%"
 
@@ -252,8 +249,6 @@ async def get_payroll_records(
         query = query.where(
             Payroll.total_net_payable <= max_net_payable
         )
-
-
 
     # Count total matching records before pagination
     count_query = select(func.count()).select_from(
@@ -285,7 +280,6 @@ async def get_payroll_records(
     return records, total
 
 
-# Newest period first.
 async def get_employee_payroll(
     db: AsyncSession,
     employee_id: int,
