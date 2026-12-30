@@ -1,6 +1,7 @@
+
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,6 +12,7 @@ Money = Annotated[
 ]
 
 
+PayrollStatus = Literal["draft", "approved", "paid"]
 
 
 class PayrollCreate(BaseModel):
@@ -23,24 +25,8 @@ class PayrollCreate(BaseModel):
     paid_days: int = Field(ge=0)
     lop_days: int = Field(default=0, ge=0)
 
-    # Earnings
-    basic: Money
-    house_rent_allowance: Money
-    special_allowance: Money
-
-    # Employee deductions
-    income_tax: Money = Decimal("0.00")
-    provident_fund: Money = Decimal("0.00")
-    employee_esi: Money = Decimal("0.00")
-    professional_tax: Money = Decimal("0.00")
-    other_deductions: Money = Decimal("0.00")
-
     # Reimbursements
     reimbursements: Money = Decimal("0.00")
-
-    # Employer contributions
-    employer_pf: Money = Decimal("0.00")
-    employer_esi: Money = Decimal("0.00")
 
 
 class PayrollUpdate(BaseModel):
@@ -73,6 +59,8 @@ class PayrollResponse(BaseModel):
 
     id: int
     employee_id: int
+    salary_profile_id: int | None
+    status: PayrollStatus
 
     # Company snapshot
     company_name: str
@@ -129,27 +117,33 @@ class EmployeePayrollResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    status: PayrollStatus
 
+    # Employee details
     employee_name: str
     employee_code: str
     designation: str
     grade_level: str
     location: str
 
+    # Company details
     company_name: str
     company_address: str
 
+    # Pay period
     month: int
     year: int
     pay_date: date
     paid_days: int
     lop_days: int
 
+    # Earnings
     basic: Decimal
     house_rent_allowance: Decimal
     special_allowance: Decimal
     gross_earnings: Decimal
 
+    # Employee deductions
     income_tax: Decimal
     provident_fund: Decimal
     employee_esi: Decimal
@@ -157,14 +151,15 @@ class EmployeePayrollResponse(BaseModel):
     other_deductions: Decimal
     total_deductions: Decimal
 
+    # Net salary
     total_net_pay: Decimal
     reimbursements: Decimal
     total_net_payable: Decimal
     amount_in_words: str
 
+    # Employer contributions
     employer_pf: Decimal
     employer_esi: Decimal
-
 
 
 class PayrollListResponse(BaseModel):
