@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -56,9 +57,11 @@ function formatName(employee) {
 }
 
 function normalizeDashboard(response) {
-  // Handle direct responses and common API response wrappers.
   return (
-    response?.data?.data ?? response?.data ?? response?.dashboard ?? response
+    response?.data?.data ??
+    response?.data ??
+    response?.dashboard ??
+    response
   );
 }
 
@@ -67,7 +70,6 @@ export default function Attendance() {
 
   const [selectedDate, setSelectedDate] = useState(getToday());
   const [search, setSearch] = useState("");
-
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   useEffect(() => {
@@ -81,17 +83,26 @@ export default function Attendance() {
   const dashboardQuery = useQuery({
     queryKey: ["attendance", "dashboard", selectedDate],
     queryFn: async () =>
-      normalizeDashboard(await attendanceApi.getDashboard(selectedDate)),
+      normalizeDashboard(
+        await attendanceApi.getDashboard(selectedDate)
+      ),
     staleTime: 60 * 1000,
   });
 
   const recordsQuery = useQuery({
-    queryKey: ["attendance", "records", selectedDate, debouncedSearch],
+    queryKey: [
+      "attendance",
+      "records",
+      selectedDate,
+      debouncedSearch,
+    ],
     queryFn: async () => {
       const response = await attendanceApi.getRecords({
         from_date: selectedDate,
         to_date: selectedDate,
-        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(debouncedSearch
+          ? { search: debouncedSearch }
+          : {}),
         sort_by: "work_date",
         sort_order: "desc",
         offset: 0,
@@ -105,12 +116,19 @@ export default function Attendance() {
 
   const dashboard = dashboardQuery.data ?? null;
   const records = recordsQuery.data ?? [];
-  const loading = dashboardQuery.isLoading || recordsQuery.isLoading;
-  const refreshing = dashboardQuery.isFetching || recordsQuery.isFetching;
+
+  const loading =
+    dashboardQuery.isLoading || recordsQuery.isLoading;
+
+  const refreshing =
+    dashboardQuery.isFetching || recordsQuery.isFetching;
+
   const error = dashboardQuery.error || recordsQuery.error;
 
-  const fetchAttendance = () =>
-    Promise.all([dashboardQuery.refetch(), recordsQuery.refetch()]);
+  const fetchAttendance = () => {
+    dashboardQuery.refetch();
+    recordsQuery.refetch();
+  };
 
   const onHome = () => navigate("/");
 
@@ -136,11 +154,17 @@ export default function Attendance() {
             onClick={fetchAttendance}
             disabled={refreshing}
           >
-            Refresh
+            {refreshing ? "Refreshing..." : "Refresh"}
           </button>
         </div>
 
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
           <label>
             <span style={{ display: "block", marginBottom: 6 }}>
               Select date
@@ -150,7 +174,9 @@ export default function Attendance() {
               className="attendance-date-input"
               type="date"
               value={selectedDate}
-              onChange={(event) => setSelectedDate(event.target.value)}
+              onChange={(event) =>
+                setSelectedDate(event.target.value)
+              }
             />
           </label>
 
@@ -164,7 +190,9 @@ export default function Attendance() {
               type="search"
               placeholder="Search name or employee code..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
               style={{ width: "100%" }}
             />
           </label>
@@ -172,9 +200,14 @@ export default function Attendance() {
       </section>
 
       {error && (
-        <div className="card" style={{ padding: 16, marginBottom: 20 }}>
+        <div
+          className="card"
+          style={{ padding: 16, marginBottom: 20 }}
+        >
           <p style={{ color: "#dc2626", margin: 0 }}>
-            {error.message || "Unable to load attendance data."}
+            {error?.response?.data?.detail ||
+              error?.message ||
+              "Unable to load attendance data."}
           </p>
 
           <button
@@ -190,14 +223,14 @@ export default function Attendance() {
       <div className="metrics three">
         <Metric
           label="Total employees"
-          value={loading ? "..." : (dashboard?.total_employees ?? 0)}
+          value={loading ? "..." : dashboard?.total_employees ?? 0}
           note="Active employees"
           icon={Users}
         />
 
         <Metric
           label="Present"
-          value={loading ? "..." : (dashboard?.present ?? 0)}
+          value={loading ? "..." : dashboard?.present ?? 0}
           note="Employees present"
           icon={UserCheck}
           tone={1}
@@ -205,7 +238,7 @@ export default function Attendance() {
 
         <Metric
           label="Late arrivals"
-          value={loading ? "..." : (dashboard?.late ?? 0)}
+          value={loading ? "..." : dashboard?.late ?? 0}
           note="Late attendance records"
           icon={Clock3}
           tone={2}
@@ -213,14 +246,14 @@ export default function Attendance() {
 
         <Metric
           label="Absent"
-          value={loading ? "..." : (dashboard?.absent ?? 0)}
+          value={loading ? "..." : dashboard?.absent ?? 0}
           note="Employees marked absent"
           icon={CalendarDays}
         />
 
         <Metric
           label="On leave"
-          value={loading ? "..." : (dashboard?.on_leave ?? 0)}
+          value={loading ? "..." : dashboard?.on_leave ?? 0}
           note="Employees on approved leave"
           icon={CalendarCheck}
           tone={1}
@@ -228,7 +261,9 @@ export default function Attendance() {
 
         <Metric
           label="Not checked in"
-          value={loading ? "..." : (dashboard?.not_checked_in ?? 0)}
+          value={
+            loading ? "..." : dashboard?.not_checked_in ?? 0
+          }
           note="Employees without attendance"
           icon={Clock3}
           tone={2}
@@ -283,10 +318,16 @@ export default function Attendance() {
                         />
                       </td>
 
-                      <td>{employee?.employee_code || "--"}</td>
+                      <td>
+                        {employee?.employee_code || "--"}
+                      </td>
+
                       <td>{record.work_date || "--"}</td>
+
                       <td>{formatTime(record.check_in_at)}</td>
+
                       <td>{formatTime(record.check_out_at)}</td>
+
                       <td>{formatHours(record.total_hours)}</td>
 
                       <td>
@@ -296,7 +337,9 @@ export default function Attendance() {
                       </td>
 
                       <td>
-                        <Pill>{record.status || "Unknown"}</Pill>
+                        <Pill>
+                          {record.status || "Unknown"}
+                        </Pill>
                       </td>
                     </tr>
                   );

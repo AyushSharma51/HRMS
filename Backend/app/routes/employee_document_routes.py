@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -113,7 +113,23 @@ async def list_document_employees(
 async def generate_employee_document(
     employee_id: int,
     document_type: str,
-    body: dict[str, Any],
+    body: dict[str, Any] = Body(
+        ...,
+        example={
+            "employee_name": "",
+            "employee_code": "",
+            "designation": "",
+            "department": "Engineering",
+            "company_name": "",
+            "ref_no": "SSS/HR/297",
+            "letter_date": "30-12-2026",
+            "last_working_day": "15-12-2026",
+            "amount_in_words": "Two Lakh Twelve Thousand Rupees Only",
+            "net_amount": "2,12,000",
+            "payment_mode": "NEFT / IMPS / RTGS",
+            "payment_timeline": "Within working 45 Days",
+        },
+    ),
     download: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles(Role.ADMIN, Role.HR)),
