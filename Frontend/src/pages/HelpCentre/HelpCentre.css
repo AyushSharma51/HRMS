@@ -541,6 +541,29 @@
   line-height: 1.6;
   white-space: pre-wrap;
 }
+.ticket-message-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.ticket-message-header strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ticket-message-header span {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--info-bg);
+  color: var(--info-ink);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
 
 .ticket-message small {
   color: var(--muted);
