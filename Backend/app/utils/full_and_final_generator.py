@@ -42,7 +42,7 @@ def _insert_text(
     )
 
 
-def _redact_rect(page: fitz.Page, rect: fitz.Rect, padding: float = 1.0) -> None:
+def _redact_rect(page: fitz.Page, rect: fitz.Rect, padding: float = 0.8) -> None:
     area = fitz.Rect(rect.x0 - padding, rect.y0 - padding, rect.x1 + padding, rect.y1 + padding)
     page.add_redact_annot(area, fill=False)
 
@@ -70,7 +70,12 @@ def _collect_replacements(page: fitz.Page, replacements: list[dict]) -> None:
         if not rects:
             continue
 
-        if not item.get("all", True):
+        if item.get("merge_rects", False) and rects:
+            merged = fitz.Rect(rects[0])
+            for r in rects[1:]:
+                merged |= r
+            rects = [merged]
+        elif not item.get("all", True):
             rects = rects[:1]
 
         for idx, rect in enumerate(rects):
@@ -78,10 +83,13 @@ def _collect_replacements(page: fitz.Page, replacements: list[dict]) -> None:
                 _redact_rect(page, rect)
             if item.get("insert_once", False) and idx > 0:
                 continue
+
+            # Use baseline close to original text baseline.
+            baseline = rect.y0 + (rect.height * 0.78)
             item.setdefault("_hits", []).append(
                 {
                     "x": item["insert_x"] if item.get("insert_x") is not None else rect.x0 + item.get("x_offset", 0.0),
-                    "baseline": item["insert_baseline"] if item.get("insert_baseline") is not None else rect.y1 - item.get("y_offset", 1.0),
+                    "baseline": item["insert_baseline"] if item.get("insert_baseline") is not None else baseline,
                     "value": str(value),
                     "bold": item.get("bold", False),
                     "fontsize": item.get("fontsize", FONT_SIZE),
@@ -123,11 +131,16 @@ def generate_full_and_final_pdf(
     if not TEMPLATE_PATH.is_file():
         raise FileNotFoundError(f"Document template not found: {TEMPLATE_PATH}")
 
-    # Company name is fixed for this template.
+    # Company names used in this template.
     company_name = "Sofsure"
+    company_legal_name = "Sofsure Solutions Pvt. Ltd."
 
-    net_amount_clean = str(net_amount).strip()
-    net_amount_with_rupee = net_amount_clean if net_amount_clean.startswith("₹") else f"₹{net_amount_clean}"
+    net_amount_clean = str(net_amount).strip().replace("₹", "").strip()
+    net_amount_display = f"Rs. {net_amount_clean}"
+
+    last_working_day_display = str(last_working_day).strip()
+    if last_working_day_display and not last_working_day_display.endswith("."):
+        last_working_day_display = f"{last_working_day_display}."
 
     doc = fitz.open(TEMPLATE_PATH)
     try:
@@ -138,9 +151,9 @@ def generate_full_and_final_pdf(
             {"needle": "Date- 29.12.2026", "value": f"Date- {letter_date}", "bold": False, "fontsize": 10.0, "max_width": 180, "all": False},
 
             # Employee details (replace label line with label + value)
-            {"needle": "Employee ID:", "value": f"Employee ID: {employee_code}", "bold": False, "fontsize": 10.0, "max_width": 280, "all": False},
-            {"needle": "Designation:", "value": f"Designation: {designation}", "bold": False, "fontsize": 10.0, "max_width": 280, "all": False},
-            {"needle": "Department:", "value": f"Department: {department}", "bold": False, "fontsize": 10.0, "max_width": 280, "all": False},
+            {"needle": "Employee ID:", "value": f"Employee ID: {employee_code}", "bold": False, "fontsize": 10.0, "max_width": 300, "all": False},
+            {"needle": "Designation:", "value": f"Designation: {designation}", "bold": False, "fontsize": 10.0, "max_width": 300, "all": False},
+            {"needle": "Department:", "value": f"Department: {department}", "bold": False, "fontsize": 10.0, "max_width": 300, "all": False},
 
             # Name placeholders
             {"needle": "Dear Mr./Ms.", "value": f"Dear {employee_name}", "bold": False, "fontsize": 10.0, "max_width": 320, "all": False},
@@ -152,7 +165,7 @@ def generate_full_and_final_pdf(
              "bold": False, "fontsize": 10.0, "max_width": 500, "all": False},
 
             # Last working day
-            {"needle": "(Date)", "value": last_working_day, "bold": False, "fontsize": 10.0, "max_width": 120, "all": False},
+            {"needle": "(Date).", "value": last_working_day_display, "bold": False, "fontsize": 10.0, "max_width": 160, "all": False},
 
             # Settlement details
             {"needle": "(Amount In Word)", "value": amount_in_words, "bold": False, "fontsize": 10.0, "max_width": 360, "all": False},
@@ -160,7 +173,7 @@ def generate_full_and_final_pdf(
             {"needle": "Within working 45 Days", "value": payment_timeline, "bold": False, "fontsize": 10.0, "max_width": 260, "all": False},
 
             # Net amount (template splits ₹ and Amount into separate rects)
-            {"needle": "₹Amount", "value": net_amount_with_rupee, "bold": False, "fontsize": 10.0, "max_width": 160, "all": True, "insert_once": True},
+            {"needle": "₹Amount", "value": net_amount_display, "bold": False, "fontsize": 10.0, "max_width": 180, "all": True, "insert_once": True},
         ]
 
         _collect_replacements(page1, page1_replacements)
@@ -173,9 +186,14 @@ def generate_full_and_final_pdf(
                  "value": f"We appreciate your association with {company_name} and thank you for your contributions during your",
                  "bold": False, "fontsize": 10.0, "max_width": 500, "all": False},
                 {"needle": "For (Company Name)",
-                 "value": f"For {company_name}",
-                 "bold": False, "fontsize": 10.0, "max_width": 260, "all": False},
-                {"needle": "Mr./Ms.(Name)", "value": employee_name, "bold": False, "fontsize": 10.0, "max_width": 260, "all": True},
+                 "value": f"For {company_legal_name}",
+                 "bold": False, "fontsize": 10.0, "max_width": 320, "all": False},
+
+                # Acknowledgement line (replace full line to keep spacing natural for any name length)
+                {"needle": "I, Mr./Ms.(Name), acknowledge receipt of this Full and Final Settlement Letter and confirm receipt of",
+                 "value": f"I, {employee_name}, acknowledge receipt of this Full and Final Settlement Letter and confirm receipt of",
+                 "bold": False, "fontsize": 10.0, "max_width": 500, "all": False, "merge_rects": True},
+
                 # Page 2 keeps the ₹ glyph; replace only the amount token.
                 {"needle": "(amount)", "value": net_amount_clean, "bold": False, "fontsize": 10.0, "max_width": 160, "all": True},
                 {"needle": "Employee Name:", "value": f"Employee Name: {employee_name}", "bold": False, "fontsize": 10.0, "max_width": 320, "all": False},
