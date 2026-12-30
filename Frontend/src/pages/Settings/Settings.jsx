@@ -6,10 +6,7 @@ import {
 } from "react-router-dom";
 
 import { useAuth } from "../../components/auth/AuthContext";
-import {
-  Pencil,
-  LogOut,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 
 import { PageHead } from "../../components/UI/UI";
 import { ICON } from "../../utils/icons";
@@ -111,6 +108,19 @@ export default function Settings() {
             onClick={() => setActiveTab("account")}
           >
             Account
+          </button>
+
+          <button
+            type="button"
+            className={`settings-nav-item ${
+              activeTab === "app-updates" ? "active" : ""
+            }`}
+            aria-current={
+              activeTab === "app-updates" ? "page" : undefined
+            }
+            onClick={() => setActiveTab("app-updates")}
+          >
+            App Updates
           </button>
 
         </aside>
@@ -233,16 +243,6 @@ export default function Settings() {
               </div>
 
               <div className="account-actions">
-
-                <button
-                  type="button"
-                  className="btn settings-edit-btn"
-                  onClick={() => navigate("/profile")}
-                >
-                  <Pencil {...ICON} size={16} />
-                  Edit profile
-                </button>
-
                 <button
                   type="button"
                   className="settings-logout"
@@ -252,6 +252,53 @@ export default function Settings() {
                   Log out
                 </button>
 
+              </div>
+
+            </section>
+          )}
+                    {/* APP UPDATES SECTION */}
+          {activeTab === "app-updates" && (
+            <section className="card settings-card">
+
+              <h2>App Updates</h2>
+
+              <div className="app-update-header">
+                <div>
+                  <h3>Android Application</h3>
+                  <p>
+                    Manage updates for the HRMS Android application.
+                  </p>
+                </div>
+
+                <span className="app-update-status">
+                  Coming Soon
+                </span>
+              </div>
+
+              <div className="app-update-option">
+                <div>
+                  <strong>Current version</strong>
+                  <p>Not yet available</p>
+                </div>
+              </div>
+
+              <div className="app-update-option">
+                <div>
+                  <strong>Latest version</strong>
+                  <p>Will be displayed when the Android app is released.</p>
+                </div>
+              </div>
+
+              <div className="app-update-option">
+                <div>
+                  <strong>Update status</strong>
+                  <p>Android application updates are not yet available.</p>
+                </div>
+              </div>
+
+              <div className="app-update-note">
+                Stay tuned! Android app updates, new features
+                and release information will appear here.
               </div>
 
             </section>
