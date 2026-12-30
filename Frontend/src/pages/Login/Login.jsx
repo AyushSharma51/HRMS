@@ -1,4 +1,5 @@
-
+import sofsureBlackLogo from "../../assets/images/sofsure-black-logo.PNG";
+import sofsureWhiteLogo from "../../assets/images/sofsure-white-logo.PNG";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 
@@ -16,7 +17,7 @@ const LINES = Array.from(
   (_, i) =>
     `M-50 ${340 + i * 7} C185 ${690 + i * 4} 290 ${
       100 + i * 15
-    } 700 ${340 + i * 2}`
+    } 700 ${340 + i * 2}`,
 );
 
 export default function Login() {
@@ -57,9 +58,20 @@ export default function Login() {
     <main className="entry auth-page">
       <div className="entry-panel">
         <div className="welcome-art">
-          <strong>Sofsure</strong>
+          <div className="login-brand">
+            <img
+              className="login-logo-light"
+              src={sofsureBlackLogo}
+              alt="Sofsure"
+            />
+            <img
+              className="login-logo-dark"
+              src={sofsureWhiteLogo}
+              alt="Sofsure"
+            />
+          </div>
 
-          <div>
+          <div className="welcome-copy">
             <small>PEOPLE WORKSPACE</small>
             <h2>
               Your workday
@@ -81,9 +93,7 @@ export default function Login() {
 
         <section className="signin">
           {screen === "login" && (
-            <LoginForm
-              onForgotPassword={() => setScreen("forgot-password")}
-            />
+            <LoginForm onForgotPassword={() => setScreen("forgot-password")} />
           )}
 
           {screen === "forgot-password" && (
@@ -117,9 +127,7 @@ export default function Login() {
             />
           )}
 
-          <p className="entry-note">
-            Secure access for authorized personnel
-          </p>
+          <p className="entry-note">Secure access for authorized personnel</p>
         </section>
       </div>
     </main>

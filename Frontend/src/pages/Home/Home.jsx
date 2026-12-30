@@ -1,3 +1,4 @@
+
 import {
   ArrowRight,
   CalendarDays,
@@ -61,6 +62,33 @@ function getToday() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+// Format a date as YYYY-MM-DD using the local timezone.
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+// Get the current week (Monday to Sunday).
+// Keep this logic consistent with AuthContext.jsx.
+function getCurrentWeekRange() {
+  const today = new Date();
+  const start = new Date(today);
+  const end = new Date(today);
+
+  const day = (today.getDay() + 6) % 7;
+
+  start.setDate(today.getDate() - day);
+  end.setDate(start.getDate() + 6);
+
+  return {
+    from: localDateString(start),
+    to: localDateString(end),
+  };
+}
+
 function getCurrentYear() {
   return Number(getToday().slice(0, 4));
 }
@@ -83,6 +111,8 @@ function normalizeDashboard(response) {
 function normalizeRecords(response) {
   if (Array.isArray(response)) return response;
   if (Array.isArray(response?.items)) return response.items;
+  if (Array.isArray(response?.payslips)) return response.payslips;
+  if (Array.isArray(response?.employees)) return response.employees;
   if (Array.isArray(response?.data)) return response.data;
   if (Array.isArray(response?.data?.items)) return response.data.items;
   if (Array.isArray(response?.data?.data)) return response.data.data;
@@ -196,6 +226,9 @@ export default function Home() {
   const year = getCurrentYear();
   const month = getCurrentMonth();
 
+  // Same weekly range used by AuthContext.jsx.
+  const { from: weekFrom, to: weekTo } = getCurrentWeekRange();
+
   const firstName = activeUser?.fullName?.split(" ")[0] || "there";
 
   // ==========================================
@@ -215,17 +248,18 @@ export default function Home() {
 
   // ==========================================
   // EMPLOYEE ATTENDANCE
+  // Reuses the same query key and date range
+  // prefetched by AuthContext.jsx.
   // ==========================================
 
   const employeeAttendanceQuery = useQuery({
-    queryKey: ["attendance", "dashboard-today", employeeId, today],
+    queryKey: ["attendance", "history", employeeId, weekFrom, weekTo],
     queryFn: async () => {
-      const response = await attendanceApi.getMyRecords(today, today);
+      const response = await attendanceApi.getMyRecords(weekFrom, weekTo);
       return normalizeRecords(response);
     },
     enabled: isEmployee && Boolean(employeeId),
-    staleTime: 30 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
   const employeeSummaryQuery = useQuery({
@@ -255,7 +289,6 @@ export default function Home() {
 
   // ==========================================
   // ADMIN / HR LEAVE REQUESTS
-  // Reuse the existing LeaveRequests query key.
   // ==========================================
 
   const leaveRequestsQuery = useQuery({
@@ -295,7 +328,10 @@ export default function Home() {
 
   const employeePayrollQuery = useQuery({
     queryKey: ["payroll", "employee", employeeId],
-    queryFn: () => payrollApi.getEmployeePayroll(employeeId),
+    queryFn: async () => {
+      const response = await payrollApi.getEmployeePayroll(employeeId);
+      return normalizeRecords(response);
+    },
     enabled: isEmployee && Boolean(employeeId),
     staleTime: 2 * 60 * 1000,
   });
@@ -343,7 +379,7 @@ export default function Home() {
   const latestNotice =
     notices.find((notice) => notice.is_pinned) ?? notices[0] ?? null;
 
-  const employeePayrollRecords = normalizeRecords(employeePayrollQuery.data);
+  const employeePayrollRecords = employeePayrollQuery.data ?? [];
 
   const latestPayroll = [...employeePayrollRecords].sort(
     (a, b) =>
