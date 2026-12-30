@@ -2,7 +2,14 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field, model_validator   
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    model_validator,
+)
 
 
 class AttendanceCreate(BaseModel):
@@ -16,7 +23,11 @@ class AttendanceCreate(BaseModel):
 
     @model_validator(mode="after")
     def check_time_order(self):
-        if self.check_in_at and self.check_out_at and self.check_out_at < self.check_in_at:
+        if (
+            self.check_in_at
+            and self.check_out_at
+            and self.check_out_at < self.check_in_at
+        ):
             raise ValueError("check_out_at must be after check_in_at")
         return self
 
@@ -64,6 +75,7 @@ class AttendanceResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class CorrectionCreate(BaseModel):
     work_date: date
     requested_check_in_at: AwareDatetime | None = None
@@ -72,8 +84,13 @@ class CorrectionCreate(BaseModel):
 
     @model_validator(mode="after")
     def require_one_time(self):
-        if self.requested_check_in_at is None and self.requested_check_out_at is None:
-            raise ValueError("request at least one of check-in or check-out time")
+        if (
+            self.requested_check_in_at is None
+            and self.requested_check_out_at is None
+        ):
+            raise ValueError(
+                "request at least one of check-in or check-out time"
+            )
         return self
 
 
@@ -97,6 +114,9 @@ class CorrectionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    # Employee details for HR/Admin correction review.
+    employee: EmployeeBrief | None = None
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -119,6 +139,7 @@ class AttendanceDashboard(BaseModel):
     on_leave: int = 0
     not_checked_in: int = 0
     average_minutes: float = 0
+
 
 class AttendanceList(BaseModel):
     items: list[AttendanceResponse]

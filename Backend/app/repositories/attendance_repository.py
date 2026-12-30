@@ -1,3 +1,4 @@
+
 # Attendance repository: database queries for attendance records and corrections.
 
 # Date type used in filters.
@@ -35,7 +36,6 @@ async def create_record(
             raise
 
 
-
 # Returns a record with its employee, or None.
 async def get_record_by_id(
     db: AsyncSession,
@@ -63,6 +63,7 @@ async def get_record_for_day(
     )
     return result.scalar_one_or_none()
 
+
 # Adds the given filters to a query that is joined with Employee.
 def _apply_record_filters(
     statement,
@@ -79,16 +80,22 @@ def _apply_record_filters(
 
     # Always hide records of deleted employees.
     statement = statement.where(Employee.is_deleted.is_(False))
+
     if employee_id is not None:
         statement = statement.where(AttendanceRecord.employee_id == employee_id)
+
     if from_date is not None:
         statement = statement.where(AttendanceRecord.work_date >= from_date)
+
     if to_date is not None:
         statement = statement.where(AttendanceRecord.work_date <= to_date)
+
     if status is not None:
         statement = statement.where(AttendanceRecord.status == status)
+
     if work_mode is not None:
         statement = statement.where(AttendanceRecord.work_mode == work_mode)
+
     # Search matches first name, last name or employee code.
     if search:
         term = f"%{search.strip()}%"
@@ -99,7 +106,9 @@ def _apply_record_filters(
                 Employee.employee_code.ilike(term),
             )
         )
+
     return statement
+
 
 # Allowed sort options; anything else falls back to work_date.
 SORTABLE_COLUMNS = {
@@ -120,7 +129,11 @@ SORTABLE_COLUMNS = {
 def _apply_record_sort(statement, sort_by: str, sort_order: str):
     column = SORTABLE_COLUMNS.get(sort_by, AttendanceRecord.work_date)
     order = column.asc() if sort_order == "asc" else column.desc()
-    tiebreaker = AttendanceRecord.id.asc() if sort_order == "asc" else AttendanceRecord.id.desc()
+    tiebreaker = (
+        AttendanceRecord.id.asc()
+        if sort_order == "asc"
+        else AttendanceRecord.id.desc()
+    )
     return statement.order_by(order, tiebreaker)
 
 
@@ -157,6 +170,7 @@ async def list_records(
         .offset(offset)
         .limit(limit)
     )
+
     return list(result.scalars().all())
 
 
@@ -186,6 +200,7 @@ async def count_records(
     result = await db.execute(statement)
     return result.scalar_one()
 
+
 # Totals per status for one employee; to_date is excluded.
 async def monthly_summary(
     db: AsyncSession,
@@ -207,6 +222,7 @@ async def monthly_summary(
         )
         .group_by(AttendanceRecord.status)
     )
+
     return list(result.all())
 
 
@@ -226,6 +242,7 @@ async def status_counts(
         )
         .group_by(AttendanceRecord.status)
     )
+
     return dict(result.all())
 
 
@@ -244,6 +261,7 @@ async def average_minutes(
             AttendanceRecord.work_date == day,
         )
     )
+
     return float(result.scalar_one())
 
 
@@ -271,8 +289,7 @@ async def update_record(
             raise
 
 
-
-# Inserts a new correction request.
+# Inserts a new correction request and loads its employee.
 async def create_correction(
     db: AsyncSession,
     correction_data: dict,
@@ -282,21 +299,31 @@ async def create_correction(
     try:
         db.add(correction)
         await db.commit()
-        await db.refresh(correction)
-        return correction
+
+        result = await db.execute(
+            select(AttendanceCorrection)
+            .options(selectinload(AttendanceCorrection.employee))
+            .where(AttendanceCorrection.id == correction.id)
+        )
+
+        return result.scalar_one()
+
     except Exception:
         await db.rollback()
         raise
 
 
-# Returns a correction by ID, or None.
+# Returns a correction with its employee, or None.
 async def get_correction_by_id(
     db: AsyncSession,
     correction_id: int,
 ) -> AttendanceCorrection | None:
     result = await db.execute(
-        select(AttendanceCorrection).where(AttendanceCorrection.id == correction_id)
+        select(AttendanceCorrection)
+        .options(selectinload(AttendanceCorrection.employee))
+        .where(AttendanceCorrection.id == correction_id)
     )
+
     return result.scalar_one_or_none()
 
 
@@ -313,10 +340,11 @@ async def get_pending_correction_for_day(
             AttendanceCorrection.status == "pending",
         )
     )
+
     return result.scalar_one_or_none()
 
 
-# Returns correction requests, newest first.
+# Returns correction requests with employee details, newest first.
 async def list_corrections(
     db: AsyncSession,
     company_id: int | None = None,
@@ -325,26 +353,37 @@ async def list_corrections(
     offset: int = 0,
     limit: int = 50,
 ) -> list[AttendanceCorrection]:
-    statement = select(AttendanceCorrection)
+    statement = (
+        select(AttendanceCorrection)
+        .options(selectinload(AttendanceCorrection.employee))
+    )
 
     if company_id is not None:
         statement = statement.join(
-            Employee, AttendanceCorrection.employee_id == Employee.id
+            Employee,
+            AttendanceCorrection.employee_id == Employee.id,
         ).where(
             Employee.company_id == company_id,
             Employee.is_deleted.is_(False),
         )
-    if status is not None:
-        statement = statement.where(AttendanceCorrection.status == status)
-    if employee_id is not None:
-        statement = statement.where(AttendanceCorrection.employee_id == employee_id)
 
+    if status is not None:
+        statement = statement.where(
+            AttendanceCorrection.status == status
+        )
+
+    if employee_id is not None:
+        statement = statement.where(
+            AttendanceCorrection.employee_id == employee_id
+        )
 
     result = await db.execute(
-        statement.order_by(AttendanceCorrection.created_at.desc())
+        statement
+        .order_by(AttendanceCorrection.created_at.desc())
         .offset(offset)
         .limit(limit)
     )
+
     return list(result.scalars().all())
 
 
@@ -359,8 +398,15 @@ async def update_correction(
 
     try:
         await db.commit()
-        await db.refresh(correction)
-        return correction
+
+        result = await db.execute(
+            select(AttendanceCorrection)
+            .options(selectinload(AttendanceCorrection.employee))
+            .where(AttendanceCorrection.id == correction.id)
+        )
+
+        return result.scalar_one()
+
     except Exception:
         await db.rollback()
         raise

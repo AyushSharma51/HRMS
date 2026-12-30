@@ -20,6 +20,7 @@ import MyAttendance from "./pages/Attendance/MyAttendance";
 import Attendance from "./pages/Attendance/Attendance";
 import LeaveRequests from "./pages/Attendance/LeaveRequests";
 import MyLeave from "./pages/Attendance/MyLeave";
+import AttendanceCorrections from "./pages/Attendance/AttendanceCorrections";
 
 import Calendar from "./pages/Calendar/Calendar";
 import Payroll from "./pages/Payroll/Payroll";
@@ -180,6 +181,14 @@ function AppRoutes() {
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
               <LeaveRequests />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="attendance/corrections"
+          element={
+            <RequireRole allowedRoles={["admin", "hr"]}>
+              <AttendanceCorrections />
             </RequireRole>
           }
         />
