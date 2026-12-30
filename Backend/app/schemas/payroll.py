@@ -28,8 +28,6 @@ class PayrollCreate(BaseModel):
 
 
 class PayrollUpdate(BaseModel):
-    status: PayrollStatus | None = None
-
     pay_date: date | None = None
     paid_days: int | None = Field(default=None, ge=0)
     lop_days: int | None = Field(default=None, ge=0)
@@ -47,7 +45,6 @@ class PayrollUpdate(BaseModel):
     reimbursements: Money | None = None
     employer_pf: Money | None = None
     employer_esi: Money | None = None
-
 
 class PayrollResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -165,3 +162,6 @@ class PayrollListResponse(BaseModel):
     total_pages: int
     has_next: bool
     has_previous: bool
+    
+class PayrollStatusUpdate(BaseModel):
+    status: PayrollStatus
