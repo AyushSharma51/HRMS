@@ -1,5 +1,7 @@
+
 from datetime import datetime
 from enum import Enum
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -46,7 +48,6 @@ class TicketCreate(BaseModel):
     )
 
     category: TicketCategory = TicketCategory.GENERAL_QUERY
-
     priority: TicketPriority = TicketPriority.MEDIUM
 
 
@@ -57,6 +58,7 @@ class TicketCreate(BaseModel):
 class TicketUpdate(BaseModel):
     status: TicketStatus | None = None
     priority: TicketPriority | None = None
+
     resolution: str | None = Field(
         default=None,
         min_length=5,
@@ -73,7 +75,7 @@ class TicketAssign(BaseModel):
 
 
 # --------------------------------------------------
-# Ticket messages
+# Ticket message creation
 # --------------------------------------------------
 
 class TicketMessageCreate(BaseModel):
@@ -83,10 +85,28 @@ class TicketMessageCreate(BaseModel):
     )
 
 
+# --------------------------------------------------
+# Ticket message sender
+# --------------------------------------------------
+
+class TicketMessageSender(BaseModel):
+    id: int
+    employee_id: int
+    email: str
+    role: str
+    employee_name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --------------------------------------------------
+# Ticket message response
+# --------------------------------------------------
+
 class TicketMessageResponse(BaseModel):
     id: int
     ticket_id: int
-    sender_id: int
+    sender: TicketMessageSender
     message: str
     created_at: datetime
 
