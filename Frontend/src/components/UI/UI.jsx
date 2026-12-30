@@ -30,12 +30,12 @@ export function Avatar({ name, seed, className = "" }) {
   return <span className={`avatar tone${toneFor(seed ?? name)} ${className}`.trim()} aria-hidden="true">{initials(name)}</span>;
 }
 
-export function Person({ name, detail, seed, photo }) {
+export function Person({ name, detail, seed, photo, containerRef }) {
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => setImageFailed(false), [photo]);
   const hasPhoto = Boolean(photo) && !imageFailed;
   return (
-    <div className="person">
+    <div ref={containerRef} className="person">
       {hasPhoto ? (
         <img src={photo} alt={`${name || "Employee"} profile`} className={`avatar tone${toneFor(seed ?? name)}`} style={{ objectFit: "cover" }} onError={() => setImageFailed(true)} />
       ) : <Avatar name={name} seed={seed} />}

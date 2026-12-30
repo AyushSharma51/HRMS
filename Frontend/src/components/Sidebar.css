@@ -176,6 +176,10 @@
   }
 
   .rail-close {
+    display: none;
+  }
+
+  .shell.nav-open .rail-close {
     display: inline-grid;
   }
 }
@@ -330,14 +334,8 @@
     width: 100%;
   }
 }
-/* Desktop: hide sidebar close button */
-.rail-close {
-  display: none !important;
-}
-
-/* Mobile: show sidebar close button */
-@media (max-width: 767px) {
+@media (min-width: 1024px) {
   .rail-close {
-    display: inline-flex !important;
+    display: none !important;
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOutletContext } from "react-router-dom";
 
 import {
   Search,
@@ -16,7 +17,6 @@ import {
 
 import { ticketApi } from "../../api/modules/ticket.api";
 import { userApi } from "../../api/modules/user.api";
-import { employeeApi } from "../../api/modules/employee.api";
 
 import "./AdminHelpCentre.css";
 
@@ -80,6 +80,7 @@ const getEmployeeName = (employee) => {
 
 export default function AdminHelpCentre() {
   const queryClient = useQueryClient();
+  const { employees: employeeDirectory = [] } = useOutletContext();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -173,34 +174,15 @@ export default function AdminHelpCentre() {
   // Get employee details for ticket owners
   // --------------------------------------------------
 
-  const employeeIds = useMemo(
-    () => [
-      ...new Set(tickets.map((ticket) => ticket.employee_id).filter(Boolean)),
-    ],
-    [tickets],
+  // RootLayout already loads and caches the employee directory for HR/Admin.
+  // Reuse it here rather than requesting every ticket owner's profile separately.
+  const employees = useMemo(
+    () =>
+      Object.fromEntries(
+        employeeDirectory.map((employee) => [employee.id, employee]),
+      ),
+    [employeeDirectory],
   );
-
-  const employeesQuery = useQuery({
-    queryKey: ["help-centre", "ticket-employees", employeeIds],
-    enabled: employeeIds.length > 0,
-    queryFn: async () => {
-      const results = await Promise.allSettled(
-        employeeIds.map((id) => employeeApi.getEmployee(id)),
-      );
-
-      const employeeMap = {};
-
-      results.forEach((result, index) => {
-        if (result.status === "fulfilled") {
-          employeeMap[employeeIds[index]] = result.value;
-        }
-      });
-
-      return employeeMap;
-    },
-  });
-
-  const employees = employeesQuery.data || {};
 
   // --------------------------------------------------
   // Search tickets

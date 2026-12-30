@@ -39,7 +39,7 @@ export default function Calendar() {
   const createHolidayMutation = useMutation({
     mutationFn: (payload) => holidayApi.createHoliday(payload),
 
-    onSuccess: async (created) => {
+    onSuccess: (created) => {
       const entry = {
         id: created.id,
         name: created.name,
@@ -70,9 +70,6 @@ export default function Calendar() {
       setModalOpen(false);
       setForm(EMPTY_HOLIDAY);
 
-      await queryClient.invalidateQueries({
-        queryKey: ["holidays"],
-      });
     },
   });
 
@@ -80,7 +77,7 @@ export default function Calendar() {
     mutationFn: (holidayId) =>
       holidayApi.deleteHoliday(holidayId),
 
-    onSuccess: async (_, deletedId) => {
+    onSuccess: (_, deletedId) => {
       queryClient.setQueryData(["holidays"], (current = []) =>
         current.filter(
           (holiday) => holiday.id !== deletedId
@@ -94,9 +91,6 @@ export default function Calendar() {
 
       setHolidayToDelete(null);
 
-      await queryClient.invalidateQueries({
-        queryKey: ["holidays"],
-      });
     },
 
     onError: (error) => {

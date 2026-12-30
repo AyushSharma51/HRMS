@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   CalendarCheck,
@@ -67,54 +68,49 @@ export default function Attendance() {
   const [selectedDate, setSelectedDate] = useState(getToday());
   const [search, setSearch] = useState("");
 
-  const [dashboard, setDashboard] = useState(null);
-  const [records, setRecords] = useState([]);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetchAttendance = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const [dashboardResponse, recordsResponse] = await Promise.all([
-        attendanceApi.getDashboard(selectedDate),
-        attendanceApi.getRecords({
-          from_date: selectedDate,
-          to_date: selectedDate,
-          ...(search.trim() ? { search: search.trim() } : {}),
-          sort_by: "work_date",
-          sort_order: "desc",
-          offset: 0,
-          limit: 100,
-        }),
-      ]);
-
-      console.log("Attendance dashboard response:", dashboardResponse);
-
-      const dashboardData = normalizeDashboard(dashboardResponse);
-
-      console.log("Normalized dashboard data:", dashboardData);
-
-      setDashboard(dashboardData || null);
-      setRecords(recordsResponse?.items || []);
-    } catch (err) {
-      console.error("Attendance loading error:", err);
-
-      setError(
-        err?.response?.data?.detail ||
-          err?.message ||
-          "Unable to load attendance data.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedDate, search]);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   useEffect(() => {
-    fetchAttendance();
-  }, [fetchAttendance]);
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
+
+  const dashboardQuery = useQuery({
+    queryKey: ["attendance", "dashboard", selectedDate],
+    queryFn: async () =>
+      normalizeDashboard(await attendanceApi.getDashboard(selectedDate)),
+    staleTime: 60 * 1000,
+  });
+
+  const recordsQuery = useQuery({
+    queryKey: ["attendance", "records", selectedDate, debouncedSearch],
+    queryFn: async () => {
+      const response = await attendanceApi.getRecords({
+        from_date: selectedDate,
+        to_date: selectedDate,
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        sort_by: "work_date",
+        sort_order: "desc",
+        offset: 0,
+        limit: 100,
+      });
+
+      return response?.items || [];
+    },
+    staleTime: 30 * 1000,
+  });
+
+  const dashboard = dashboardQuery.data ?? null;
+  const records = recordsQuery.data ?? [];
+  const loading = dashboardQuery.isLoading || recordsQuery.isLoading;
+  const refreshing = dashboardQuery.isFetching || recordsQuery.isFetching;
+  const error = dashboardQuery.error || recordsQuery.error;
+
+  const fetchAttendance = () =>
+    Promise.all([dashboardQuery.refetch(), recordsQuery.refetch()]);
 
   const onHome = () => navigate("/");
 
@@ -138,7 +134,7 @@ export default function Attendance() {
             type="button"
             className="btn-secondary"
             onClick={fetchAttendance}
-            disabled={loading}
+            disabled={refreshing}
           >
             Refresh
           </button>
@@ -177,7 +173,9 @@ export default function Attendance() {
 
       {error && (
         <div className="card" style={{ padding: 16, marginBottom: 20 }}>
-          <p style={{ color: "#dc2626", margin: 0 }}>{error}</p>
+          <p style={{ color: "#dc2626", margin: 0 }}>
+            {error.message || "Unable to load attendance data."}
+          </p>
 
           <button
             type="button"

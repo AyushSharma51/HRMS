@@ -1,35 +1,50 @@
 
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AuthProvider, useAuth } from "./components/auth/AuthContext";
-import RootLayout from "./layouts/RootLayout";
 
-import Login from "./pages/Login/Login";
-import AuthenticatorSetup from "./pages/Auth/AuthenticatorSetup";
+const RootLayout = lazy(() => import("./layouts/RootLayout"));
+const Login = lazy(() => import("./pages/Login/Login"));
+const AuthenticatorSetup = lazy(() => import("./pages/Auth/AuthenticatorSetup"));
+const Home = lazy(() => import("./pages/Home/Home"));
+const Employees = lazy(() => import("./pages/Employees/Employees"));
+const OrgChart = lazy(() => import("./pages/Employees/OrgChart"));
+const EmployeeDocuments = lazy(() => import("./pages/Employees/EmployeeDocuments"));
+const Users = lazy(() => import("./pages/Users/Users"));
+const CreateUser = lazy(() => import("./pages/Users/CreateUser"));
+const EditUser = lazy(() => import("./pages/Users/EditUser"));
+const MyAttendance = lazy(() => import("./pages/Attendance/MyAttendance"));
+const Attendance = lazy(() => import("./pages/Attendance/Attendance"));
+const LeaveRequests = lazy(() => import("./pages/Attendance/LeaveRequests"));
+const MyLeave = lazy(() => import("./pages/Attendance/MyLeave"));
+const AttendanceCorrections = lazy(() => import("./pages/Attendance/AttendanceCorrections"));
+const Calendar = lazy(() => import("./pages/Calendar/Calendar"));
+const Payroll = lazy(() => import("./pages/Payroll/Payroll"));
+const PayslipsPage = lazy(() => import("./pages/Payslips/PayslipsPage"));
+const ProfilePage = lazy(() => import("./pages/Profile/ProfilePage"));
+const Notices = lazy(() => import("./pages/Notices/Notices"));
+const Settings = lazy(() => import("./pages/Settings/Settings"));
+const HelpCentre = lazy(() => import("./pages/HelpCentre/HelpCentre"));
+const Logout = lazy(() => import("./pages/Logout/Logout"));
 
-import Home from "./pages/Home/Home";
-import Employees from "./pages/Employees/Employees";
-import OrgChart from "./pages/Employees/OrgChart";
-import EmployeeDocuments from "./pages/Employees/EmployeeDocuments";
-
-import Users from "./pages/Users/Users";
-import CreateUser from "./pages/Users/CreateUser";
-import EditUser from "./pages/Users/EditUser";
-
-import MyAttendance from "./pages/Attendance/MyAttendance";
-import Attendance from "./pages/Attendance/Attendance";
-import LeaveRequests from "./pages/Attendance/LeaveRequests";
-import MyLeave from "./pages/Attendance/MyLeave";
-import AttendanceCorrections from "./pages/Attendance/AttendanceCorrections";
-
-import Calendar from "./pages/Calendar/Calendar";
-import Payroll from "./pages/Payroll/Payroll";
-import PayslipsPage from "./pages/Payslips/PayslipsPage";
-import ProfilePage from "./pages/Profile/ProfilePage";
-import Notices from "./pages/Notices/Notices";
-import Settings from "./pages/Settings/Settings";
-import HelpCentre from "./pages/HelpCentre/HelpCentre";
-import Logout from "./pages/Logout/Logout";
+function LazyPage({ component: Component, fullScreen = false }) {
+  return (
+    <Suspense
+      fallback={
+        <main
+          className="sf-ui app-loading"
+          role="status"
+          style={fullScreen ? undefined : { minHeight: 220 }}
+        >
+          Loading your workspace…
+        </main>
+      }
+    >
+      <Component />
+    </Suspense>
+  );
+}
 
 function RequireAuth({ children }) {
   const { isAuthenticated, isLoading, requiresTotpSetup } = useAuth();
@@ -100,13 +115,13 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Public authentication routes */}
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<LazyPage component={Login} fullScreen />} />
 
       <Route
         path="/setup-authenticator"
         element={
           <RequireTotpSetup>
-            <AuthenticatorSetup />
+            <LazyPage component={AuthenticatorSetup} fullScreen />
           </RequireTotpSetup>
         }
       />
@@ -115,18 +130,18 @@ function AppRoutes() {
       <Route
         element={
           <RequireAuth>
-            <RootLayout />
+            <LazyPage component={RootLayout} fullScreen />
           </RequireAuth>
         }
       >
-        <Route index element={<Home />} />
+        <Route index element={<LazyPage component={Home} />} />
 
         {/* Employees */}
-        <Route path="employees" element={<Employees />} />
-        <Route path="employees/org-chart" element={<OrgChart />} />
+        <Route path="employees" element={<LazyPage component={Employees} />} />
+        <Route path="employees/org-chart" element={<LazyPage component={OrgChart} />} />
         <Route
           path="employees/documents"
-          element={<EmployeeDocuments />}
+          element={<LazyPage component={EmployeeDocuments} />}
         />
 
         {/* User Management */}
@@ -134,7 +149,7 @@ function AppRoutes() {
           path="users"
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
-              <Users />
+              <LazyPage component={Users} />
             </RequireRole>
           }
         />
@@ -143,7 +158,7 @@ function AppRoutes() {
           path="users/create"
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
-              <CreateUser />
+              <LazyPage component={CreateUser} />
             </RequireRole>
           }
         />
@@ -151,7 +166,7 @@ function AppRoutes() {
           path="users/:userId/edit"
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
-              <EditUser />
+              <LazyPage component={EditUser} />
             </RequireRole>
           }
         />
@@ -159,28 +174,25 @@ function AppRoutes() {
         {/* Attendance */}
         <Route
           path="attendance/my-attendance"
-          element={<MyAttendance />}
+          element={<LazyPage component={MyAttendance} />}
         />
-
         <Route
           path="attendance/my-leave"
-          element={<MyLeave />}
+          element={<LazyPage component={MyLeave} />}
         />
-
         <Route
           path="attendance"
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
-              <Attendance />
+              <LazyPage component={Attendance} />
             </RequireRole>
           }
         />
-
         <Route
           path="attendance/leave-requests"
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
-              <LeaveRequests />
+              <LazyPage component={LeaveRequests} />
             </RequireRole>
           }
         />
@@ -188,22 +200,22 @@ function AppRoutes() {
           path="attendance/corrections"
           element={
             <RequireRole allowedRoles={["admin", "hr"]}>
-              <AttendanceCorrections />
+              <LazyPage component={AttendanceCorrections} />
             </RequireRole>
           }
         />
 
         {/* Payroll */}
-        <Route path="payroll" element={<Payroll />} />
-        <Route path="payslips" element={<PayslipsPage />} />
+        <Route path="payroll" element={<LazyPage component={Payroll} />} />
+        <Route path="payslips" element={<LazyPage component={PayslipsPage} />} />
 
         {/* Other pages */}
-        <Route path="calendar" element={<Calendar />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="notices" element={<Notices />} />
-        <Route path="help-centre" element={<HelpCentre />} />
-        <Route path="settings" element={<Settings />} />
-        <Route path="logout" element={<Logout />} />
+        <Route path="calendar" element={<LazyPage component={Calendar} />} />
+        <Route path="profile" element={<LazyPage component={ProfilePage} />} />
+        <Route path="notices" element={<LazyPage component={Notices} />} />
+        <Route path="help-centre" element={<LazyPage component={HelpCentre} />} />
+        <Route path="settings" element={<LazyPage component={Settings} />} />
+        <Route path="logout" element={<LazyPage component={Logout} />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

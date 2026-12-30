@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -58,6 +58,12 @@ export default function Users() {
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timeoutId);
+  }, [search]);
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [sortBy, setSortBy] = useState("created_at");
@@ -70,7 +76,7 @@ export default function Users() {
     () => ({
       page,
       page_size: PAGE_SIZE,
-      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(roleFilter ? { role: roleFilter } : {}),
       ...(statusFilter !== ""
         ? { is_active: statusFilter === "active" }
@@ -78,7 +84,7 @@ export default function Users() {
       sort_by: sortBy,
       sort_order: sortOrder,
     }),
-    [page, search, roleFilter, statusFilter, sortBy, sortOrder]
+    [page, debouncedSearch, roleFilter, statusFilter, sortBy, sortOrder]
   );
 
   const usersQuery = useQuery({
