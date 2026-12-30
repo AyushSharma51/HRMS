@@ -212,3 +212,98 @@ def _draw_bottom_section(
     _insert_text(page, x=LEFT_X, baseline=y, value=f"Date: {(received_by_date or '').strip()}", fontsize=10, bold=False, max_width=220)
 
 
+def generate_assets_submit_letter_pdf(
+    *,
+    employee_name: str,
+    employee_code: str,
+    designation: str,
+    department: str,
+    letter_date: str,
+    last_working_day: str,
+    items: list[dict],
+    received_by_name: str = "",
+    received_by_date: str = "",
+    employee_signature_date: str = "",
+) -> bytes:
+    if not TEMPLATE_PATH.is_file():
+        raise FileNotFoundError(f"Document template not found: {TEMPLATE_PATH}")
+
+    company_name = "Sofsure"
+    last_working_day_display = str(last_working_day).strip()
+    if last_working_day_display and not last_working_day_display.endswith("."):
+        last_working_day_display = f"{last_working_day_display}."
+
+    total = len(items)
+    first_page_items = items[:MAX_ITEMS_PAGE_1]
+    remaining_items = items[MAX_ITEMS_PAGE_1:]
+
+    bottom_on_page1 = total <= BOTTOM_ON_SAME_PAGE_MAX
+    needs_second_page = (not bottom_on_page1) or bool(remaining_items)
+
+    doc = fitz.open(TEMPLATE_PATH)
+    try:
+        if needs_second_page:
+            src = fitz.open(TEMPLATE_PATH)
+            doc.insert_pdf(src, from_page=0, to_page=0)
+            src.close()
+
+        # ----- Page 1 -----
+        page1 = doc[0]
+        page1_replacements = _build_top_replacements(
+            employee_name=employee_name,
+            employee_code=employee_code,
+            designation=designation,
+            department=department,
+            company_name=company_name,
+            letter_date=letter_date,
+            last_working_day_display=last_working_day_display,
+        )
+        _collect_replacements(page1, page1_replacements)
+
+        # Clear table+bottom area on page 1.
+        page1.add_redact_annot(fitz.Rect(45.0, 340.0, 560.0, 700.0), fill=False)
+        page1.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+        _apply_insertions(page1, page1_replacements)
+
+        table_end_y = _draw_table(page1, start_y=352.0, items=first_page_items, start_index=0)
+
+        if bottom_on_page1:
+            _draw_bottom_section(
+                page1,
+                start_y=table_end_y + 28.0,
+                employee_name=employee_name,
+                letter_date=letter_date,
+                received_by_name=received_by_name,
+                received_by_date=received_by_date,
+                employee_signature_date=employee_signature_date,
+            )
+
+        # ----- Page 2 (only when needed) -----
+        if needs_second_page:
+            page2 = doc[1]
+
+            # Keep title/footer/branding, remove top info/body and old table/bottom content.
+            page2.add_redact_annot(fitz.Rect(45.0, 170.0, 560.0, 700.0), fill=False)
+            page2.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+
+            # If there are remaining rows (>10), continue table on page 2.
+            next_y = 200.0
+            if remaining_items:
+                next_y = _draw_table(page2, start_y=200.0, items=remaining_items, start_index=len(first_page_items)) + 28.0
+            else:
+                # 6-10 items: table is fully on page 1, only bottom content goes to page 2.
+                next_y = 210.0
+
+            _draw_bottom_section(
+                page2,
+                start_y=next_y,
+                employee_name=employee_name,
+                letter_date=letter_date,
+                received_by_name=received_by_name,
+                received_by_date=received_by_date,
+                employee_signature_date=employee_signature_date,
+            )
+
+        return doc.tobytes(garbage=4, deflate=True, clean=True)
+    finally:
+        doc.close()
