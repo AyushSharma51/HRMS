@@ -1,4 +1,7 @@
-/* Sign-in screen */
+
+/* =========================================
+   Sign-in screen
+========================================= */
 
 .entry {
   display: grid;
@@ -6,10 +9,14 @@
   min-height: 100vh;
   min-height: 100svh;
   padding: 32px;
+
   background:
-    radial-gradient(ellipse at top left, #d6edff, transparent 58%),
-    radial-gradient(ellipse at bottom right, #ddfaef, transparent 52%),
-    #f7faff;
+    linear-gradient(
+      135deg,
+      rgba(8, 25, 52, 0.35),
+      rgba(8, 25, 52, 0.15)
+    ),
+    url("/images/login-background.webp") center / cover no-repeat;
 }
 
 .entry-panel {
@@ -23,6 +30,10 @@
   background: #fff;
   box-shadow: 0 26px 80px #1c477619;
 }
+
+/* =========================================
+   Welcome panel
+========================================= */
 
 .welcome-art {
   position: relative;
@@ -65,6 +76,10 @@
   letter-spacing: -0.045em;
   color: inherit;
 }
+
+/* =========================================
+   Sign-in form panel
+========================================= */
 
 .signin {
   display: grid;
@@ -133,9 +148,18 @@
   font-size: 13px;
 }
 
-/* Dark mode (applies if the theme attribute is still set from a previous session view) */
+/* =========================================
+   Dark mode
+========================================= */
+
 :root[data-theme="dark"] .entry {
-  background: #101b30;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(5, 12, 28, 0.55),
+      rgba(5, 12, 28, 0.35)
+    ),
+    url("/images/login-background.webp") center / cover no-repeat;
 }
 
 :root[data-theme="dark"] .entry-panel {
@@ -152,42 +176,10 @@
   stroke-opacity: 0.23;
 }
 
-@media (max-width: 760px) {
-  .entry {
-    padding: 16px;
-  }
+/* =========================================
+   Authentication theme variables
+========================================= */
 
-  .entry-panel {
-    display: block;
-    max-width: 460px;
-    min-width: 0;
-  }
-
-  .welcome-art {
-    padding: 22px 26px;
-  }
-
-  .welcome-art div {
-    display: none;
-  }
-
-  .welcome-art strong {
-    font-size: 26px;
-  }
-
-  .signin {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding: 30px 22px;
-  }
-
-  .signin h1 {
-    font-size: 26px;
-  }
-}
-
-/* ---------- Auth forms (LoginForm, ForgotPassword, VerifyOTP, ResetPassword) ----------
-   Those components read their colours from these variables on .auth-page. */
 .auth-page {
   --text: #101828;
   --muted: #596579;
@@ -208,11 +200,19 @@
   --link: #9cd6ff;
 }
 
+/* =========================================
+   Authentication loading
+========================================= */
+
 .auth-loading {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
 }
+
+/* =========================================
+   Authentication headings and fields
+========================================= */
 
 .signin .auth-heading {
   margin-bottom: 22px;
@@ -254,6 +254,10 @@
   transform: none;
 }
 
+/* =========================================
+   Authentication errors
+========================================= */
+
 .auth-page .auth-error {
   margin: 0;
   padding: 10px 12px;
@@ -262,6 +266,10 @@
   color: var(--bad-ink);
   font-size: 13px;
 }
+
+/* =========================================
+   Footer note
+========================================= */
 
 .entry-note {
   margin: 0;
@@ -272,7 +280,43 @@
   color: var(--muted);
 }
 
+/* =========================================
+   Responsive layout
+========================================= */
+
 @media (max-width: 760px) {
+  .entry {
+    padding: 16px;
+  }
+
+  .entry-panel {
+    display: block;
+    max-width: 460px;
+    min-width: 0;
+  }
+
+  .welcome-art {
+    padding: 22px 26px;
+  }
+
+  .welcome-art div {
+    display: none;
+  }
+
+  .welcome-art strong {
+    font-size: 26px;
+  }
+
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 30px 22px;
+  }
+
+  .signin h1 {
+    font-size: 26px;
+  }
+
   .auth-page .auth-heading h1,
   .auth-page .auth-success h1 {
     font-size: 24px;

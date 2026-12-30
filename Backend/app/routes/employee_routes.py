@@ -58,9 +58,7 @@ router = APIRouter(
 async def create_employee(
     employee_data: EmployeeCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(
-        require_roles(Role.ADMIN, Role.HR)
-    ),
+    current_user: User = Depends(get_current_user),
 ):
     # Check that the user may add employees to this company.
     await check_company_access(
@@ -385,9 +383,7 @@ async def upload_employee_photo(
     employee_id: int,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(
-        require_roles(Role.ADMIN, Role.HR)
-    ),
+    current_user: User = Depends(get_current_user),
 ):
     await check_employee_access(
         db,
@@ -471,9 +467,7 @@ async def get_employee_photo(
 async def delete_employee_photo(
     employee_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(
-        require_roles(Role.ADMIN, Role.HR)
-    ),
+    current_user: User = Depends(get_current_user),
 ):
     await check_employee_access(
         db,

@@ -1,20 +1,23 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   Briefcase,
-  Eye,
+  Camera,
+  Download,
   KeyRound,
   Phone,
   ShieldAlert,
   Wallet,
+  X,
+  Trash2,
 } from "lucide-react";
 
 import { useAuth } from "../../components/auth/AuthContext";
 import { employeeApi } from "../../api/modules/employee.api";
 import { designationApi } from "../../api/modules/designation.api";
 import { payrollApi } from "../../api/modules/payroll.api";
-import PayslipDialog from "../../components/Payslip/PayslipDialog";
 import { Avatar, PageHead, Pill } from "../../components/UI/UI";
 import {
   displayDate,
@@ -49,6 +52,21 @@ function toEmployee(payload) {
   return payload?.employee ?? payload;
 }
 
+function getPhotoUrl(payload) {
+  if (typeof payload === "string") return payload;
+
+  return (
+    payload?.photo_url ||
+    payload?.profile_photo_url ||
+    payload?.signed_url ||
+    payload?.url ||
+    payload?.photo?.url ||
+    payload?.data?.photo_url ||
+    payload?.data?.url ||
+    ""
+  );
+}
+
 function Section({ icon: Icon, tone = 0, title, children }) {
   return (
     <section className="card dossier">
@@ -78,10 +96,21 @@ function Fields({ rows }) {
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { user: me } = useAuth();
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef(null);
 
+  const { user: me } = useAuth();
   const employeeId = me?.employee_id;
-  const [open, setOpen] = useState(null);
+
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const [photoSaving, setPhotoSaving] = useState(false);
+
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [payslipError, setPayslipError] = useState("");
 
   // Employee profile
   const employeeQuery = useQuery({
@@ -93,6 +122,146 @@ export default function ProfilePage() {
   });
 
   const employee = employeeQuery.data ?? null;
+
+  // Employee profile photo
+  const employeePhotoQuery = useQuery({
+    queryKey: ["employees", "photo", employeeId],
+    queryFn: () => employeeApi.getEmployeePhoto(employeeId),
+    enabled: Boolean(employeeId),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const photoUrl = getPhotoUrl(employeePhotoQuery.data);
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [photoUrl]);
+
+  // Release temporary preview URLs.
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  // Open profile photo popup.
+  const openPhotoModal = () => {
+    setPhotoError("");
+    setSelectedPhoto(null);
+    setPreviewUrl("");
+    setPhotoModalOpen(true);
+  };
+
+  // Close popup and clear temporary selection.
+  const closePhotoModal = () => {
+    setPhotoModalOpen(false);
+    setSelectedPhoto(null);
+    setPreviewUrl("");
+    setPhotoError("");
+  };
+
+  // Select and validate an image.
+  const handlePhotoSelect = (event) => {
+    const file = event.target.files?.[0];
+
+    // Allow selecting the same file again later.
+    event.target.value = "";
+
+    if (!file) return;
+
+    setPhotoError("");
+
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select a valid image file.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Image size must not exceed 5 MB.");
+      return;
+    }
+
+    setSelectedPhoto(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  // Upload the selected profile photo.
+  const handleUploadPhoto = async () => {
+    if (!selectedPhoto || !employeeId) return;
+
+    try {
+      setPhotoSaving(true);
+      setPhotoError("");
+
+      await employeeApi.uploadEmployeePhoto(
+        employeeId,
+        selectedPhoto
+      );
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["employees", "photo", employeeId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["employees", "detail", employeeId],
+        }),
+      ]);
+
+      closePhotoModal();
+    } catch (error) {
+      console.error("Profile photo upload failed:", error);
+
+      setPhotoError(
+        error?.response?.data?.detail ||
+          error?.message ||
+          "Unable to upload profile photo. Please try again."
+      );
+    } finally {
+      setPhotoSaving(false);
+    }
+  };
+
+  // Delete the current profile photo.
+  const handleDeletePhoto = async () => {
+    if (!employeeId || !photoUrl) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete your profile photo?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setPhotoSaving(true);
+      setPhotoError("");
+
+      await employeeApi.deleteEmployeePhoto(employeeId);
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["employees", "photo", employeeId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["employees", "detail", employeeId],
+        }),
+      ]);
+
+      closePhotoModal();
+    } catch (error) {
+      console.error("Profile photo deletion failed:", error);
+
+      setPhotoError(
+        error?.response?.data?.detail ||
+          error?.message ||
+          "Unable to delete profile photo. Please try again."
+      );
+    } finally {
+      setPhotoSaving(false);
+    }
+  };
 
   // Reporting manager
   const canViewManager = ["admin", "hr"].includes(
@@ -111,7 +280,7 @@ export default function ProfilePage() {
     staleTime: 5 * 60 * 1000,
   });
 
-const manager = managerQuery.data ?? null;
+  const manager = managerQuery.data ?? null;
 
   // Designations
   const designationsQuery = useQuery({
@@ -152,7 +321,42 @@ const manager = managerQuery.data ?? null;
 
   const payroll = payrollQuery.data ?? [];
 
-  // Wait for all required profile data.
+  // Download original payslip PDF.
+  const handleDownloadPayslip = async (record) => {
+    try {
+      setDownloadingId(record.id);
+      setPayslipError("");
+
+      const blob = await payrollApi.downloadMyPayslip(
+        record.year,
+        record.month
+      );
+
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `Payslip-${record.year}-${String(
+        record.month
+      ).padStart(2, "0")}.pdf`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Payslip download failed:", error);
+
+      setPayslipError(
+        error?.message ||
+          "Unable to download payslip. Please try again."
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   const loading =
     Boolean(employeeId) &&
     (
@@ -236,6 +440,7 @@ const manager = managerQuery.data ?? null;
     <>
       {heading}
 
+      {/* Profile identity */}
       <div className="identity">
         <svg
           className="ribbons"
@@ -248,11 +453,33 @@ const manager = managerQuery.data ?? null;
           ))}
         </svg>
 
-        <Avatar
-          name={fullName}
-          seed={employee?.id ?? me.id}
-          className="avatar-xl"
-        />
+        {/* Profile photo and camera button */}
+        <div className="profile-photo-wrapper">
+          {photoUrl && !photoFailed ? (
+            <img
+              src={photoUrl}
+              alt={`${fullName}'s profile`}
+              className="avatar-xl profile-photo"
+              onError={() => setPhotoFailed(true)}
+            />
+          ) : (
+            <Avatar
+              name={fullName}
+              seed={employee?.id ?? me.id}
+              className="avatar-xl"
+            />
+          )}
+
+          <button
+            type="button"
+            className="profile-photo-camera"
+            onClick={openPhotoModal}
+            title="Change profile photo"
+            aria-label="Change profile photo"
+          >
+            <Camera size={18} />
+          </button>
+        </div>
 
         <div className="bio">
           <div className="row wrap">
@@ -281,6 +508,117 @@ const manager = managerQuery.data ?? null;
         </div>
       </div>
 
+      {/* Profile photo modal */}
+      {photoModalOpen && (
+        <div
+          className="profile-photo-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closePhotoModal();
+            }
+          }}
+        >
+          <div
+            className="profile-photo-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-photo-title"
+          >
+            <div className="profile-photo-modal-header">
+              <div>
+                <h2 id="profile-photo-title">Profile photo</h2>
+                <p>View or update your profile picture.</p>
+              </div>
+
+              <button
+                type="button"
+                className="profile-photo-close"
+                onClick={closePhotoModal}
+                aria-label="Close"
+                disabled={photoSaving}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="profile-photo-preview">
+              {previewUrl ? (
+                <img src={previewUrl} alt="Selected profile preview" />
+              ) : photoUrl && !photoFailed ? (
+                <img src={photoUrl} alt={`${fullName}'s profile`} />
+              ) : (
+                <Avatar
+                  name={fullName}
+                  seed={employee?.id ?? me.id}
+                />
+              )}
+            </div>
+
+            <h3 className="profile-photo-name">{fullName}</h3>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handlePhotoSelect}
+            />
+
+            <div className="profile-photo-actions">
+              <button
+                type="button"
+                className="profile-photo-change"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={photoSaving}
+              >
+                <Camera size={17} />
+                {selectedPhoto ? "Choose Another Photo" : "Change Photo"}
+              </button>
+
+              {photoUrl && !selectedPhoto && (
+                <button
+                  type="button"
+                  className="profile-photo-delete"
+                  onClick={handleDeletePhoto}
+                  disabled={photoSaving}
+                >
+                  <Trash2 size={16} />
+                  Delete Photo
+                </button>
+              )}
+            </div>
+
+            {selectedPhoto && (
+              <button
+                type="button"
+                className="profile-photo-save"
+                onClick={handleUploadPhoto}
+                disabled={photoSaving}
+              >
+                {photoSaving ? "Uploading..." : "Save Photo"}
+              </button>
+            )}
+
+            {photoSaving && (
+              <p className="profile-photo-status">
+                Please wait...
+              </p>
+            )}
+
+            {photoError && (
+              <p className="profile-photo-error" role="alert">
+                {photoError}
+              </p>
+            )}
+
+            <p className="profile-photo-hint">
+              JPG, PNG or other image formats · Maximum 5 MB
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Profile details */}
       <div className="file-grid">
         <div className="stack">
           {employee ? (
@@ -366,10 +704,13 @@ const manager = managerQuery.data ?? null;
                       <button
                         type="button"
                         className="btn-link"
-                        onClick={() => setOpen(record)}
+                        onClick={() => handleDownloadPayslip(record)}
+                        disabled={downloadingId === record.id}
                       >
-                        <Eye {...ICON} size={16} />
-                        View
+                        <Download {...ICON} size={16} />
+                        {downloadingId === record.id
+                          ? "Downloading..."
+                          : "Download"}
                       </button>
                     </div>
                   ))}
@@ -377,19 +718,16 @@ const manager = managerQuery.data ?? null;
               ) : (
                 <p className="empty">No payslips yet.</p>
               )}
+
+              {payslipError && (
+                <p className="error" role="alert">
+                  {payslipError}
+                </p>
+              )}
             </Section>
           )}
         </div>
       </div>
-
-      {open && employee && (
-        <PayslipDialog
-          record={open}
-          employee={employee}
-          designation={designation}
-          onClose={() => setOpen(null)}
-        />
-      )}
     </>
   );
 }

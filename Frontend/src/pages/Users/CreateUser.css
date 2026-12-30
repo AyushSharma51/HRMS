@@ -24,7 +24,7 @@
   gap: 14px;
   padding-bottom: 22px;
   margin-bottom: 22px;
-  border-bottom: 1px solid var(--border, #e5e7eb);
+  border-bottom: 1px solid var(--line);
 }
 
 .create-user-icon {
@@ -35,20 +35,20 @@
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: var(--surface-soft, #f1f2f8);
-  color: var(--primary, #635bdb);
+  background: var(--field);
+  color: var(--action);
 }
 
 .create-user-heading h2 {
   margin: 0 0 5px;
-  color: var(--text, #202432);
+  color: var(--text);
   font-size: 18px;
   font-weight: 700;
 }
 
 .create-user-heading p {
   margin: 0;
-  color: var(--muted, #858b98);
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -69,13 +69,13 @@
 }
 
 .create-user-field label {
-  color: var(--text, #303443);
+  color: var(--text);
   font-size: 13px;
   font-weight: 700;
 }
 
 .create-user-field label span {
-  color: #d94343;
+  color: var(--bad-ink);
 }
 
 .create-user-field input,
@@ -83,11 +83,11 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 13px;
-  border: 1px solid var(--border, #e1e4eb);
+  border: 1px solid var(--field-line);
   border-radius: 9px;
   outline: none;
-  background: var(--surface, #fff);
-  color: var(--text, #202432);
+  background: var(--field);
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -95,22 +95,28 @@
 
 .create-user-field input:focus,
 .create-user-field select:focus {
-  border-color: var(--primary, #635bdb);
+  border-color: var(--action);
   box-shadow: 0 0 0 3px
-    color-mix(in srgb, var(--primary, #635bdb) 12%, transparent);
+    color-mix(in srgb, var(--action) 12%, transparent);
 }
 
 .create-user-field input::placeholder {
-  color: var(--muted, #a0a5b1);
+  color: var(--muted);
+  opacity: 0.8;
 }
 
 .create-user-field select:disabled {
-  opacity: 0.75;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
+.create-user-field select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
 .create-user-field small {
-  color: var(--muted, #858b98);
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -138,13 +144,13 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--muted, #858b98);
+  color: var(--muted);
   cursor: pointer;
 }
 
 .create-user-password button:hover {
-  background: var(--surface-soft, #f1f2f6);
-  color: var(--text, #202432);
+  background: var(--hover);
+  color: var(--text);
 }
 
 /* Backend requirements note */
@@ -152,22 +158,22 @@
 .create-user-note {
   max-width: 560px;
   padding: 14px 16px;
-  border: 1px solid var(--border, #e5e7eb);
-  border-left: 3px solid var(--primary, #635bdb);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--action);
   border-radius: 8px;
-  background: var(--surface-soft, #f8f8fc);
+  background: var(--info-bg);
 }
 
 .create-user-note strong {
   display: block;
   margin-bottom: 5px;
-  color: var(--text, #303443);
+  color: var(--info-ink);
   font-size: 12px;
 }
 
 .create-user-note p {
   margin: 0;
-  color: var(--muted, #777e8d);
+  color: var(--info-ink);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -177,10 +183,10 @@
 .create-user-success {
   max-width: 560px;
   padding: 12px 14px;
-  border: 1px solid #a8dfbd;
+  border: 1px solid var(--ok-ink);
   border-radius: 8px;
-  background: #effaf3;
-  color: #237744;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
   font-size: 13px;
 }
 
@@ -193,7 +199,7 @@
   gap: 10px;
   max-width: 560px;
   padding-top: 18px;
-  border-top: 1px solid var(--border, #e5e7eb);
+  border-top: 1px solid var(--line);
 }
 
 .create-user-actions button {
