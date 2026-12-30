@@ -22,8 +22,6 @@ class PayrollCreate(BaseModel):
     year: int = Field(ge=2000)
 
     pay_date: date
-    paid_days: int = Field(ge=0)
-    lop_days: int = Field(default=0, ge=0)
 
     # Reimbursements
     reimbursements: Money = Decimal("0.00")
