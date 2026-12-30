@@ -253,3 +253,14 @@
     gap: 2px;
   }
 }
+/* Desktop: hide hamburger */
+.menu-btn {
+  display: none !important;
+}
+
+/* Mobile: show hamburger */
+@media (max-width: 767px) {
+  .menu-btn {
+    display: inline-flex !important;
+  }
+}
