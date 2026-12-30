@@ -70,6 +70,8 @@ async def get_profile_or_404(
     return profile
 
 
+
+
 async def validate_no_overlap(
     db: AsyncSession,
     employee_id: int,
@@ -328,6 +330,66 @@ async def update_salary_profile(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Salary profile conflicts with an existing record.",
+        ) from error
+
+    except Exception:
+        await db.rollback()
+        raise
+# --------------------------------------------------
+# Delete salary profile
+# --------------------------------------------------
+
+async def delete_salary_profile(
+    db: AsyncSession,
+    profile_id: int,
+    current_user: User,
+) -> None:
+
+    # Only Admin and HR can delete salary profiles.
+    check_hr_permission(current_user)
+
+    profile = await get_profile_or_404(
+        db,
+        profile_id,
+    )
+
+    # Ensure HR can access only employees within their own company.
+    await check_employee_access(
+        db,
+        current_user,
+        profile.employee_id,
+    )
+
+    # Prevent deletion if this profile is used in payroll history.
+    if await salary_profile_repo.has_payroll_records(
+        db,
+        profile_id,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This salary profile is linked to payroll records "
+                "and cannot be deleted."
+            ),
+        )
+
+    try:
+        await salary_profile_repo.delete_salary_profile(
+            db,
+            profile,
+        )
+
+        await db.commit()
+
+    except IntegrityError as error:
+        await db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This salary profile cannot be deleted because "
+                "it is referenced by another record."
+            ),
         ) from error
 
     except Exception:

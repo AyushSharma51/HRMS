@@ -14,9 +14,13 @@ from app.schemas.payroll import (
     PayrollCreate,
     PayrollResponse,
     PayrollUpdate,
+    PayrollBulkGenerateRequest,
+    PayrollBulkGenerateResult,
+    PayrollBulkGenerateResponse,
 )
 
 from app.repositories import payroll_repository as payroll_repo
+from app.repositories import employee_repository as employee_repo
 from app.repositories import salary_profile_repository as salary_profile_repo
 from app.repositories import attendance_repository as attendance_repo
 from app.repositories import leave_repository as leave_repo
@@ -28,7 +32,10 @@ from app.core.cache import (
     delete_cache_pattern,
 )
 from app.core.permissions import Role
-from app.core.access_control import check_employee_access
+from app.core.access_control import (
+    check_employee_access,
+    get_user_employee,
+)
 
 
 # ============================================================
@@ -780,33 +787,38 @@ async def calculate_employee_leave_usage(
     Calculate cumulative leave usage through the current
     payroll month and through the previous month.
 
-    This is required because leave allowances reset every
-    financial quarter, not every calendar month.
+    Leave before the employee's joining date is excluded.
+    Quarterly allowances remain unchanged.
     """
 
     quarter_start = get_quarter_start(period_start)
 
+    # An employee cannot accumulate leave usage before joining.
+    employment_start = max(
+        quarter_start,
+        employee.joining_date,
+    )
+
     previous_month_end = period_start - timedelta(days=1)
 
-    # Fetch records from the beginning of the quarter.
-    # This ensures earlier usage is included.
+    # Fetch attendance and leave records from employment start.
     current_data = await get_leave_and_attendance_data(
         db,
         employee,
-        quarter_start,
+        employment_start,
         period_end,
     )
 
     current_usage = calculate_leave_usage(
-        quarter_start,
+        employment_start,
         period_end,
         current_data["attendance_records"],
         current_data["approved_leaves"],
         current_data["holidays"],
     )
 
-    # The first payroll month of a quarter has no previous usage.
-    if previous_month_end < quarter_start:
+    # No previous usage if the employee joined during this month.
+    if previous_month_end < employment_start:
         previous_usage = {
             "casual_days": ZERO,
             "sick_days": ZERO,
@@ -814,16 +826,15 @@ async def calculate_employee_leave_usage(
         }
 
     else:
-
         previous_data = await get_leave_and_attendance_data(
             db,
             employee,
-            quarter_start,
+            employment_start,
             previous_month_end,
         )
 
         previous_usage = calculate_leave_usage(
-            quarter_start,
+            employment_start,
             previous_month_end,
             previous_data["attendance_records"],
             previous_data["approved_leaves"],
@@ -831,8 +842,6 @@ async def calculate_employee_leave_usage(
         )
 
     return current_usage, previous_usage
-
-
 # ============================================================
 # PREVIOUS PAYROLL LOP
 # ============================================================
@@ -885,6 +894,7 @@ async def get_previously_charged_lop(
 # ============================================================
 # CREATE PAYROLL
 # ============================================================
+
 
 async def create_payroll(
     db: AsyncSession,
@@ -959,6 +969,20 @@ async def create_payroll(
         payroll_data.month,
     )
 
+    # Salary cannot be generated before the employee joins.
+    salary_start_date = max(
+        period_start,
+        employee.joining_date,
+    )
+
+    if salary_start_date > period_end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Employee joined after the requested payroll period."
+            ),
+        )
+
     # --------------------------------------------------------
     # 4. Load salary profile history
     # --------------------------------------------------------
@@ -977,42 +1001,26 @@ async def create_payroll(
         )
 
     # Calculate salary components across all profile revisions
-    # that were effective during this month.
+    # effective during the employee's eligible salary period.
     salary = calculate_monthly_salary(
         profiles,
-        period_start,
+        salary_start_date,
         period_end,
     )
 
-    # The profile effective on the first day is used as the
-    # primary reference for the payroll relationship.
+    # Use the profile effective on the employee's
+    # first eligible salary date.
     first_day_profile = get_profile_for_day(
         profiles,
-        period_start,
+        salary_start_date,
     )
-
-    if first_day_profile is None:
-        # If the employee joined later in the month, find the
-        # first profile effective during the payroll period.
-        first_day_profile = next(
-            (
-                profile
-                for profile in profiles
-                if profile.effective_from <= period_end
-                and (
-                    profile.effective_to is None
-                    or profile.effective_to >= period_start
-                )
-            ),
-            None,
-        )
 
     if first_day_profile is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "No salary profile is effective during "
-                "the requested payroll period."
+                "No salary profile is effective from the "
+                "employee's salary start date."
             ),
         )
 
@@ -1159,10 +1167,14 @@ async def create_payroll(
     # 10. Calculate paid days
     # --------------------------------------------------------
 
-    # Calendar days less LOP days.
-    # This is consistent with the fixed 30-day salary divisor.
+    # Only calendar days from the employee's eligible
+    # salary start date are considered.
+    eligible_calendar_days = (
+        period_end - salary_start_date
+    ).days + 1
+
     paid_days = (
-        period_end.day - int(lop_days)
+        eligible_calendar_days - int(lop_days)
     )
 
     if paid_days < 0:
@@ -1227,7 +1239,180 @@ async def create_payroll(
     except Exception:
         await db.rollback()
         raise
+# ============================================================
+# BULK PAYROLL GENERATION
+# ============================================================
 
+async def generate_bulk_payroll(
+    db: AsyncSession,
+    payroll_data: PayrollBulkGenerateRequest,
+    current_user,
+) -> PayrollBulkGenerateResponse:
+    """
+    Generate draft payroll records for all eligible employees.
+
+    Admin:
+        Can generate payroll across all companies.
+
+    HR:
+        Can generate payroll only for their own company.
+
+    Employee:
+        Cannot generate bulk payroll.
+
+    Existing payroll records are never overwritten.
+    Each employee is processed independently.
+    """
+
+    # --------------------------------------------------------
+    # 1. Authorization
+    # --------------------------------------------------------
+
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to generate bulk payroll.",
+        )
+
+    # --------------------------------------------------------
+    # 2. Determine company scope
+    # --------------------------------------------------------
+
+    company_id = None
+
+    if current_user.role == Role.HR.value:
+        current_employee = await get_user_employee(
+            db,
+            current_user,
+        )
+
+        company_id = current_employee.company_id
+
+    # --------------------------------------------------------
+    # 3. Determine payroll period
+    # --------------------------------------------------------
+
+    _, period_end = month_range(
+        payroll_data.year,
+        payroll_data.month,
+    )
+
+    # --------------------------------------------------------
+    # 4. Fetch eligible employees
+    # --------------------------------------------------------
+
+    employees = await employee_repo.get_employees_for_payroll_generation(
+        db,
+        period_end=period_end,
+        company_id=company_id,
+    )
+
+        # Capture employee details before processing.
+    # Each payroll creation commits the session and may expire
+    # ORM objects already loaded in this session.
+    candidates = [
+        {
+            "id": employee.id,
+            "code": employee.employee_code,
+            "name": (
+                f"{employee.first_name or ''} "
+                f"{employee.last_name or ''}"
+            ).strip() or f"Employee #{employee.id}",
+        }
+        for employee in employees
+    ]
+
+    results: list[PayrollBulkGenerateResult] = []
+
+    created = 0
+    skipped = 0
+    failed = 0
+
+    # --------------------------------------------------------
+    # 5. Generate payroll employee by employee
+    # --------------------------------------------------------
+
+    for candidate in candidates:
+
+        individual_request = PayrollCreate(
+            employee_id=candidate["id"],
+            month=payroll_data.month,
+            year=payroll_data.year,
+            pay_date=payroll_data.pay_date,
+            paid_days=0,
+        )
+
+        try:
+            await create_payroll(
+                db,
+                individual_request,
+                current_user,
+            )
+
+            created += 1
+
+            results.append(
+                PayrollBulkGenerateResult(
+                    employee_id=candidate["id"],
+                    employee_code=candidate["code"],
+                    employee_name=candidate["name"],
+                    status="created",
+                    message="Payroll generated successfully.",
+                )
+            )
+
+        except HTTPException as exc:
+
+            # Authorization failures must stop the entire operation.
+            if exc.status_code == status.HTTP_403_FORBIDDEN:
+                raise
+
+            if exc.status_code == status.HTTP_409_CONFLICT:
+                skipped += 1
+                result_status = "skipped"
+            else:
+                failed += 1
+                result_status = "failed"
+
+            results.append(
+                PayrollBulkGenerateResult(
+                    employee_id=candidate["id"],
+                    employee_code=candidate["code"],
+                    employee_name=candidate["name"],
+                    status=result_status,
+                    message=str(exc.detail),
+                )
+            )
+
+        except Exception:
+            await db.rollback()
+
+            failed += 1
+
+            results.append(
+                PayrollBulkGenerateResult(
+                    employee_id=candidate["id"],
+                    employee_code=candidate["code"],
+                    employee_name=candidate["name"],
+                    status="failed",
+                    message="Unexpected database or processing error.",
+                )
+            )
+
+    # --------------------------------------------------------
+    # 6. Return generation summary
+    # --------------------------------------------------------
+
+    return PayrollBulkGenerateResponse(
+        total_eligible=len(candidates),
+        created=created,
+        skipped=skipped,
+        failed=failed,
+        results=results,
+    )
 
 # ============================================================
 # LIST PAYROLL RECORDS

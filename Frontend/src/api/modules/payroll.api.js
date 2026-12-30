@@ -7,6 +7,13 @@ export const payrollApi = {
     return request("GET", "/api/payroll/", undefined, { params });
   },
 
+  // Admin/HR: generate draft payroll for all eligible employees.
+generateBulkPayroll(data) {
+  return request("POST", "/api/payroll/generate", data, {
+    timeout: 60000,
+  });
+},
+
   // Get payroll records for a specific employee.
   getEmployeePayroll(employeeId) {
     return request("GET", `/api/payroll/employee/${employeeId}`);

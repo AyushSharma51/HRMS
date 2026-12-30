@@ -170,3 +170,27 @@ class PayrollListResponse(BaseModel):
     total_pages: int
     has_next: bool
     has_previous: bool
+# -----------------------------
+# Bulk Payroll Generation
+# -----------------------------
+
+class PayrollBulkGenerateRequest(BaseModel):
+    month: int = Field(ge=1, le=12)
+    year: int = Field(ge=2000)
+    pay_date: date
+
+
+class PayrollBulkGenerateResult(BaseModel):
+    employee_id: int
+    employee_code: str | None = None
+    employee_name: str
+    status: Literal["created", "skipped", "failed"]
+    message: str
+
+
+class PayrollBulkGenerateResponse(BaseModel):
+    total_eligible: int
+    created: int
+    skipped: int
+    failed: int
+    results: list[PayrollBulkGenerateResult]

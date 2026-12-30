@@ -18,6 +18,8 @@ from app.schemas.payroll import (
     PayrollResponse,
     EmployeePayrollResponse,
     PayrollListResponse,
+    PayrollBulkGenerateRequest,
+    PayrollBulkGenerateResponse,
 )
 
 # Payroll business logic.
@@ -52,7 +54,28 @@ async def create_payroll(
         payroll_data,
         current_user,
     )
-
+# POST /payroll/generate: generate draft payroll for eligible employees.
+@router.post(
+    "/generate",
+    response_model=PayrollBulkGenerateResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generate bulk payroll",
+    description=(
+        "Generate draft payroll for all eligible active employees. "
+        "Admin can generate across companies, while HR is restricted "
+        "to their own company. Existing payroll records are skipped."
+    ),
+)
+async def generate_bulk_payroll(
+    payroll_data: PayrollBulkGenerateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await payroll_service.generate_bulk_payroll(
+        db,
+        payroll_data,
+        current_user,
+    )
 # GET /payroll/: filtered, paginated payroll list.
 @router.get(
     "/",

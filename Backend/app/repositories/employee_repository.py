@@ -385,3 +385,41 @@ async def update_employee(
     except Exception:
         await db.rollback()
         raise
+# Returns employees eligible for bulk payroll generation.
+# Only active, non-deleted employees who joined by the period end are included.
+async def get_employees_for_payroll_generation(
+    db: AsyncSession,
+    *,
+    period_end,
+    company_id: int | None = None,
+) -> list[Employee]:
+
+    statement = (
+        select(Employee)
+        .options(
+            selectinload(Employee.company),
+            selectinload(Employee.designation),
+        )
+        .where(
+            Employee.is_deleted.is_(False),
+            Employee.employment_status == "Active",
+            Employee.joining_date <= period_end,
+        )
+    )
+
+    # HR users are restricted to their own company.
+    # Admin passes company_id=None to include all companies.
+    if company_id is not None:
+        statement = statement.where(
+            Employee.company_id == company_id
+        )
+
+    statement = statement.order_by(
+        Employee.company_id,
+        Employee.first_name,
+        Employee.last_name,
+    )
+
+    result = await db.execute(statement)
+
+    return list(result.scalars().all())
