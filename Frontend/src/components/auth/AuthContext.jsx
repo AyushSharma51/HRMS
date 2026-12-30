@@ -92,6 +92,7 @@ function preloadUserData(authenticatedUser) {
   );
 
   if (employeeId) {
+    // Shared profile data is used by RootLayout, Header, and Profile.
     tasks.push(
       queryClient.prefetchQuery({
         queryKey: ["employees", "detail", employeeId],
@@ -100,56 +101,59 @@ function preloadUserData(authenticatedUser) {
       })
     );
 
-    tasks.push(
-      queryClient.prefetchQuery({
-        queryKey: ["payroll", "employee", employeeId],
-        queryFn: async () =>
-          toList(
-            await payrollApi.getEmployeePayroll(employeeId),
-            "payslips"
-          ),
-        staleTime: 2 * 60 * 1000,
-      })
-    );
+    // Personal attendance and payroll are only needed in the Employee workspace.
+    if (role === "employee") {
+      tasks.push(
+        queryClient.prefetchQuery({
+          queryKey: ["payroll", "employee", employeeId],
+          queryFn: async () =>
+            toList(
+              await payrollApi.getEmployeePayroll(employeeId),
+              "payslips"
+            ),
+          staleTime: 2 * 60 * 1000,
+        })
+      );
 
-    const range = getCurrentWeekRange();
+      const range = getCurrentWeekRange();
 
-    tasks.push(
-      queryClient.prefetchQuery({
-        queryKey: [
-          "attendance",
-          "history",
-          employeeId,
-          range.from,
-          range.to,
-        ],
-        queryFn: async () =>
-          toList(
-            await attendanceApi.getMyRecords(range.from, range.to)
-          ),
-        staleTime: 60 * 1000,
-      })
-    );
+      tasks.push(
+        queryClient.prefetchQuery({
+          queryKey: [
+            "attendance",
+            "history",
+            employeeId,
+            range.from,
+            range.to,
+          ],
+          queryFn: async () =>
+            toList(
+              await attendanceApi.getMyRecords(range.from, range.to)
+            ),
+          staleTime: 60 * 1000,
+        })
+      );
 
-    const today = new Date();
+      const today = new Date();
 
-    tasks.push(
-      queryClient.prefetchQuery({
-        queryKey: [
-          "attendance",
-          "summary",
-          employeeId,
-          today.getFullYear(),
-          today.getMonth() + 1,
-        ],
-        queryFn: () =>
-          attendanceApi.getMySummary(
+      tasks.push(
+        queryClient.prefetchQuery({
+          queryKey: [
+            "attendance",
+            "summary",
+            employeeId,
+            today.getFullYear(),
             today.getMonth() + 1,
-            today.getFullYear()
-          ),
-        staleTime: 2 * 60 * 1000,
-      })
-    );
+          ],
+          queryFn: () =>
+            attendanceApi.getMySummary(
+              today.getMonth() + 1,
+              today.getFullYear()
+            ),
+          staleTime: 2 * 60 * 1000,
+        })
+      );
+    }
   }
 
   if (isHrOrAdmin) {
@@ -184,7 +188,7 @@ function preloadUserData(authenticatedUser) {
     );
   }
 
-  Promise.allSettled(tasks);
+  void Promise.allSettled(tasks);
 }
 
 export function AuthProvider({ children }) {

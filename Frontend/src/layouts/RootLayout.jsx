@@ -191,6 +191,22 @@ export default function RootLayout() {
       document.removeEventListener("keydown", onKey);
     };
   }, [navOpen]);
+  // Close mobile navigation when switching to desktop layout
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+
+    const handleResize = (event) => {
+      if (event.matches) {
+        setNavOpen(false);
+      }
+    };
+
+    mediaQuery.addEventListener("change", handleResize);
+
+    return () => {
+      mediaQuery.removeEventListener("change", handleResize);
+    };
+  }, []);
 
   return (
     <div className={`sf-ui shell${navOpen ? " nav-open" : ""}`}>

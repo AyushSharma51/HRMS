@@ -1,8 +1,8 @@
-
+import { lazy, Suspense } from "react";
 import { useAuth } from "../../components/auth/AuthContext";
 
-import EmployeeHelpCentre from "./EmployeeHelpCentre";
-import AdminHelpCentre from "./AdminHelpCentre";
+const EmployeeHelpCentre = lazy(() => import("./EmployeeHelpCentre"));
+const AdminHelpCentre = lazy(() => import("./AdminHelpCentre"));
 
 export default function HelpCentre() {
   const { user, isLoading } = useAuth();
@@ -16,10 +16,19 @@ export default function HelpCentre() {
   }
 
   const role = String(user?.role || "").toLowerCase();
+  const Page = role === "admin" || role === "hr"
+    ? AdminHelpCentre
+    : EmployeeHelpCentre;
 
-  if (role === "admin" || role === "hr") {
-    return <AdminHelpCentre />;
-  }
-
-  return <EmployeeHelpCentre />;
+  return (
+    <Suspense
+      fallback={
+        <main className="page help-centre-page">
+          <p>Loading Help Centre...</p>
+        </main>
+      }
+    >
+      <Page />
+    </Suspense>
+  );
 }

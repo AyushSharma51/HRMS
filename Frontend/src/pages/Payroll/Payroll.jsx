@@ -35,12 +35,20 @@ export default function Payroll() {
     queryKey: ["payroll", "all"],
     queryFn: async () => {
       const data = await payrollApi.getPayrolls();
-      return toRecords(data).sort(
-        (a, b) => b.year - a.year || b.month - a.month || b.id - a.id
-      );
+      return toRecords(data);
     },
     staleTime: 2 * 60 * 1000,
   });
+
+  // Keep the shared payroll cache in its original API order. Sort only for this view
+  // so other pages using ["payroll", "all"] receive consistent cached data.
+  const sortedRecords = useMemo(
+    () =>
+      [...records].sort(
+        (a, b) => b.year - a.year || b.month - a.month || b.id - a.id
+      ),
+    [records]
+  );
 
   const summary = useMemo(() => {
     if (!records.length) {
@@ -115,10 +123,10 @@ export default function Payroll() {
           value: p.net,
         })),
     };
-  }, [records]);
+  }, [sortedRecords]);
 
   function exportCsv() {
-    if (!records.length) return;
+    if (!sortedRecords.length) return;
 
     const headers = [
       "id",
@@ -150,7 +158,7 @@ export default function Payroll() {
 
     const csvRows = [
       headers.join(","),
-      ...records.map((r) =>
+      ...sortedRecords.map((r) =>
         headers.map((h) => JSON.stringify(r[h] ?? "")).join(",")
       ),
     ];
@@ -186,7 +194,7 @@ export default function Payroll() {
                 type="button"
                 className="btn"
                 onClick={exportCsv}
-                disabled={!records.length}
+                disabled={!sortedRecords.length}
               >
                 <Download {...ICON} size={16} /> Export CSV
               </button>
