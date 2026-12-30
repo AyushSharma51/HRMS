@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.core.config import settings
 from app.database import Base
 from app import models
+from app.models.salary_profile import SalaryProfile
 
 
 config = context.config

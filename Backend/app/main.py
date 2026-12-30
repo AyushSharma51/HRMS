@@ -1,5 +1,4 @@
 # Application entry point: creates the FastAPI app and connects all routes.
-
 # FastAPI, CORS support and a helper for running raw SQL.
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -25,6 +24,7 @@ from app.routes.payslip_routes import router as payslip_router
 from app.routes.employee_document_routes import router as employee_document_router
 from app.routes.organization_routes import router as organization_router
 from app.routes.ticket_routes import router as ticket_router
+from app.routes.salary_profile_routes import router as salary_profile_router
 
 # Code before yield runs at startup; code after it runs at shutdown.
 @asynccontextmanager
@@ -78,6 +78,7 @@ app.include_router(payslip_router, prefix="/api")
 app.include_router(employee_document_router, prefix="/api")
 app.include_router(organization_router,prefix="/api")
 app.include_router(ticket_router,prefix="/api")
+app.include_router(salary_profile_router, prefix="/api")
 
 # GET /health: reports whether the app can reach the database.
 @app.get("/health")

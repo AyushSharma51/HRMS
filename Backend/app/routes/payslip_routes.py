@@ -1,5 +1,5 @@
 
-# Payslip routes: download original generated payslip PDFs.
+# Payslip routes: download generated payslip PDFs.
 
 from __future__ import annotations
 
@@ -43,14 +43,16 @@ def validate_payroll_period(year: int, month: int):
 def create_pdf_response(
     pdf_bytes: bytes,
     filename: str,
-):
+) -> Response:
     """Return the generated PDF as a private file download."""
 
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": (
+                f'attachment; filename="{filename}"'
+            ),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },
@@ -62,8 +64,8 @@ async def get_payroll_for_period(
     employee_id: int,
     year: int,
     month: int,
-):
-    """Find a payroll record for an employee and payroll period."""
+) -> Payroll:
+    """Find a finalized payroll record for an employee and period."""
 
     result = await db.execute(
         select(Payroll).where(
@@ -81,7 +83,40 @@ async def get_payroll_for_period(
             detail="Payslip not available for this period.",
         )
 
+    # Draft payrolls must not be available as official payslips.
+    if payroll.status not in {"approved", "paid"}:
+        raise HTTPException(
+            status_code=404,
+            detail="Payslip is not available for this payroll period.",
+        )
+
     return payroll
+
+
+def generate_pdf(
+    payroll: Payroll,
+    joining_date=None,
+) -> bytes:
+    """Generate a payslip and handle template configuration errors."""
+
+    try:
+        return generate_payslip_pdf(
+            payroll=payroll,
+            joining_date=joining_date,
+        )
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=500,
+            detail="Payslip template or font is not configured on the server.",
+        )
+
+    except Exception:
+        # Keep internal PDF generation errors out of API responses.
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate payslip. Please try again later.",
+        )
 
 
 # ---------------------------------------------------------
@@ -108,32 +143,32 @@ async def download_payslip(
 
     validate_payroll_period(year, month)
 
-    payroll = await get_payroll_for_period(
-        db=db,
-        employee_id=user.employee_id,
-        year=year,
-        month=month,
-    )
-
     employee_result = await db.execute(
-        select(Employee.joining_date).where(
+        select(Employee).where(
             Employee.id == user.employee_id,
             Employee.is_deleted.is_(False),
         )
     )
 
-    joining_date = employee_result.scalar_one_or_none()
+    employee = employee_result.scalar_one_or_none()
 
-    try:
-        pdf_bytes = generate_payslip_pdf(
-            payroll=payroll,
-            joining_date=joining_date,
-        )
-    except FileNotFoundError:
+    if employee is None:
         raise HTTPException(
-            status_code=500,
-            detail="Payslip template is not configured on the server.",
+            status_code=404,
+            detail="Employee record not found.",
         )
+
+    payroll = await get_payroll_for_period(
+        db=db,
+        employee_id=employee.id,
+        year=year,
+        month=month,
+    )
+
+    pdf_bytes = generate_pdf(
+        payroll=payroll,
+        joining_date=employee.joining_date,
+    )
 
     filename = f"payslip-{year}-{month:02d}.pdf"
 
@@ -166,7 +201,7 @@ async def download_employee_payslip(
 ):
     validate_payroll_period(year, month)
 
-    # Check whether the Admin/HR is allowed to access this employee.
+    # Verify Admin/HR access to the selected employee.
     employee = await check_employee_access(
         db=db,
         current_user=user,
@@ -180,16 +215,10 @@ async def download_employee_payslip(
         month=month,
     )
 
-    try:
-        pdf_bytes = generate_payslip_pdf(
-            payroll=payroll,
-            joining_date=employee.joining_date,
-        )
-    except FileNotFoundError:
-        raise HTTPException(
-            status_code=500,
-            detail="Payslip template is not configured on the server.",
-        )
+    pdf_bytes = generate_pdf(
+        payroll=payroll,
+        joining_date=employee.joining_date,
+    )
 
     filename = (
         f"payslip-{employee.employee_code}-{year}-{month:02d}.pdf"
