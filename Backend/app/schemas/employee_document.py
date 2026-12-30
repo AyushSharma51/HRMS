@@ -17,3 +17,22 @@ class EmployeeDocumentResponse(BaseModel):
     uploaded_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+class FullAndFinalPayload(BaseModel):
+    # Optional overrides (auto-filled from DB when empty)
+    employee_name: str | None = Field(default=None, max_length=255)
+    employee_code: str | None = Field(default=None, max_length=50)
+    designation: str | None = Field(default=None, max_length=150)
+    department: str | None = Field(default=None, max_length=150)
+    company_name: str | None = Field(default=None, max_length=255)
+
+    # Required admin-provided fields
+    ref_no: str = Field(min_length=1, max_length=100)
+    letter_date: str = Field(min_length=1, max_length=50)
+    last_working_day: str = Field(min_length=1, max_length=50)
+    amount_in_words: str = Field(min_length=1, max_length=300)
+    net_amount: str = Field(min_length=1, max_length=50)
+
+    # Editable fields with safe defaults
+    payment_mode: str = Field(default="NEFT / IMPS / RTGS", max_length=100)
+    payment_timeline: str = Field(default="Within working 45 Days", max_length=100)
