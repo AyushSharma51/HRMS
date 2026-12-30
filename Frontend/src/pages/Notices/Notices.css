@@ -75,4 +75,150 @@
   color: var(--muted);
 }
  
+
+/* =========================================
+   NOTICES - CONSISTENT FIELD STYLING
+========================================= */
+
+/* Search and filter toolbar */
+.toolbar:has(> .search-field) {
+  align-items: center;
+  gap: 10px;
+}
+
+/* Search container */
+.toolbar:has(> .search-field) .search-field {
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.toolbar:has(> .search-field) .search-field:focus-within {
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
+}
+
+/* Search input */
+.toolbar:has(> .search-field) .search-field input,
+.toolbar:has(> .search-field) .search-field input:focus {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0 12px 0 34px;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* All toolbar dropdowns */
+.toolbar:has(> .search-field) > select {
+  flex: 1 1 145px;
+  width: auto;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Toolbar dropdown focus */
+.toolbar:has(> .search-field) > select:focus {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
+}
+
+/* Important and Pinned checkboxes */
+.toolbar:has(> .search-field) > .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.toolbar:has(> .search-field) > .check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* New/Edit Notice form fields */
+.notice-form .form-grid label:not(.check) > input,
+.notice-form .form-grid label:not(.check) > select,
+.notice-form .form-grid label:not(.check) > textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Message textarea */
+.notice-form .form-grid label > textarea {
+  min-height: 130px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Form field focus */
+.notice-form .form-grid label:not(.check) > input:focus,
+.notice-form .form-grid label:not(.check) > select:focus,
+.notice-form .form-grid label:not(.check) > textarea:focus {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
+}
+
+/* Keep checkbox fields unchanged */
+.notice-form .check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+}
+
+.notice-form .check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* Responsive toolbar */
+@media (max-width: 650px) {
+  .toolbar:has(> .search-field) .search-field {
+    flex: 1 1 100%;
+  }
+
+  .toolbar:has(> .search-field) > select {
+    flex: 1 1 calc(50% - 5px);
+  }
+}
+
  

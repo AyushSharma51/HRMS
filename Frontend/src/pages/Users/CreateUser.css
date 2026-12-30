@@ -240,3 +240,41 @@
     width: 100%;
   }
 }
+
+/* =========================================
+   CREATE / EDIT USER - FIELD ALIGNMENT
+========================================= */
+
+.create-user-field input,
+.create-user-field select {
+  display: block;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Password input with visibility button */
+.create-user-password {
+  width: 100%;
+  min-width: 0;
+}
+
+.create-user-password input {
+  padding-right: 48px;
+}
+
+/* Consistent focus */
+.create-user-field input:focus,
+.create-user-field select:focus {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
+}
