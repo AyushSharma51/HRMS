@@ -1,11 +1,15 @@
-
 import { request } from "../utils/request";
 
 export const employeeApi = {
   // Employee CRUD
-  getEmployees(companyId = null) {
+  getEmployees(companyId = null, options = {}) {
     return request("GET", "/api/employees/", undefined, {
-      params: companyId ? { company_id: companyId } : {},
+      params: {
+        ...(companyId ? { company_id: companyId } : {}),
+        page: options.page ?? 1,
+        page_size: options.page_size ?? 100,
+        ...(options.search ? { search: options.search } : {}),
+      },
     });
   },
 
@@ -31,7 +35,9 @@ export const employeeApi = {
 
   getDeletedEmployees(companyId = null) {
     return request("GET", "/api/employees/deleted", undefined, {
-      params: companyId ? { company_id: companyId } : {},
+      params: companyId
+        ? { company_id: companyId, page: 1, page_size: 100 }
+        : { page: 1, page_size: 100 },
     });
   },
 

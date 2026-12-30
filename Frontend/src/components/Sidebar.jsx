@@ -140,7 +140,7 @@ export default function Sidebar({
       <NavLink
         key={to}
         to={to}
-        end={to === "/"}
+        end={to === "/" || to === "/attendance"}
         onClick={onClose}
         className={({ isActive }) =>
           `railbtn${sub ? " subnav" : ""}${isActive ? " current" : ""}`

@@ -330,3 +330,14 @@
     width: 100%;
   }
 }
+/* Desktop: hide sidebar close button */
+.rail-close {
+  display: none !important;
+}
+
+/* Mobile: show sidebar close button */
+@media (max-width: 767px) {
+  .rail-close {
+    display: inline-flex !important;
+  }
+}
