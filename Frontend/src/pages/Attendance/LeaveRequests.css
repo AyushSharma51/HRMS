@@ -435,3 +435,45 @@
     flex: 1;
   }
 }
+
+/* =========================================
+   LEAVE REQUESTS - FORM FIELD ALIGNMENT
+========================================= */
+
+/* Status filter dropdown */
+.leave-requests-page .lr-status-filter {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Review comment textarea */
+.leave-requests-page .lr-review-section textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  padding: 11px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Consistent focus effect */
+.leave-requests-page .lr-status-filter:focus,
+.leave-requests-page .lr-review-section textarea:focus {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
+}

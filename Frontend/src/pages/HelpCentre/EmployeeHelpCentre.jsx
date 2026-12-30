@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,11 +19,36 @@ import { ticketApi } from "../../api/modules/ticket.api";
 import "./HelpCentre.css";
 
 const categories = [
-  { title: "Payroll & salary", value: "payroll_salary", icon: Wallet, color: "blue" },
-  { title: "Attendance & leave", value: "attendance_leave", icon: CalendarDays, color: "green" },
-  { title: "Employee information", value: "employee_information", icon: Users, color: "purple" },
-  { title: "Technical issue", value: "technical_issue", icon: ShieldCheck, color: "orange" },
-  { title: "General query", value: "general_query", icon: ClipboardList, color: "blue" },
+  {
+    title: "Payroll & salary",
+    value: "payroll_salary",
+    icon: Wallet,
+    color: "blue",
+  },
+  {
+    title: "Attendance & leave",
+    value: "attendance_leave",
+    icon: CalendarDays,
+    color: "green",
+  },
+  {
+    title: "Employee information",
+    value: "employee_information",
+    icon: Users,
+    color: "purple",
+  },
+  {
+    title: "Technical issue",
+    value: "technical_issue",
+    icon: ShieldCheck,
+    color: "orange",
+  },
+  {
+    title: "General query",
+    value: "general_query",
+    icon: ClipboardList,
+    color: "blue",
+  },
 ];
 
 const statusLabels = {
@@ -79,8 +103,7 @@ export default function EmployeeHelpCentre() {
   });
 
   const messageMutation = useMutation({
-    mutationFn: () =>
-      ticketApi.addTicketMessage(selectedTicket, reply.trim()),
+    mutationFn: () => ticketApi.addTicketMessage(selectedTicket, reply.trim()),
     onSuccess: () => {
       setReply("");
 
@@ -131,9 +154,7 @@ export default function EmployeeHelpCentre() {
       <div className="help-centre-heading">
         <div>
           <h1>Help Centre</h1>
-          <p>Home / Help Centre
-
-          </p>
+          <p>Home / Help Centre</p>
         </div>
 
         <button
@@ -356,9 +377,7 @@ export default function EmployeeHelpCentre() {
             {detailQuery.isLoading ? (
               <p>Loading ticket details...</p>
             ) : detailQuery.isError ? (
-              <p className="ticket-error">
-                Unable to load ticket details.
-              </p>
+              <p className="ticket-error">Unable to load ticket details.</p>
             ) : ticketDetails ? (
               <>
                 <div className="ticket-detail-info">
@@ -367,16 +386,14 @@ export default function EmployeeHelpCentre() {
                   <p>{ticketDetails.ticket_number}</p>
 
                   <span className={`ticket-status ${ticketDetails.status}`}>
-                    {statusLabels[ticketDetails.status] ||
-                      ticketDetails.status}
+                    {statusLabels[ticketDetails.status] || ticketDetails.status}
                   </span>
 
                   <p>{ticketDetails.description}</p>
 
                   {ticketDetails.resolution && (
                     <p>
-                      <strong>Resolution:</strong>{" "}
-                      {ticketDetails.resolution}
+                      <strong>Resolution:</strong> {ticketDetails.resolution}
                     </p>
                   )}
                 </div>
@@ -390,6 +407,16 @@ export default function EmployeeHelpCentre() {
                   {ticketDetails.messages?.length ? (
                     ticketDetails.messages.map((message) => (
                       <div className="ticket-message" key={message.id}>
+                        <div className="ticket-message-header">
+                          <strong>
+                            {message.sender?.employee_name ||
+                              message.sender?.email ||
+                              "Unknown sender"}
+                          </strong>
+
+                          <span>{message.sender?.role || "User"}</span>
+                        </div>
+
                         <p>{message.message}</p>
 
                         <small>
@@ -403,10 +430,7 @@ export default function EmployeeHelpCentre() {
                 </div>
 
                 {!["resolved", "closed"].includes(ticketDetails.status) && (
-                  <form
-                    className="ticket-reply-form"
-                    onSubmit={handleReply}
-                  >
+                  <form className="ticket-reply-form" onSubmit={handleReply}>
                     <textarea
                       rows={3}
                       minLength={1}
@@ -424,9 +448,7 @@ export default function EmployeeHelpCentre() {
                     >
                       <Send size={16} />
 
-                      {messageMutation.isPending
-                        ? "Sending..."
-                        : "Send reply"}
+                      {messageMutation.isPending ? "Sending..." : "Send reply"}
                     </button>
 
                     {messageMutation.isError && (
