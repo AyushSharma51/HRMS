@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../components/auth/AuthContext";
@@ -80,6 +80,12 @@ export default function NoticesPage() {
   const [error, setError] = useState("");
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timeoutId);
+  }, [search]);
   const [category, setCategory] = useState("all");
   const [audienceType, setAudienceType] = useState("all");
   const [isImportant, setIsImportant] = useState(false);
@@ -92,7 +98,7 @@ export default function NoticesPage() {
   const noticeParams = {
     page,
     page_size: pageSize,
-    search,
+    search: debouncedSearch,
     category,
     audience_type: audienceType,
     is_important: isImportant ? true : undefined,

@@ -60,6 +60,7 @@ export default function LeaveRequests() {
         sort_by: "created_at",
         sort_order: "desc",
       }),
+    staleTime: 60 * 1000,
   });
 
   const reviewMutation = useMutation({

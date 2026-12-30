@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { useInView } from "../../hooks/useInView";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -97,13 +98,14 @@ function EmployeeNode({
     searchActive || (expanded[employee.id] ?? showAll);
 
 
-  // Fetch this employee's profile photo.
+  // Fetch this employee's profile photo only near the viewport.
+  const [avatarRef, isNearViewport] = useInView();
   const photoQuery = useQuery({
     queryKey: ["employees", "photo", employee.id],
 
     queryFn: () => employeeApi.getEmployeePhoto(employee.id),
 
-    enabled: Boolean(employee.profile_photo_path),
+    enabled: isNearViewport && Boolean(employee.profile_photo_path),
 
     staleTime: 5 * 60 * 1000,
 
@@ -126,10 +128,12 @@ function EmployeeNode({
 
         <div className="org-card-top">
 
-          <div className="org-avatar">
+          <div ref={avatarRef} className="org-avatar">
             {photoUrl && !photoFailed ? (
               <img
                 src={photoUrl}
+                loading="lazy"
+                decoding="async"
                 alt={`${employee.full_name} profile`}
                 className="org-profile-photo"
                 onError={() => setPhotoFailed(true)}
@@ -225,10 +229,9 @@ export default function OrgChart() {
   const [expanded, setExpanded] = useState({});
   const [showAll, setShowAll] = useState(true);
 
-
   // Admin uses their employee record to identify the company.
   const employeeQuery = useQuery({
-    queryKey: ["organization", "current-employee", user?.employee_id],
+    queryKey: ["employees", "detail", user?.employee_id],
 
     queryFn: () => employeeApi.getEmployee(user.employee_id),
 
