@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   useMutation,
@@ -9,6 +9,7 @@ import {
 import {
   Camera,
   Check,
+  ChevronDown,
   Eye,
   LayoutGrid,
   List,
@@ -196,6 +197,32 @@ function EmployeeDirectoryPerson({ employee, detail }) {
   );
 }
 
+function EmployeeMobilePhoto({ employee }) {
+  const photoQuery = useQuery({
+    queryKey: ["employees", "photo", employee.apiId],
+    queryFn: () => employeeApi.getEmployeePhoto(employee.apiId),
+    enabled: employee.apiId != null && Boolean(employee.profilePhotoPath),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const photo = getPhotoUrl(photoQuery.data);
+  const initials = (employee.fullName || "Employee")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  return photo ? (
+    <img className="mobile-employee-avatar" src={photo} alt={`${employee.fullName} profile`} />
+  ) : (
+    <span className="mobile-employee-avatar mobile-employee-avatar-fallback" aria-hidden="true">
+      {initials || "E"}
+    </span>
+  );
+}
+
 export default function EmployeesPage() {
   const { currentRole, activeUser } = useOutletContext();
 
@@ -248,7 +275,29 @@ export default function EmployeesPage() {
 
   const [employeeOverrides, setEmployeeOverrides] = useState({});
 
-  const [viewMode, setViewMode] = useState("table");
+  const [viewMode, setViewMode] = useState(() =>
+    window.matchMedia("(max-width: 767px)").matches
+      ? "cards"
+      : "table"
+  );
+
+  // Keep the employee directory layout comfortable on smaller screens.
+  // Mobile uses cards; tablet and desktop use the table by default.
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+
+    const handleScreenChange = (event) => {
+      setViewMode(event.matches ? "cards" : "table");
+    };
+
+    mediaQuery.addEventListener("change", handleScreenChange);
+
+    return () => {
+      mediaQuery.removeEventListener("change", handleScreenChange);
+    };
+  }, []);
+  const [expandedEmployeeId, setExpandedEmployeeId] = useState(null);
+
   const [searchQuery, setSearchQuery] = useState("");
 
   const [departmentFilter, setDepartmentFilter] = useState("all");
@@ -974,6 +1023,72 @@ export default function EmployeesPage() {
             <div className="card">
               <p className="empty">No matching employees.</p>
             </div>
+          ) : (
+            <div className="mobile-employee-list" aria-label="Employee directory">
+              {filteredEmployees.map((emp) => {
+                const mobileEmployeeKey = String(emp.apiId ?? emp.id);
+                const isExpanded = expandedEmployeeId === mobileEmployeeKey;
+                const canEditRow =
+                  canEditAny ||
+                  String(emp.id) === String(currentUserId) ||
+                  String(emp.apiId) === String(currentUserId);
+
+                return (
+                  <article className={`mobile-employee-item${isExpanded ? " is-expanded" : ""}`} key={`mobile-${emp.id}`}>
+                    <button
+                      type="button"
+                      className="mobile-employee-summary"
+                      aria-expanded={isExpanded}
+                      aria-controls={`employee-extra-${mobileEmployeeKey}`}
+                      onClick={() => setExpandedEmployeeId(isExpanded ? null : mobileEmployeeKey)}
+                    >
+                      <EmployeeMobilePhoto employee={emp} />
+                      <span className="mobile-employee-identity">
+                        <small className="mobile-employee-id">{emp.id}</small>
+                        <strong>{emp.fullName || "Unnamed employee"}</strong>
+                      </span>
+                      <ChevronDown {...ICON} className="mobile-employee-chevron" size={19} aria-hidden="true" />
+                    </button>
+
+                    {isExpanded && (
+                      <div className="mobile-employee-expanded" id={`employee-extra-${mobileEmployeeKey}`}>
+                        <div className="mobile-employee-status-row">
+                          <Pill>{emp.status || "Active"}</Pill>
+                          {emp.pendingApproval && <Pill tone="warn">HR approval pending</Pill>}
+                        </div>
+                        <dl className="mobile-employee-details">
+                          <div><dt>Designation</dt><dd>{emp.jobTitle || "—"}</dd></div>
+                          <div><dt>Department</dt><dd>{emp.department || "—"}</dd></div>
+                          <div><dt>Email</dt><dd>{emp.email || "—"}</dd></div>
+                          <div><dt>Phone</dt><dd>{emp.phone || "—"}</dd></div>
+                          <div><dt>Work mode</dt><dd>{emp.workMode || "—"}</dd></div>
+                          <div><dt>Reporting manager</dt><dd>{emp.reportingManager || "—"}</dd></div>
+                          <div><dt>Joining date</dt><dd>{emp.joiningDate || "—"}</dd></div>
+                          <div><dt>Employment type</dt><dd>{emp.employmentType || "—"}</dd></div>
+                        </dl>
+                        <div className="mobile-employee-actions">
+                          <button type="button" className="btn row-btn" onClick={() => openViewModal(emp)}>
+                            <Eye {...ICON} size={15} /> View full profile
+                          </button>
+                          {canEditRow && (
+                            <button type="button" className="btn-primary row-btn" onClick={() => openEditModal(emp)}>
+                              <Pencil {...ICON} size={15} /> {canEditAny ? "Edit employee" : "Update profile"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="desktop-employee-directory">
+          {filteredEmployees.length === 0 ? (
+            <div className="card">
+              <p className="empty">No matching employees.</p>
+            </div>
           ) : viewMode === "cards" ? (
             <div className="emp-grid">
               {filteredEmployees.map((emp) => {
@@ -1159,6 +1274,7 @@ export default function EmployeesPage() {
               </TableScroll>
             </div>
           )}
+          </div>
         </>
       )}
 
@@ -1606,3 +1722,4 @@ export default function EmployeesPage() {
     </>
   );
 }
+
