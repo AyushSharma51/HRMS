@@ -47,6 +47,9 @@ app = FastAPI(
 origins = [
     "https://hrms-mocha-five.vercel.app",
     "http://localhost:5173",
+    "https://localhost",
+    "http://localhost",
+    "capacitor://localhost",   # for iOS later
 ]
 
 

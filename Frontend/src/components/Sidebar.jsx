@@ -54,6 +54,10 @@ const ADMIN_HR_NAV = [
       { to: "/attendance/my-attendance", label: "My Attendance" },
       { to: "/attendance/my-leave", label: "My Leave" },
       { to: "/attendance", label: "Daily Logs" },
+      {
+        to: "/attendance/corrections",
+        label: "Attendance Corrections",
+      },
       { to: "/attendance/leave-requests", label: "Leave Requests" },
     ],
   },
@@ -136,7 +140,7 @@ export default function Sidebar({
       <NavLink
         key={to}
         to={to}
-        end={to === "/"}
+        end={to === "/" || to === "/attendance"}
         onClick={onClose}
         className={({ isActive }) =>
           `railbtn${sub ? " subnav" : ""}${isActive ? " current" : ""}`
