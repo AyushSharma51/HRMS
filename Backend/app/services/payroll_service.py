@@ -1,18 +1,26 @@
-# Payroll service: salary calculation, permissions, caching and payroll records.
 
-# Decimal avoids floating point errors in money calculations.
+from calendar import monthrange
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+import hashlib
+import json
 
-# HTTP errors and the async database session.
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# Model, schemas, repository, cache helpers, roles and access control.
 from app.models.payroll import Payroll
-from app.schemas.payroll import EmployeePayrollResponse, PayrollCreate, PayrollResponse, PayrollUpdate
+from app.schemas.payroll import (
+    EmployeePayrollResponse,
+    PayrollCreate,
+    PayrollResponse,
+    PayrollUpdate,
+)
+
 from app.repositories import payroll_repository as payroll_repo
-import hashlib
-import json
+from app.repositories import salary_profile_repository as salary_profile_repo
+from app.repositories import attendance_repository as attendance_repo
+from app.repositories import leave_repository as leave_repo
+from app.repositories import holiday_repository as holiday_repo
 
 from app.core.cache import (
     get_cache,
@@ -23,16 +31,62 @@ from app.core.permissions import Role
 from app.core.access_control import check_employee_access
 
 
-# Reusable money constants.
+# ============================================================
+# CONSTANTS
+# ============================================================
+
 ZERO = Decimal("0.00")
+ONE = Decimal("1.00")
+HALF = Decimal("0.50")
+
 TWO_PLACES = Decimal("0.01")
 
-# Builds a unique cache key from the user and the filters.
+# Salary is divided by 30 irrespective of the number of
+# calendar days in a particular month.
+MONTHLY_SALARY_DIVISOR = Decimal("30")
+
+# Quarterly paid-leave allowances.
+QUARTERLY_CL_ALLOWANCE = Decimal("4.00")
+QUARTERLY_SL_ALLOWANCE = Decimal("2.00")
+
+# Leave year runs from April to March.
+# Q1: April-June
+# Q2: July-September
+# Q3: October-December
+# Q4: January-March
+
+
+# ============================================================
+# GENERAL HELPERS
+# ============================================================
+
+def money(value) -> Decimal:
+    """
+    Convert a number into Decimal with two decimal places.
+
+    Decimal is used instead of float to avoid monetary
+    calculation inaccuracies.
+    """
+
+    return Decimal(
+        str(value if value is not None else 0)
+    ).quantize(
+        TWO_PLACES,
+        rounding=ROUND_HALF_UP,
+    )
+
+
 def payroll_cache_key(
     operation: str,
     current_user,
     **filters,
 ) -> str:
+    """
+    Generate a unique cache key for a payroll operation.
+
+    User ID and role are included so that cached results
+    are not accidentally shared between different users.
+    """
 
     payload = {
         "user_id": current_user.id,
@@ -53,14 +107,94 @@ def payroll_cache_key(
     return f"payroll:{operation}:{digest}"
 
 
-def money(value: Decimal | int | float | None) -> Decimal:
-    """Convert a value into a two-decimal Decimal."""
+def month_range(year: int, month: int) -> tuple[date, date]:
+    """
+    Return the first and last calendar dates of a month.
 
-    return Decimal(str(value if value is not None else 0)).quantize(
-        TWO_PLACES,
-        rounding=ROUND_HALF_UP,
+    Both dates are inclusive.
+    """
+
+    last_day = monthrange(year, month)[1]
+
+    return (
+        date(year, month, 1),
+        date(year, month, last_day),
     )
 
+
+def iter_dates(
+    start_date: date,
+    end_date: date,
+):
+    """Yield every calendar date between two dates, inclusive."""
+
+    current = start_date
+
+    while current <= end_date:
+        yield current
+        current += timedelta(days=1)
+
+
+def get_quarter_start(day: date) -> date:
+    """
+    Return the beginning of the financial-year quarter.
+
+    Financial year:
+        April-March
+    """
+
+    if day.month in (4, 5, 6):
+        return date(day.year, 4, 1)
+
+    if day.month in (7, 8, 9):
+        return date(day.year, 7, 1)
+
+    if day.month in (10, 11, 12):
+        return date(day.year, 10, 1)
+
+    if day.month in (1, 2, 3):
+        return date(day.year, 1, 1)
+
+    raise ValueError("Invalid month.")
+
+
+def get_quarter_end(day: date) -> date:
+    """Return the last day of the financial-year quarter."""
+
+    if day.month in (4, 5, 6):
+        return date(day.year, 6, 30)
+
+    if day.month in (7, 8, 9):
+        return date(day.year, 9, 30)
+
+    if day.month in (10, 11, 12):
+        return date(day.year, 12, 31)
+
+    if day.month in (1, 2, 3):
+        return date(day.year, 3, 31)
+
+    raise ValueError("Invalid month.")
+
+
+def round_leave_days(days: Decimal) -> Decimal:
+    """
+    Round leave days to the nearest half day.
+
+    This preserves half-day attendance calculations.
+    """
+
+    return (
+        (days * 2).quantize(
+            Decimal("1"),
+            rounding=ROUND_HALF_UP,
+        )
+        / 2
+    ).quantize(TWO_PLACES)
+
+
+# ============================================================
+# INDIAN CURRENCY TO WORDS
+# ============================================================
 
 def number_to_words(number: int) -> str:
     """Convert a non-negative integer into Indian number words."""
@@ -68,21 +202,44 @@ def number_to_words(number: int) -> str:
     if number < 0:
         raise ValueError("Number cannot be negative.")
 
-    # Word lists: a tens entry's index is its tens digit.
     ones = [
-        "", "One", "Two", "Three", "Four", "Five", "Six",
-        "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
-        "Thirteen", "Fourteen", "Fifteen", "Sixteen",
-        "Seventeen", "Eighteen", "Nineteen",
+        "",
+        "One",
+        "Two",
+        "Three",
+        "Four",
+        "Five",
+        "Six",
+        "Seven",
+        "Eight",
+        "Nine",
+        "Ten",
+        "Eleven",
+        "Twelve",
+        "Thirteen",
+        "Fourteen",
+        "Fifteen",
+        "Sixteen",
+        "Seventeen",
+        "Eighteen",
+        "Nineteen",
     ]
 
     tens = [
-        "", "", "Twenty", "Thirty", "Forty", "Fifty",
-        "Sixty", "Seventy", "Eighty", "Ninety",
+        "",
+        "",
+        "Twenty",
+        "Thirty",
+        "Forty",
+        "Fifty",
+        "Sixty",
+        "Seventy",
+        "Eighty",
+        "Ninety",
     ]
 
-    # Recursive helper that converts one part of the number.
     def convert(n: int) -> str:
+
         if n == 0:
             return ""
 
@@ -98,10 +255,13 @@ def number_to_words(number: int) -> str:
             return (
                 ones[n // 100]
                 + " Hundred"
-                + (" " + convert(n % 100) if n % 100 else "")
+                + (
+                    " " + convert(n % 100)
+                    if n % 100
+                    else ""
+                )
             )
 
-        # Indian grouping: crore, lakh, thousand.
         for divisor, label in [
             (10_000_000, "Crore"),
             (100_000, "Lakh"),
@@ -112,36 +272,45 @@ def number_to_words(number: int) -> str:
                     convert(n // divisor)
                     + " "
                     + label
-                    + (" " + convert(n % divisor) if n % divisor else "")
+                    + (
+                        " " + convert(n % divisor)
+                        if n % divisor
+                        else ""
+                    )
                 )
 
-        return convert(n // 1000) + " Thousand" + (
-            " " + convert(n % 1000) if n % 1000 else ""
-        )
+        return ""
 
     return convert(number) or "Zero"
 
 
 def amount_in_words(amount: Decimal) -> str:
-    """Convert an amount into Indian Rupees words."""
+    """Convert an amount into Indian Rupees and Paise words."""
 
     amount = money(amount)
 
     if amount < ZERO:
         raise ValueError("Amount cannot be negative.")
 
-    # Split the amount into rupees and paise.
     rupees = int(amount)
-    paise = int((amount - Decimal(rupees)) * 100)
+
+    paise = int(
+        (amount - Decimal(rupees)) * 100
+    )
 
     result = f"{number_to_words(rupees)} Rupees"
 
     if paise:
-        result += f" and {number_to_words(paise)} Paise"
+        result += (
+            f" and {number_to_words(paise)} Paise"
+        )
 
     return result + " Only"
 
 
+# ============================================================
+# PAYROLL TOTAL CALCULATION
+# ============================================================
 
 def calculate_payroll_totals(
     basic: Decimal,
@@ -156,12 +325,18 @@ def calculate_payroll_totals(
     employer_pf: Decimal,
     employer_esi: Decimal,
 ) -> dict:
-    """Calculate payroll earnings, deductions and net payable."""
+    """
+    Calculate gross earnings, deductions and net payable.
 
-    # Round every input to two decimal places.
+    Employer PF and employer ESI are stored separately.
+    They are not deducted from the employee's net salary.
+    """
+
     values = {
         "basic": money(basic),
-        "house_rent_allowance": money(house_rent_allowance),
+        "house_rent_allowance": money(
+            house_rent_allowance
+        ),
         "special_allowance": money(special_allowance),
         "income_tax": money(income_tax),
         "provident_fund": money(provident_fund),
@@ -173,22 +348,26 @@ def calculate_payroll_totals(
         "employer_esi": money(employer_esi),
     }
 
-    # No component may be negative.
+    # Validate every monetary component.
     for field, value in values.items():
+
         if value < ZERO:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"{field.replace('_', ' ').title()} cannot be negative.",
+                detail=(
+                    f"{field.replace('_', ' ').title()} "
+                    "cannot be negative."
+                ),
             )
 
-    # Gross earnings = basic + HRA + special allowance.
+    # Gross earnings consist of the three earning components.
     gross_earnings = money(
         values["basic"]
         + values["house_rent_allowance"]
         + values["special_allowance"]
     )
 
-    # Deductions: tax, PF, ESI, professional tax and others.
+    # Employee deductions.
     total_deductions = money(
         values["income_tax"]
         + values["provident_fund"]
@@ -197,12 +376,16 @@ def calculate_payroll_totals(
         + values["other_deductions"]
     )
 
-    total_net_pay = money(gross_earnings - total_deductions)
+    total_net_pay = money(
+        gross_earnings - total_deductions
+    )
 
     if total_net_pay < ZERO:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Total deductions cannot exceed gross earnings.",
+            detail=(
+                "Total deductions cannot exceed gross earnings."
+            ),
         )
 
     # Reimbursements are added after deductions.
@@ -216,20 +399,515 @@ def calculate_payroll_totals(
         "total_deductions": total_deductions,
         "total_net_pay": total_net_pay,
         "total_net_payable": total_net_payable,
-        "amount_in_words": amount_in_words(total_net_payable),
+        "amount_in_words": amount_in_words(
+            total_net_payable
+        ),
     }
 
-    
+
+# ============================================================
+# SALARY PROFILE CALCULATION
+# ============================================================
+
+def get_profile_for_day(
+    profiles: list,
+    day: date,
+):
+    """
+    Find the salary profile effective on a particular date.
+
+    Salary profile history is sorted newest first, so the
+    first matching profile is used.
+    """
+
+    for profile in profiles:
+
+        if profile.effective_from > day:
+            continue
+
+        if (
+            profile.effective_to is not None
+            and profile.effective_to < day
+        ):
+            continue
+
+        return profile
+
+    return None
+
+
+def calculate_monthly_salary(
+    profiles: list,
+    start_date: date,
+    end_date: date,
+) -> dict:
+    """
+    Calculate salary for a payroll month.
+
+    Every profile is applied only for the dates on which
+    it was effective.
+
+    Example:
+        Profile A: effective April 1-15
+        Profile B: effective April 16 onwards
+
+    Each profile contributes its monthly component / 30
+    multiplied by the number of effective calendar days.
+    """
+
+    totals = {
+        "basic": ZERO,
+        "house_rent_allowance": ZERO,
+        "special_allowance": ZERO,
+        "income_tax": ZERO,
+        "provident_fund": ZERO,
+        "employee_esi": ZERO,
+        "professional_tax": ZERO,
+        "other_deductions": ZERO,
+        "employer_pf": ZERO,
+        "employer_esi": ZERO,
+    }
+
+    for day in iter_dates(start_date, end_date):
+
+        profile = get_profile_for_day(
+            profiles,
+            day,
+        )
+
+        if profile is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "No salary profile is effective for "
+                    f"{day.isoformat()}."
+                ),
+            )
+
+        for component in totals:
+
+            monthly_amount = money(
+                getattr(profile, component, ZERO)
+            )
+
+            daily_amount = (
+                monthly_amount / MONTHLY_SALARY_DIVISOR
+            )
+
+            totals[component] += daily_amount
+
+    # Round accumulated amounts only after summing the daily values.
+    return {
+        field: money(value)
+        for field, value in totals.items()
+    }
+
+
+# ============================================================
+# LEAVE AND ATTENDANCE CALCULATION
+# ============================================================
+
+def is_working_weekday(day: date) -> bool:
+    """
+    Monday-Friday are treated as normal working weekdays.
+
+    Saturday and Sunday are excluded from automatic
+    missing-attendance CL calculations.
+    """
+
+    return day.weekday() < 5
+
+
+def get_leave_type(value) -> str:
+    """Normalize an enum or string leave type."""
+
+    return str(
+        getattr(value, "value", value)
+    ).lower()
+
+
+def calculate_leave_usage(
+    start_date: date,
+    end_date: date,
+    attendance_records: list,
+    approved_leaves: list,
+    holidays: list,
+) -> dict:
+    """
+    Calculate CL and SL usage for a payroll month.
+
+    Rules:
+    - Approved CL consumes the CL allowance.
+    - Approved SL consumes the SL allowance.
+    - Missing attendance on a working weekday consumes CL.
+    - Half-day attendance consumes 0.5 CL.
+    - Bereavement leave does not consume CL or SL allowance.
+    - Weekends and company holidays are not automatic CL days.
+
+    Approved leave takes precedence over missing attendance.
+    This prevents the same day from being counted twice.
+    """
+
+    attendance_by_date = {
+        record.work_date: record
+        for record in attendance_records
+    }
+
+    holiday_dates = {
+        holiday.holiday_date
+        for holiday in holidays
+        if not holiday.is_optional
+    }
+
+    # Each date is stored with its leave type.
+    approved_leave_by_date = {}
+
+    for leave in approved_leaves:
+
+        leave_type = get_leave_type(
+            leave.leave_type
+        )
+
+        leave_start = max(
+            leave.from_date,
+            start_date,
+        )
+
+        leave_end = min(
+            leave.to_date,
+            end_date,
+        )
+
+        for day in iter_dates(
+            leave_start,
+            leave_end,
+        ):
+
+            # Only working weekdays consume leave allowance.
+            if not is_working_weekday(day):
+                continue
+
+            if day in holiday_dates:
+                continue
+
+            approved_leave_by_date[day] = leave_type
+
+    casual_days = ZERO
+    sick_days = ZERO
+    bereavement_days = ZERO
+
+    for day in iter_dates(start_date, end_date):
+
+        if not is_working_weekday(day):
+            continue
+
+        if day in holiday_dates:
+            continue
+
+        # Approved leave is handled before attendance.
+        approved_type = approved_leave_by_date.get(day)
+
+        if approved_type is not None:
+
+            if approved_type in {
+                "casual",
+                "casual_leave",
+                "cl",
+            }:
+                casual_days += ONE
+
+            elif approved_type in {
+                "sick",
+                "sick_leave",
+                "sl",
+            }:
+                sick_days += ONE
+
+            elif approved_type in {
+                "bereavement",
+                "bereavement_leave",
+            }:
+                bereavement_days += ONE
+
+            continue
+
+        attendance = attendance_by_date.get(day)
+
+        # No record on a working weekday:
+        # automatically consume one CL day.
+        if attendance is None:
+            casual_days += ONE
+            continue
+
+        attendance_status = str(
+            getattr(attendance.status, "value", attendance.status)
+        ).lower()
+
+        # A half-day attendance consumes half a CL day.
+        if attendance_status == "half_day":
+            casual_days += HALF
+
+        # An explicitly absent day also consumes CL.
+        elif attendance_status == "absent":
+            casual_days += ONE
+
+        # Present, late and other non-absence statuses do not
+        # consume the CL allowance.
+
+    return {
+        "casual_days": round_leave_days(casual_days),
+        "sick_days": round_leave_days(sick_days),
+        "bereavement_days": round_leave_days(
+            bereavement_days
+        ),
+    }
+
+
+def calculate_quarterly_lop(
+    current_usage: dict,
+    previous_usage: dict,
+    previously_charged_lop: Decimal,
+) -> Decimal:
+    """
+    Calculate the LOP generated by the current payroll month.
+
+    CL and SL have separate quarterly allowances.
+
+    We compare cumulative excess through the current month
+    with cumulative excess through the previous month.
+
+    Previously charged LOP is then subtracted to prevent
+    charging the same excess twice.
+    """
+
+    current_cl_excess = max(
+        ZERO,
+        current_usage["casual_days"]
+        - QUARTERLY_CL_ALLOWANCE,
+    )
+
+    current_sl_excess = max(
+        ZERO,
+        current_usage["sick_days"]
+        - QUARTERLY_SL_ALLOWANCE,
+    )
+
+    previous_cl_excess = max(
+        ZERO,
+        previous_usage["casual_days"]
+        - QUARTERLY_CL_ALLOWANCE,
+    )
+
+    previous_sl_excess = max(
+        ZERO,
+        previous_usage["sick_days"]
+        - QUARTERLY_SL_ALLOWANCE,
+    )
+
+    current_total_excess = (
+        current_cl_excess + current_sl_excess
+    )
+
+    previous_total_excess = (
+        previous_cl_excess + previous_sl_excess
+    )
+
+    # Only the additional excess generated this month.
+    new_excess = max(
+        ZERO,
+        current_total_excess - previous_total_excess,
+    )
+
+    # Avoid charging LOP already included in an earlier payroll.
+    additional_lop = max(
+        ZERO,
+        new_excess - previously_charged_lop,
+    )
+
+    return round_leave_days(additional_lop)
+
+
+async def get_leave_and_attendance_data(
+    db: AsyncSession,
+    employee,
+    start_date: date,
+    end_date: date,
+) -> dict:
+    """
+    Fetch the employee's attendance, approved leaves and
+    company holidays for the payroll period.
+    """
+
+    attendance_records = await attendance_repo.list_records(
+        db,
+        company_id=employee.company_id,
+        employee_id=employee.id,
+        from_date=start_date,
+        to_date=end_date,
+        limit=100,
+    )
+
+    approved_leaves = (
+        await leave_repo.get_approved_leaves_for_period(
+            db,
+            employee_id=employee.id,
+            from_date=start_date,
+            to_date=end_date,
+        )
+    )
+
+    holidays = await holiday_repo.list_holidays(
+        db,
+        company_id=employee.company_id,
+        from_date=start_date,
+        to_date=end_date,
+    )
+
+    return {
+        "attendance_records": attendance_records,
+        "approved_leaves": approved_leaves,
+        "holidays": holidays,
+    }
+
+
+async def calculate_employee_leave_usage(
+    db: AsyncSession,
+    employee,
+    period_start: date,
+    period_end: date,
+) -> tuple[dict, dict]:
+    """
+    Calculate cumulative leave usage through the current
+    payroll month and through the previous month.
+
+    This is required because leave allowances reset every
+    financial quarter, not every calendar month.
+    """
+
+    quarter_start = get_quarter_start(period_start)
+
+    previous_month_end = period_start - timedelta(days=1)
+
+    # Fetch records from the beginning of the quarter.
+    # This ensures earlier usage is included.
+    current_data = await get_leave_and_attendance_data(
+        db,
+        employee,
+        quarter_start,
+        period_end,
+    )
+
+    current_usage = calculate_leave_usage(
+        quarter_start,
+        period_end,
+        current_data["attendance_records"],
+        current_data["approved_leaves"],
+        current_data["holidays"],
+    )
+
+    # The first payroll month of a quarter has no previous usage.
+    if previous_month_end < quarter_start:
+        previous_usage = {
+            "casual_days": ZERO,
+            "sick_days": ZERO,
+            "bereavement_days": ZERO,
+        }
+
+    else:
+
+        previous_data = await get_leave_and_attendance_data(
+            db,
+            employee,
+            quarter_start,
+            previous_month_end,
+        )
+
+        previous_usage = calculate_leave_usage(
+            quarter_start,
+            previous_month_end,
+            previous_data["attendance_records"],
+            previous_data["approved_leaves"],
+            previous_data["holidays"],
+        )
+
+    return current_usage, previous_usage
+
+
+# ============================================================
+# PREVIOUS PAYROLL LOP
+# ============================================================
+
+async def get_previously_charged_lop(
+    db: AsyncSession,
+    employee_id: int,
+    quarter_start: date,
+    current_month_start: date,
+) -> Decimal:
+    """
+    Retrieve LOP already charged in earlier payroll months
+    of the current quarter.
+
+    Payroll records store an aggregate lop_days value.
+    """
+
+    records = await payroll_repo.get_employee_payroll(
+        db,
+        employee_id,
+    )
+
+    total_lop = ZERO
+
+    for record in records:
+
+        record_start = date(
+            record.year,
+            record.month,
+            1,
+        )
+
+        # Ignore the current month and later months.
+        if record_start >= current_month_start:
+            continue
+
+        # Ignore payroll records outside the quarter.
+        if record_start < quarter_start:
+            continue
+
+        # Only approved or paid payrolls are considered finalized.
+        if record.status not in {"approved", "paid"}:
+            continue
+
+        total_lop += Decimal(str(record.lop_days or 0))
+
+    return round_leave_days(total_lop)
+
+
+# ============================================================
+# CREATE PAYROLL
+# ============================================================
 
 async def create_payroll(
     db: AsyncSession,
     payroll_data: PayrollCreate,
     current_user,
 ) -> Payroll:
-    """Create payroll for an employee. Admin and HR only."""
+    """
+    Generate a payroll record from the employee's salary profile.
 
-    # Only Admin and HR may create payroll.
-    if current_user.role not in {Role.ADMIN.value, Role.HR.value}:
+    Payroll generation is restricted to Admin and HR.
+
+    The salary profile supplies recurring salary components.
+    Attendance and approved leave records determine LOP.
+    """
+
+    # --------------------------------------------------------
+    # 1. Authorization
+    # --------------------------------------------------------
+
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to create payroll.",
@@ -249,13 +927,16 @@ async def create_payroll(
     await check_employee_access(
         db,
         current_user,
-        payroll_data.employee_id,
+        employee.id,
     )
 
-    # One payroll per employee per month.
+    # --------------------------------------------------------
+    # 2. Prevent duplicate payroll
+    # --------------------------------------------------------
+
     existing = await payroll_repo.get_existing_employee_payroll(
         db,
-        payroll_data.employee_id,
+        employee.id,
         payroll_data.month,
         payroll_data.year,
     )
@@ -263,16 +944,164 @@ async def create_payroll(
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Payroll already exists for this employee and period.",
+            detail=(
+                "Payroll already exists for this employee "
+                "and period."
+            ),
         )
 
-    if payroll_data.lop_days > payroll_data.paid_days:
+    # --------------------------------------------------------
+    # 3. Determine payroll dates
+    # --------------------------------------------------------
+
+    period_start, period_end = month_range(
+        payroll_data.year,
+        payroll_data.month,
+    )
+
+    # --------------------------------------------------------
+    # 4. Load salary profile history
+    # --------------------------------------------------------
+
+    profiles = await salary_profile_repo.get_salary_profile_history(
+        db,
+        employee.id,
+    )
+
+    if not profiles:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="LOP days cannot exceed paid days.",
+            detail=(
+                "No salary profile exists for this employee."
+            ),
         )
 
-    # Company and designation details come from the employee.
+    # Calculate salary components across all profile revisions
+    # that were effective during this month.
+    salary = calculate_monthly_salary(
+        profiles,
+        period_start,
+        period_end,
+    )
+
+    # The profile effective on the first day is used as the
+    # primary reference for the payroll relationship.
+    first_day_profile = get_profile_for_day(
+        profiles,
+        period_start,
+    )
+
+    if first_day_profile is None:
+        # If the employee joined later in the month, find the
+        # first profile effective during the payroll period.
+        first_day_profile = next(
+            (
+                profile
+                for profile in profiles
+                if profile.effective_from <= period_end
+                and (
+                    profile.effective_to is None
+                    or profile.effective_to >= period_start
+                )
+            ),
+            None,
+        )
+
+    if first_day_profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "No salary profile is effective during "
+                "the requested payroll period."
+            ),
+        )
+
+    # --------------------------------------------------------
+    # 5. Calculate leave usage and LOP
+    # --------------------------------------------------------
+
+    current_usage, previous_usage = (
+        await calculate_employee_leave_usage(
+            db,
+            employee,
+            period_start,
+            period_end,
+        )
+    )
+
+    quarter_start = get_quarter_start(period_start)
+
+    previously_charged_lop = (
+        await get_previously_charged_lop(
+            db,
+            employee.id,
+            quarter_start,
+            period_start,
+        )
+    )
+
+    lop_days = calculate_quarterly_lop(
+        current_usage,
+        previous_usage,
+        previously_charged_lop,
+    )
+
+    # --------------------------------------------------------
+    # 6. Calculate LOP monetary deduction
+    # --------------------------------------------------------
+
+    # Daily salary uses the fixed 30-day divisor.
+    #
+    # Basic, HRA and special allowance are all included
+    # because LOP reduces the employee's gross earnings.
+    gross_earnings = money(
+        salary["basic"]
+        + salary["house_rent_allowance"]
+        + salary["special_allowance"]
+    )
+
+    daily_gross_salary = money(
+        gross_earnings / MONTHLY_SALARY_DIVISOR
+    )
+
+    lop_deduction = money(
+        daily_gross_salary * lop_days
+    )
+
+    # --------------------------------------------------------
+    # 7. Prepare other deductions
+    # --------------------------------------------------------
+
+    # The existing Payroll model does not contain a separate
+    # lop_deduction field.
+    #
+    # Therefore, LOP is included in other_deductions.
+    other_deductions = money(
+        salary["other_deductions"] + lop_deduction
+    )
+
+    # --------------------------------------------------------
+    # 8. Calculate final payroll totals
+    # --------------------------------------------------------
+
+    totals = calculate_payroll_totals(
+        basic=salary["basic"],
+        house_rent_allowance=salary["house_rent_allowance"],
+        special_allowance=salary["special_allowance"],
+        income_tax=salary["income_tax"],
+        provident_fund=salary["provident_fund"],
+        employee_esi=salary["employee_esi"],
+        professional_tax=salary["professional_tax"],
+        other_deductions=other_deductions,
+        reimbursements=payroll_data.reimbursements,
+        employer_pf=salary["employer_pf"],
+        employer_esi=salary["employer_esi"],
+    )
+
+    # --------------------------------------------------------
+    # 9. Employee and company snapshot
+    # --------------------------------------------------------
+
     company = employee.company
     designation = employee.designation
 
@@ -283,22 +1112,27 @@ async def create_payroll(
         )
 
     employee_name = (
-        f"{employee.first_name or ''} {employee.last_name or ''}"
+        f"{employee.first_name or ''} "
+        f"{employee.last_name or ''}"
     ).strip()
 
     location = ", ".join(
         part.strip()
-        for part in [employee.city, employee.state]
+        for part in [
+            employee.city,
+            employee.state,
+        ]
         if part and part.strip()
     )
 
-    # These details must exist before a payslip can be created.
     required_fields = {
         "Company name": company.name,
         "Company address": company.address,
         "Employee name": employee_name,
         "Employee code": employee.employee_code,
-        "Employee designation": designation.title if designation else None,
+        "Employee designation": (
+            designation.title if designation else None
+        ),
         "Employee grade level": employee.grade_level,
         "Employee location": location,
         "Bank name": employee.bank_name,
@@ -316,30 +1150,38 @@ async def create_payroll(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "Payroll cannot be created. Missing employee/company "
-                "information: " + ", ".join(missing_fields)
+                "Payroll cannot be created. Missing information: "
+                + ", ".join(missing_fields)
             ),
         )
 
-    # Calculate earnings, deductions and net payable.
-    totals = calculate_payroll_totals(
-        basic=payroll_data.basic,
-        house_rent_allowance=payroll_data.house_rent_allowance,
-        special_allowance=payroll_data.special_allowance,
-        income_tax=payroll_data.income_tax,
-        provident_fund=payroll_data.provident_fund,
-        employee_esi=payroll_data.employee_esi,
-        professional_tax=payroll_data.professional_tax,
-        other_deductions=payroll_data.other_deductions,
-        reimbursements=payroll_data.reimbursements,
-        employer_pf=payroll_data.employer_pf,
-        employer_esi=payroll_data.employer_esi,
+    # --------------------------------------------------------
+    # 10. Calculate paid days
+    # --------------------------------------------------------
+
+    # Calendar days less LOP days.
+    # This is consistent with the fixed 30-day salary divisor.
+    paid_days = (
+        period_end.day - int(lop_days)
     )
+
+    if paid_days < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Calculated paid days cannot be negative.",
+        )
+
+    # --------------------------------------------------------
+    # 11. Create payroll snapshot
+    # --------------------------------------------------------
 
     payroll = Payroll(
         employee_id=employee.id,
+        salary_profile_id=first_day_profile.id,
 
-        # Snapshots keep old payslips unchanged if employee or company details change.
+        # Draft payroll can be reviewed before approval.
+        status="draft",
+
         # Company snapshot
         company_name=company.name,
         company_address=company.address,
@@ -355,28 +1197,41 @@ async def create_payroll(
         month=payroll_data.month,
         year=payroll_data.year,
         pay_date=payroll_data.pay_date,
-        paid_days=payroll_data.paid_days,
-        lop_days=payroll_data.lop_days,
+        paid_days=paid_days,
+        lop_days=int(lop_days),
 
         # Bank and tax snapshot
         bank_name=employee.bank_name,
         account_number=employee.account_number,
         pan_number=employee.pan_number,
 
-        # Calculated earnings and deductions
+        # Earnings and deductions
         **totals,
     )
 
-    created_payroll = await payroll_repo.create_payroll(
-    db,
-    payroll,
-)
+    # --------------------------------------------------------
+    # 12. Save payroll
+    # --------------------------------------------------------
 
-    # Cached payroll data is now out of date.
-    await delete_cache_pattern("payroll:*")
+    try:
+        created_payroll = await payroll_repo.create_payroll(
+            db,
+            payroll,
+        )
 
-    return created_payroll
+        # Invalidate cached payroll data.
+        await delete_cache_pattern("payroll:*")
 
+        return created_payroll
+
+    except Exception:
+        await db.rollback()
+        raise
+
+
+# ============================================================
+# LIST PAYROLL RECORDS
+# ============================================================
 
 async def get_payroll_records(
     db: AsyncSession,
@@ -397,52 +1252,41 @@ async def get_payroll_records(
     sort_by: str = "created_at",
     sort_order: str = "desc",
 ) -> dict:
-    """Retrieve payroll records according to the user's role."""
+    """Retrieve payroll records with role-based filtering."""
 
-    # Validate filters here too, not only in the route.
+    # Validate pagination.
     if page < 1 or not 1 <= page_size <= 100:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid pagination values.",
         )
 
-    if month is not None and not 1 <= month <= 12:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Month must be between 1 and 12.",
-        )
+    # Validate month filters.
+    for field, value in {
+        "Month": month,
+        "From month": from_month,
+        "To month": to_month,
+    }.items():
 
-    if from_month is not None and not 1 <= from_month <= 12:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="From month must be between 1 and 12.",
-        )
+        if value is not None and not 1 <= value <= 12:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{field} must be between 1 and 12.",
+            )
 
-    if to_month is not None and not 1 <= to_month <= 12:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="To month must be between 1 and 12.",
-        )
-        
-    if year is not None and year < 2000:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Year must be at least 2000.",
-    )
+    # Validate year filters.
+    for field, value in {
+        "Year": year,
+        "From year": from_year,
+        "To year": to_year,
+    }.items():
 
-    if from_year is not None and from_year < 2000:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="From year must be at least 2000.",
-        )
+        if value is not None and value < 2000:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{field} must be at least 2000.",
+            )
 
-    if to_year is not None and to_year < 2000:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="To year must be at least 2000.",
-        )
-
-    # A period range needs all four values.
     range_values = [
         from_month,
         from_year,
@@ -450,17 +1294,23 @@ async def get_payroll_records(
         to_year,
     ]
 
+    # If any range parameter is supplied, all four are required.
     if any(value is not None for value in range_values):
+
         if not all(value is not None for value in range_values):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="All four date range parameters are required.",
+                detail=(
+                    "All four date range parameters are required."
+                ),
             )
 
         if (from_year, from_month) > (to_year, to_month):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Start period cannot be after end period.",
+                detail=(
+                    "Start period cannot be after end period."
+                ),
             )
 
     if (
@@ -474,23 +1324,30 @@ async def get_payroll_records(
         )
 
     if (
-        (min_net_payable is not None and min_net_payable < ZERO)
-        or (max_net_payable is not None and max_net_payable < ZERO)
+        min_net_payable is not None
+        and min_net_payable < ZERO
+    ) or (
+        max_net_payable is not None
+        and max_net_payable < ZERO
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Net payable filters cannot be negative.",
         )
 
-    # Apply the role-based scope: company for HR, own records for employees.
-    # Initialize filters to prevent unbound variables.
+    # --------------------------------------------------------
+    # Role-based filtering
+    # --------------------------------------------------------
+
     company_id = None
     filtered_employee_id = employee_id
 
     if current_user.role == Role.ADMIN.value:
+        # Admin can see all companies.
         pass
 
     elif current_user.role == Role.HR.value:
+
         if not current_user.employee_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -508,15 +1365,18 @@ async def get_payroll_records(
                 detail="HR employee profile not found.",
             )
 
+        # HR can see payroll only for their company.
         company_id = hr_employee.company_id
 
     elif current_user.role == Role.EMPLOYEE.value:
+
         if not current_user.employee_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Employee profile not found.",
             )
 
+        # Employees can only see their own payroll.
         filtered_employee_id = current_user.employee_id
 
     else:
@@ -524,7 +1384,11 @@ async def get_payroll_records(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied.",
         )
-    
+
+    # --------------------------------------------------------
+    # Cache lookup
+    # --------------------------------------------------------
+
     cache_key = payroll_cache_key(
         "list",
         current_user,
@@ -550,7 +1414,10 @@ async def get_payroll_records(
     if cached_result is not None:
         return cached_result
 
-    # Not cached: load from the database.
+    # --------------------------------------------------------
+    # Database query
+    # --------------------------------------------------------
+
     records, total = await payroll_repo.get_payroll_records(
         db,
         employee_id=filtered_employee_id,
@@ -570,12 +1437,15 @@ async def get_payroll_records(
         page_size=page_size,
     )
 
-    # Round up so a partly filled last page is counted.
-    total_pages = (total + page_size - 1) // page_size
+    total_pages = (
+        (total + page_size - 1) // page_size
+    )
 
     result = {
         "items": [
-            PayrollResponse.model_validate(record).model_dump(mode="json")
+            PayrollResponse.model_validate(
+                record
+            ).model_dump(mode="json")
             for record in records
         ],
         "total": total,
@@ -586,17 +1456,25 @@ async def get_payroll_records(
         "has_previous": page > 1,
     }
 
-    await set_cache(cache_key, result, ttl=120)
+    await set_cache(
+        cache_key,
+        result,
+        ttl=120,
+    )
 
     return result
 
+
+# ============================================================
+# EMPLOYEE PAYROLL HISTORY
+# ============================================================
 
 async def get_employee_payroll(
     db: AsyncSession,
     employee_id: int,
     current_user,
-) -> list[Payroll]:
-    """Retrieve payroll history for an employee."""
+):
+    """Retrieve payroll history for one employee."""
 
     employee = await payroll_repo.get_employee_by_id(
         db,
@@ -631,24 +1509,32 @@ async def get_employee_payroll(
         employee_id,
     )
 
-    # Uses the employee schema for every role.
     result = [
-        EmployeePayrollResponse.model_validate(record).model_dump(
-            mode="json"
-        )
+        EmployeePayrollResponse.model_validate(
+            record
+        ).model_dump(mode="json")
         for record in records
     ]
 
-    await set_cache(cache_key, result, ttl=300)
+    await set_cache(
+        cache_key,
+        result,
+        ttl=300,
+    )
 
     return result
+
+
+# ============================================================
+# GET SINGLE PAYROLL
+# ============================================================
 
 async def get_payroll(
     db: AsyncSession,
     payroll_id: int,
     current_user,
 ) -> Payroll:
-    """Retrieve a single payroll record with role-based access."""
+    """Retrieve one payroll record after checking permissions."""
 
     payroll = await payroll_repo.get_payroll_by_id(
         db,
@@ -670,28 +1556,50 @@ async def get_payroll(
     return payroll
 
 
+# ============================================================
+# UPDATE PAYROLL
+# ============================================================
+
 async def update_payroll(
     db: AsyncSession,
     payroll_id: int,
     payroll_data: PayrollUpdate,
     current_user,
 ) -> Payroll:
-    """Update an existing payroll record. Admin and HR only."""
+    """
+    Update an existing draft payroll.
 
-    if current_user.role not in {Role.ADMIN.value, Role.HR.value}:
+    Approved and paid payrolls are immutable so that
+    finalized payslips remain reliable historical records.
+    """
+
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to update payroll.",
         )
 
-    # Loads the record and checks access to its employee.
     payroll = await get_payroll(
         db,
         payroll_id,
         current_user,
     )
 
-    update_data = payroll_data.model_dump(exclude_unset=True)
+    # Only draft records can be edited.
+    if payroll.status != "draft":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Only draft payroll records can be updated."
+            ),
+        )
+
+    update_data = payroll_data.model_dump(
+        exclude_unset=True
+    )
 
     if not update_data:
         raise HTTPException(
@@ -699,9 +1607,19 @@ async def update_payroll(
             detail="No fields provided for update.",
         )
 
-    # Use new values where sent, otherwise keep the stored ones.
-    paid_days = update_data.get("paid_days", payroll.paid_days)
-    lop_days = update_data.get("lop_days", payroll.lop_days)
+    # --------------------------------------------------------
+    # Validate attendance day values
+    # --------------------------------------------------------
+
+    paid_days = update_data.get(
+        "paid_days",
+        payroll.paid_days,
+    )
+
+    lop_days = update_data.get(
+        "lop_days",
+        payroll.lop_days,
+    )
 
     if lop_days > paid_days:
         raise HTTPException(
@@ -709,76 +1627,94 @@ async def update_payroll(
             detail="LOP days cannot exceed paid days.",
         )
 
+    # --------------------------------------------------------
+    # Combine existing and updated monetary values
+    # --------------------------------------------------------
 
-    # Combine stored and new amounts so totals can be recalculated.
     values = {
-        "basic": update_data.get("basic", payroll.basic),
-
+        "basic": update_data.get(
+            "basic",
+            payroll.basic,
+        ),
         "house_rent_allowance": update_data.get(
             "house_rent_allowance",
             payroll.house_rent_allowance,
         ),
-
         "special_allowance": update_data.get(
             "special_allowance",
             payroll.special_allowance,
         ),
-
         "income_tax": update_data.get(
             "income_tax",
             payroll.income_tax,
         ),
-
         "provident_fund": update_data.get(
             "provident_fund",
             payroll.provident_fund,
         ),
-
         "employee_esi": update_data.get(
             "employee_esi",
             payroll.employee_esi,
         ),
-
         "professional_tax": update_data.get(
             "professional_tax",
             payroll.professional_tax,
         ),
-
         "other_deductions": update_data.get(
             "other_deductions",
             payroll.other_deductions,
         ),
-
         "reimbursements": update_data.get(
             "reimbursements",
             payroll.reimbursements,
         ),
-
         "employer_pf": update_data.get(
             "employer_pf",
             payroll.employer_pf,
         ),
-
         "employer_esi": update_data.get(
             "employer_esi",
             payroll.employer_esi,
         ),
     }
 
-    totals = calculate_payroll_totals(**values)
+    # Recalculate all totals instead of manually updating
+    # gross earnings, deductions and net payable separately.
+    totals = calculate_payroll_totals(
+        **values
+    )
 
+    # --------------------------------------------------------
+    # Save changes
+    # --------------------------------------------------------
 
-    # Save the changes, undoing them if anything fails.
     try:
-        for field in ("pay_date", "paid_days", "lop_days"):
+
+        for field in (
+            "pay_date",
+            "paid_days",
+            "lop_days",
+        ):
+
             if field in update_data:
-                setattr(payroll, field, update_data[field])
+                setattr(
+                    payroll,
+                    field,
+                    update_data[field],
+                )
 
         for field, value in totals.items():
-            setattr(payroll, field, value)
+            setattr(
+                payroll,
+                field,
+                value,
+            )
 
         await db.commit()
         await db.refresh(payroll)
+
+        # Updated payroll means cached lists and history
+        # must be refreshed on the next request.
         await delete_cache_pattern("payroll:*")
 
         return payroll

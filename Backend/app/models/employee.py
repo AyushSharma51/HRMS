@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from app.models.designation import Designation
     from app.models.user import User
     from app.models.attendance import AttendanceCorrection, AttendanceRecord
-
+    from app.models.salary_profile import SalaryProfile
 
 # One row per employee.
 class Employee(Base):
@@ -230,3 +230,8 @@ class Employee(Base):
         String(20),
         nullable=True,
     )
+    salary_profiles: Mapped[list["SalaryProfile"]] = relationship(
+    "SalaryProfile",
+    back_populates="employee",
+    cascade="all, delete-orphan",
+)
