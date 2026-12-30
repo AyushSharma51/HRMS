@@ -193,15 +193,24 @@ export default function MyAttendance() {
   }, [todayRecord, now]);
 
   // Refresh data without making a successful attendance action fail.
-  const invalidateAttendance = () => {
-    void queryClient.invalidateQueries({
-      queryKey: ["attendance", "history", employeeId],
-    });
+  
+const invalidateAttendance = () => {
+  // Refresh attendance history.
+  void queryClient.invalidateQueries({
+    queryKey: ["attendance", "history", employeeId],
+  });
 
-    void queryClient.invalidateQueries({
-      queryKey: ["attendance", "summary", employeeId],
-    });
-  };
+  // Refresh monthly attendance summary.
+  void queryClient.invalidateQueries({
+    queryKey: ["attendance", "summary", employeeId],
+  });
+
+  // Refresh today's attendance on the Home dashboard.
+  void queryClient.invalidateQueries({
+    queryKey: ["attendance", "dashboard-today", employeeId],
+  });
+};
+
 
   // Update the currently displayed history immediately.
   const updateAttendanceCache = (type, response) => {
