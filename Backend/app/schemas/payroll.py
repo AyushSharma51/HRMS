@@ -32,25 +32,19 @@ class PayrollUpdate(BaseModel):
     paid_days: int | None = Field(default=None, ge=0)
     lop_days: int | None = Field(default=None, ge=0)
 
-    # Earnings
     basic: Money | None = None
     house_rent_allowance: Money | None = None
     special_allowance: Money | None = None
 
-    # Employee deductions
     income_tax: Money | None = None
     provident_fund: Money | None = None
     employee_esi: Money | None = None
     professional_tax: Money | None = None
     other_deductions: Money | None = None
 
-    # Reimbursements
     reimbursements: Money | None = None
-
-    # Employer contributions
     employer_pf: Money | None = None
     employer_esi: Money | None = None
-
 
 class PayrollResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -168,3 +162,6 @@ class PayrollListResponse(BaseModel):
     total_pages: int
     has_next: bool
     has_previous: bool
+    
+class PayrollStatusUpdate(BaseModel):
+    status: PayrollStatus
