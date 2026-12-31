@@ -53,6 +53,27 @@ export default function Payroll() {
 
   const [generationResult, setGenerationResult] = useState(null);
   const [generationError, setGenerationError] = useState("");
+  const [statusError, setStatusError] = useState("");
+
+  const updatePayrollStatusMutation = useMutation({
+    mutationFn: async ({ payrollId, status }) => {
+      return payrollApi.updatePayrollStatus(payrollId, status);
+    },
+
+    onSuccess: () => {
+      setStatusError("");
+
+      queryClient.invalidateQueries({
+        queryKey: ["payroll"],
+      });
+    },
+
+    onError: (error) => {
+      setStatusError(
+        error?.message || "Unable to update payroll status. Please try again.",
+      );
+    },
+  });
 
   const generatePayrollMutation = useMutation({
     mutationFn: async (payload) => {
@@ -475,6 +496,129 @@ export default function Payroll() {
               </button>
             </section>
           </div>
+          {/* ========================================================
+                  PAYROLL RECORDS TABLE
+              ======================================================== */}
+
+              <section className="card payroll-records-card">
+                <div className="card-head">
+                  <div>
+                    <h2>Payroll Records</h2>
+                    <p>Review, approve and track employee payroll payments.</p>
+                  </div>
+                </div>
+
+                {statusError && (
+                  <div className="sp-alert sp-alert-error" role="alert">
+                    {statusError}
+                  </div>
+                )}
+
+                {loading ? (
+                  <p className="muted">Loading payroll records...</p>
+                ) : sortedRecords.length === 0 ? (
+                  <p className="muted">No payroll records available.</p>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Employee</th>
+                          <th>Pay period</th>
+                          <th>Gross earnings</th>
+                          <th>Deductions</th>
+                          <th>Net payable</th>
+                          <th>Status</th>
+                          {canManagePayroll && <th>Actions</th>}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {sortedRecords.map((record) => {
+                          const isUpdating =
+                            updatePayrollStatusMutation.isPending &&
+                            updatePayrollStatusMutation.variables?.payrollId === record.id;
+
+                          return (
+                            <tr key={record.id}>
+                              <td>
+                                <strong>{record.employee_name || "—"}</strong>
+                                <small className="muted">
+                                  {record.employee_code || "—"}
+                                </small>
+                              </td>
+
+                              <td>
+                                {monthName(record.month, "short")} {record.year}
+                              </td>
+
+                              <td>{formatINR(record.gross_earnings)}</td>
+
+                              <td>{formatINR(record.total_deductions)}</td>
+
+                              <td>
+                                <strong>
+                                  {formatINR(
+                                    record.total_net_payable ??
+                                      record.total_net_pay ??
+                                      0,
+                                  )}
+                                </strong>
+                              </td>
+
+                              <td>
+                                <span
+                                  className={`payroll-status payroll-status-${String(
+                                    record.status || "draft",
+                                  ).toLowerCase()}`}
+                                >
+                                  {record.status || "draft"}
+                                </span>
+                              </td>
+
+                              {canManagePayroll && (
+                                <td>
+                                  {record.status === "draft" ? (
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary"
+                                      disabled={updatePayrollStatusMutation.isPending}
+                                      onClick={() =>
+                                        updatePayrollStatusMutation.mutate({
+                                          payrollId: record.id,
+                                          status: "approved",
+                                        })
+                                      }
+                                    >
+                                      {isUpdating ? "Approving..." : "Approve"}
+                                    </button>
+                                  ) : record.status === "approved" ? (
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary"
+                                      disabled={updatePayrollStatusMutation.isPending}
+                                      onClick={() =>
+                                        updatePayrollStatusMutation.mutate({
+                                          payrollId: record.id,
+                                          status: "paid",
+                                        })
+                                      }
+                                    >
+                                      {isUpdating ? "Processing..." : "Mark as Paid"}
+                                    </button>
+                                  ) : (
+                                    <span className="muted">Completed</span>
+                                  )}
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
         </section>
       ) : (
         /* ========================================================

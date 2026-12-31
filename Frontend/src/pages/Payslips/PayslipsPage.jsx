@@ -361,6 +361,9 @@ export default function PayslipsPage() {
                         designationById[employee?.designation_id];
 
                       const isDownloading = downloadingId === r.id;
+                      const canDownload = ["approved", "paid"].includes(
+                        String(r.status || "").toLowerCase()
+                      );
 
                       return (
                         <tr key={r.id}>
@@ -401,16 +404,29 @@ export default function PayslipsPage() {
                           </td>
 
                           <td className="num">
-                            <button
-                              type="button"
-                              className="btn-link"
-                              onClick={() => handleDownload(r)}
-                              disabled={downloadingId !== null}
-                              aria-label={`Download payslip for ${nameOf(r)}, ${periodLabel(periodKey(r))}`}
-                            >
-                              <Download {...ICON} size={16} />
-                              {isDownloading ? "Downloading..." : "Download"}
-                            </button>
+                            {canDownload ? (
+                              <button
+                                type="button"
+                                className="btn-link"
+                                onClick={() => handleDownload(r)}
+                                disabled={downloadingId !== null}
+                                aria-label={`Download payslip for ${nameOf(r)}, ${periodLabel(periodKey(r))}`}
+                              >
+                                <Download {...ICON} size={16} />
+                                {isDownloading ? "Downloading..." : "Download"}
+                              </button>
+                            ) : (
+                              <span
+                                className={`payslip-status payslip-status-${String(
+                                  r.status || "draft"
+                                ).toLowerCase()}`}
+                                title="Payslip becomes available after approval"
+                              >
+                                {String(r.status || "draft").toLowerCase() === "draft"
+                                  ? "Not approved"
+                                  : r.status}
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );
