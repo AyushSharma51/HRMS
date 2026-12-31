@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { useInView } from "../../hooks/useInView";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   useMutation,
@@ -179,16 +180,18 @@ function getPhotoUrl(response) {
 
 // Loads and caches each employee's signed photo URL independently.
 function EmployeeDirectoryPerson({ employee, detail }) {
+  const [photoRef, isNearViewport] = useInView();
   const photoQuery = useQuery({
     queryKey: ["employees", "photo", employee.apiId],
     queryFn: () => employeeApi.getEmployeePhoto(employee.apiId),
-    enabled: employee.apiId != null && Boolean(employee.profilePhotoPath),
+    enabled: isNearViewport && employee.apiId != null && Boolean(employee.profilePhotoPath),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
 
   return (
     <Person
+      containerRef={photoRef}
       name={employee.fullName}
       detail={detail}
       seed={employee.id}
@@ -198,10 +201,11 @@ function EmployeeDirectoryPerson({ employee, detail }) {
 }
 
 function EmployeeMobilePhoto({ employee }) {
+  const [photoRef, isNearViewport] = useInView();
   const photoQuery = useQuery({
     queryKey: ["employees", "photo", employee.apiId],
     queryFn: () => employeeApi.getEmployeePhoto(employee.apiId),
-    enabled: employee.apiId != null && Boolean(employee.profilePhotoPath),
+    enabled: isNearViewport && employee.apiId != null && Boolean(employee.profilePhotoPath),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -215,9 +219,9 @@ function EmployeeMobilePhoto({ employee }) {
     .toUpperCase();
 
   return photo ? (
-    <img className="mobile-employee-avatar" src={photo} alt={`${employee.fullName} profile`} />
+    <img ref={photoRef} loading="lazy" decoding="async" className="mobile-employee-avatar" src={photo} alt={`${employee.fullName} profile`} />
   ) : (
-    <span className="mobile-employee-avatar mobile-employee-avatar-fallback" aria-hidden="true">
+    <span ref={photoRef} className="mobile-employee-avatar mobile-employee-avatar-fallback" aria-hidden="true">
       {initials || "E"}
     </span>
   );
@@ -315,8 +319,24 @@ export default function EmployeesPage() {
   const [banner, setBanner] = useState(null);
 
   const [viewingEmployee, setViewingEmployee] = useState(null);
+
+  // Reuse the same cached photo request used by the directory and Org Chart.
+  const viewingPhotoQuery = useQuery({
+    queryKey: ["employees", "photo", viewingEmployee?.apiId],
+    queryFn: () => employeeApi.getEmployeePhoto(viewingEmployee.apiId),
+    enabled: Boolean(
+      viewingEmployee?.apiId && viewingEmployee?.profilePhotoPath
+    ),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    setEmployeePhoto(getPhotoUrl(viewingPhotoQuery.data));
+  }, [viewingPhotoQuery.data]);
+
+  const photoLoading = viewingPhotoQuery.isLoading;
   const [employeePhoto, setEmployeePhoto] = useState("");
-  const [photoLoading, setPhotoLoading] = useState(false);
 
   // --------------------------------------------------
   // Derived employee rows
@@ -508,37 +528,9 @@ export default function EmployeesPage() {
     setModalMode("edit");
   }
 
-  async function openViewModal(emp) {
+  function openViewModal(emp) {
     setViewingEmployee(emp);
     setEmployeePhoto("");
-
-    if (!emp.profilePhotoPath || !emp.apiId) {
-      return;
-    }
-
-    setPhotoLoading(true);
-
-    try {
-      const response = await employeeApi.getEmployeePhoto(emp.apiId);
-
-      const photoUrl =
-        typeof response === "string"
-          ? response
-          : response?.photo_url ||
-            response?.signed_url ||
-            response?.url ||
-            response?.data?.photo_url ||
-            response?.data?.signed_url ||
-            response?.data?.url ||
-            "";
-
-      setEmployeePhoto(photoUrl);
-    } catch (error) {
-      console.error("Failed to load employee photo:", error);
-      setEmployeePhoto("");
-    } finally {
-      setPhotoLoading(false);
-    }
   }
 
   function handleChange(field, value) {
@@ -1681,6 +1673,8 @@ export default function EmployeesPage() {
                     ) : employeePhoto ? (
                       <img
                         src={employeePhoto}
+                        loading="lazy"
+                        decoding="async"
                         alt={`${viewingEmployee.fullName} profile`}
                         className="employee-profile-photo"
                         onError={() => setEmployeePhoto("")}

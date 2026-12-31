@@ -76,3 +76,39 @@
     background: var(--head-cell);
   }
 }
+
+/* =========================================
+   EMPLOYEE PAYSLIPS - FILTER ALIGNMENT
+========================================= */
+
+/* Pay period dropdown */
+.pay-table .toolbar > select {
+  width: 180px;
+  min-width: 160px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: normal;
+}
+
+/* Dropdown focus */
+.pay-table .toolbar > select:focus {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 12%, transparent);
+}
+
+/* Mobile */
+@media (max-width: 767px) {
+  .pay-table .toolbar > select {
+    width: 100%;
+    min-width: 0;
+  }
+}

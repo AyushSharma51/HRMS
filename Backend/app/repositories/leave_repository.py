@@ -214,3 +214,32 @@ async def update_leave(
     except Exception:
         await db.rollback()
         raise
+    
+
+async def get_approved_leaves_for_period(
+    db: AsyncSession,
+    employee_id: int,
+    from_date: date,
+    to_date: date,
+) -> list[LeaveRequest]:
+    """
+    Retrieve approved leave requests overlapping a date range.
+
+    Returns complete leave request records so payroll can calculate
+    leave usage date by date, including requests crossing quarters.
+    """
+    result = await db.execute(
+        select(LeaveRequest)
+        .where(
+            LeaveRequest.employee_id == employee_id,
+            LeaveRequest.status == "approved",
+            LeaveRequest.from_date <= to_date,
+            LeaveRequest.to_date >= from_date,
+        )
+        .order_by(
+            LeaveRequest.from_date.asc(),
+            LeaveRequest.id.asc(),
+        )
+    )
+
+    return list(result.scalars().all())
