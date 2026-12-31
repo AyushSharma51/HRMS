@@ -112,3 +112,33 @@
     min-width: 0;
   }
 }
+
+/* =========================================
+   PAYSLIP APPROVAL STATUS
+========================================= */
+
+.payslip-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.payslip-status-draft {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.payslip-status-approved {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.payslip-status-paid {
+  color: #15803d;
+  background: #dcfce7;
+}

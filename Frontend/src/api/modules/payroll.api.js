@@ -18,6 +18,13 @@ generateBulkPayroll(data) {
   getEmployeePayroll(employeeId) {
     return request("GET", `/api/payroll/employee/${employeeId}`);
   },
+  updatePayrollStatus(payrollId, status) {
+    return request(
+      "PATCH",
+      `/api/payroll/${payrollId}/status`,
+      { status }
+    );
+  },
 
   // Employee: download their own original payslip PDF.
   downloadMyPayslip(year, month) {
