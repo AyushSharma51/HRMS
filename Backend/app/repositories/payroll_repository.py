@@ -328,3 +328,22 @@ async def get_payroll_by_period(
 
     result = await db.execute(query)
     return list(result.scalars().all())
+
+async def update_payroll_status(
+    db: AsyncSession,
+    payroll: Payroll,
+    new_status: str,
+) -> Payroll:
+    """Update the status of an existing payroll record."""
+
+    try:
+        payroll.status = new_status
+
+        await db.commit()
+        await db.refresh(payroll)
+
+        return payroll
+
+    except Exception:
+        await db.rollback()
+        raise

@@ -14,6 +14,7 @@ from app.schemas.payroll import (
     PayrollCreate,
     PayrollResponse,
     PayrollUpdate,
+    PayrollStatusUpdate,
     PayrollBulkGenerateRequest,
     PayrollBulkGenerateResult,
     PayrollBulkGenerateResponse,
@@ -1903,6 +1904,101 @@ async def update_payroll(
         await delete_cache_pattern("payroll:*")
 
         return payroll
+
+    except Exception:
+        await db.rollback()
+        raise
+
+# ============================================================
+# UPDATE PAYROLL STATUS
+# ============================================================
+
+async def update_payroll_status(
+    db: AsyncSession,
+    payroll_id: int,
+    payroll_data: PayrollStatusUpdate,
+    current_user,
+) -> Payroll:
+    """
+    Approve or mark an existing payroll as paid.
+
+    Allowed transitions:
+        draft -> approved
+        approved -> paid
+
+    Finalized payroll records cannot move backwards.
+    """
+
+    # --------------------------------------------------------
+    # 1. Authorization
+    # --------------------------------------------------------
+
+    if current_user.role not in {
+        Role.ADMIN.value,
+        Role.HR.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to update payroll status.",
+        )
+
+    # --------------------------------------------------------
+    # 2. Retrieve payroll and verify employee access
+    # --------------------------------------------------------
+
+    payroll = await get_payroll(
+        db,
+        payroll_id,
+        current_user,
+    )
+
+    # --------------------------------------------------------
+    # 3. Validate status transition
+    # --------------------------------------------------------
+
+    allowed_transitions = {
+        "draft": "approved",
+        "approved": "paid",
+    }
+
+    expected_status = allowed_transitions.get(
+        payroll.status
+    )
+
+    if expected_status is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Payroll with status '{payroll.status}' "
+                "cannot be changed further."
+            ),
+        )
+
+    if payroll_data.status != expected_status:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Invalid status transition. "
+                f"Payroll with status '{payroll.status}' "
+                f"can only be changed to '{expected_status}'."
+            ),
+        )
+
+    # --------------------------------------------------------
+    # 4. Update status
+    # --------------------------------------------------------
+
+    try:
+        updated_payroll = await payroll_repo.update_payroll_status(
+            db,
+            payroll,
+            payroll_data.status,
+        )
+
+        # Invalidate all cached payroll records and histories.
+        await delete_cache_pattern("payroll:*")
+
+        return updated_payroll
 
     except Exception:
         await db.rollback()

@@ -15,6 +15,7 @@ from app.core.permissions import Role, get_current_user
 from app.schemas.payroll import (
     PayrollCreate,
     PayrollUpdate,
+    PayrollStatusUpdate,
     PayrollResponse,
     EmployeePayrollResponse,
     PayrollListResponse,
@@ -274,6 +275,30 @@ async def update_payroll(
     current_user=Depends(get_current_user),
 ):
     return await payroll_service.update_payroll(
+        db,
+        payroll_id,
+        payroll_data,
+        current_user,
+    )
+
+# PATCH /payroll/{payroll_id}/status: approve or mark payroll as paid.
+@router.patch(
+    "/{payroll_id}/status",
+    response_model=PayrollResponse,
+    summary="Update payroll status",
+    description=(
+        "Approve draft payroll or mark approved payroll as paid. "
+        "Only Admin and HR can update payroll status. "
+        "HR is restricted to their company."
+    ),
+)
+async def update_payroll_status(
+    payroll_id: int,
+    payroll_data: PayrollStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await payroll_service.update_payroll_status(
         db,
         payroll_id,
         payroll_data,
