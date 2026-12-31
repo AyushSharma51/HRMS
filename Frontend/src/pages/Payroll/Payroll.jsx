@@ -105,11 +105,23 @@ export default function Payroll() {
       return toRecords(data).sort(
         (a, b) => b.year - a.year || b.month - a.month || b.id - a.id,
       );
+      const data = await payrollApi.getPayrolls();
+      return toRecords(data);
     },
 
     enabled: !isEmployee || Boolean(employeeId),
     staleTime: 2 * 60 * 1000,
   });
+
+  // Keep the shared payroll cache in its original API order. Sort only for this view
+  // so other pages using ["payroll", "all"] receive consistent cached data.
+  const sortedRecords = useMemo(
+    () =>
+      [...records].sort(
+        (a, b) => b.year - a.year || b.month - a.month || b.id - a.id
+      ),
+    [records]
+  );
 
   const summary = useMemo(() => {
     if (!records.length) {
@@ -187,10 +199,10 @@ export default function Payroll() {
           value: p.net,
         })),
     };
-  }, [records]);
+  }, [sortedRecords]);
 
   function exportCsv() {
-    if (!records.length) return;
+    if (!sortedRecords.length) return;
 
     const headers = [
       "id",
@@ -224,6 +236,8 @@ export default function Payroll() {
       headers.join(","),
       ...records.map((r) =>
         headers.map((h) => JSON.stringify(r[h] ?? "")).join(","),
+      ...sortedRecords.map((r) =>
+        headers.map((h) => JSON.stringify(r[h] ?? "")).join(",")
       ),
     ];
 
@@ -285,6 +299,15 @@ export default function Payroll() {
 
               <button type="button" className="btn" onClick={onOpenPayslips}>
                 View payslips <ArrowRight {...ICON} size={16} />
+          <div className="row wrap">
+            {canExport && (
+              <button
+                type="button"
+                className="btn"
+                onClick={exportCsv}
+                disabled={!sortedRecords.length}
+              >
+                <Download {...ICON} size={16} /> Export CSV
               </button>
             </div>
           ) : null

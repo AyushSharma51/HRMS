@@ -22,8 +22,6 @@ class PayrollCreate(BaseModel):
     year: int = Field(ge=2000)
 
     pay_date: date
-    paid_days: int = Field(ge=0)
-    lop_days: int = Field(default=0, ge=0)
 
     # Reimbursements
     reimbursements: Money = Decimal("0.00")
@@ -34,25 +32,19 @@ class PayrollUpdate(BaseModel):
     paid_days: int | None = Field(default=None, ge=0)
     lop_days: int | None = Field(default=None, ge=0)
 
-    # Earnings
     basic: Money | None = None
     house_rent_allowance: Money | None = None
     special_allowance: Money | None = None
 
-    # Employee deductions
     income_tax: Money | None = None
     provident_fund: Money | None = None
     employee_esi: Money | None = None
     professional_tax: Money | None = None
     other_deductions: Money | None = None
 
-    # Reimbursements
     reimbursements: Money | None = None
-
-    # Employer contributions
     employer_pf: Money | None = None
     employer_esi: Money | None = None
-
 
 class PayrollResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -194,3 +186,6 @@ class PayrollBulkGenerateResponse(BaseModel):
     skipped: int
     failed: int
     results: list[PayrollBulkGenerateResult]
+    
+class PayrollStatusUpdate(BaseModel):
+    status: PayrollStatus

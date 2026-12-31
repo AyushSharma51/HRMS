@@ -193,24 +193,19 @@ export default function MyAttendance() {
   }, [todayRecord, now]);
 
   // Refresh data without making a successful attendance action fail.
-  
-const invalidateAttendance = () => {
-  // Refresh attendance history.
-  void queryClient.invalidateQueries({
-    queryKey: ["attendance", "history", employeeId],
-  });
+  const invalidateAttendance = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ["attendance", "history", employeeId],
+    });
 
-  // Refresh monthly attendance summary.
-  void queryClient.invalidateQueries({
-    queryKey: ["attendance", "summary", employeeId],
-  });
+    void queryClient.invalidateQueries({
+      queryKey: ["attendance", "summary", employeeId],
+    });
 
-  // Refresh today's attendance on the Home dashboard.
-  void queryClient.invalidateQueries({
-    queryKey: ["attendance", "dashboard-today", employeeId],
-  });
-};
-
+    void queryClient.invalidateQueries({
+      queryKey: ["attendance", "dashboard"],
+    });
+  };
 
   // Update the currently displayed history immediately.
   const updateAttendanceCache = (type, response) => {
@@ -323,7 +318,7 @@ const invalidateAttendance = () => {
     mutationFn: (data) => attendanceApi.requestCorrection(data),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ["attendance", "corrections", employeeId],
+        queryKey: ["attendance", "corrections"],
       });
     },
   });

@@ -14,7 +14,8 @@ from app.models.company import Company
 from app.models.designation import Designation
 from app.models.employee import Employee
 from app.models.user import User
-from app.schemas.employee_document import FullAndFinalPayload
+from app.schemas.employee_document import AssetsSubmitLetterPayload, FullAndFinalPayload
+from app.utils.assets_submit_letter_generator import generate_assets_submit_letter_pdf
 from app.utils.full_and_final_generator import generate_full_and_final_pdf
 
 router = APIRouter(
@@ -26,8 +27,13 @@ router = APIRouter(
 DOCUMENT_REGISTRY: dict[str, dict[str, Any]] = {
     "full-and-final": {
         "label": "Full and Final Settlement",
-        "template": "full and final settlement.pdf",
+        "template": "full-and-final.pdf",
         "payload_model": FullAndFinalPayload,
+    },
+    "assets-submit-letter": {
+        "label": "Assets Submit Letter",
+        "template": "assets-submit-letter.pdf",
+        "payload_model": AssetsSubmitLetterPayload,
     },
 }
 
@@ -166,7 +172,7 @@ async def generate_employee_document(
     employee_code = (payload.employee_code or "").strip() or (employee.employee_code or "")
     designation_value = (payload.designation or "").strip() or (designation_title or "")
     department = (payload.department or "").strip()
-    company_name = (payload.company_name or "").strip() or (company.name if company else "")
+    company_name = (getattr(payload, "company_name", None) or "").strip() or (company.name if company else "")
 
     if not department:
         raise HTTPException(
@@ -189,6 +195,19 @@ async def generate_employee_document(
                 payment_mode=payload.payment_mode.strip(),
                 payment_timeline=payload.payment_timeline.strip(),
                 net_amount=payload.net_amount.strip(),
+            )
+        elif document_type == "assets-submit-letter":
+            pdf_bytes = generate_assets_submit_letter_pdf(
+                employee_name=employee_name,
+                employee_code=employee_code,
+                designation=designation_value,
+                department=department,
+                letter_date=payload.letter_date.strip(),
+                last_working_day=payload.last_working_day.strip(),
+                items=[item.model_dump() for item in payload.items],
+                received_by_name=(payload.received_by_name or "").strip(),
+                received_by_date=(payload.received_by_date or "").strip(),
+                employee_signature_date=(payload.employee_signature_date or "").strip(),
             )
         else:
             raise HTTPException(
