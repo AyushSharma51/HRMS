@@ -80,6 +80,7 @@ FIELDS = {
 
 def _to_decimal(value) -> Decimal:
     """Convert a numeric value safely to Decimal."""
+
     try:
         return Decimal(str(value if value is not None else 0))
     except (InvalidOperation, TypeError, ValueError):
@@ -88,6 +89,7 @@ def _to_decimal(value) -> Decimal:
 
 def _format_money(value) -> str:
     """Format money using Indian digit grouping."""
+
     amount = _to_decimal(value).quantize(Decimal("0.01"))
 
     whole, decimals = f"{abs(amount):.2f}".split(".")
@@ -111,19 +113,21 @@ def _format_money(value) -> str:
 def _format_days(value) -> str:
     """
     Format attendance and LOP days without losing fractional values.
-
     Examples:
         2       -> 2
         2.00    -> 2
         1.50    -> 1.5
         0.50    -> 0.5
     """
+
     days = _to_decimal(value).quantize(Decimal("0.01"))
+
     return format(days.normalize(), "f")
 
 
 def _mask_account(value: str | None) -> str:
     """Mask bank account number, retaining its last four digits."""
+
     if not value:
         return ""
 
@@ -132,7 +136,13 @@ def _mask_account(value: str | None) -> str:
     return ("X" * max(0, len(value) - 4)) + value[-4:]
 
 
-def _insert_inter_bold(page: fitz.Page, key: str, value: str) -> None:
+def _insert_inter_bold(
+    page: fitz.Page,
+    key: str,
+    value: str,
+) -> None:
+    """Insert a formatted field using the configured Inter font."""
+
     if value is None or str(value).strip() == "":
         return
 
@@ -179,13 +189,19 @@ def _insert_inter_bold(page: fitz.Page, key: str, value: str) -> None:
     )
 
 
-def generate_payslip_pdf(payroll, joining_date=None) -> bytes:
+def generate_payslip_pdf(
+    payroll,
+    joining_date=None,
+    is_draft_preview: bool = False,
+) -> bytes:
     """
     Fill the supplied SofSure PDF template with one Payroll record.
 
     This function only formats and renders payroll data.
     All salary, attendance, deduction and LOP calculations
     must already have been performed by the backend.
+
+    Draft previews are clearly marked as unofficial documents.
     """
 
     # Validate required template and font files.
@@ -244,7 +260,6 @@ def generate_payslip_pdf(payroll, joining_date=None) -> bytes:
             ),
             "pan_number": payroll.pan_number or "",
 
-            # Decimal-safe attendance and LOP formatting.
             "paid_days": _format_days(payroll.paid_days),
             "lop_days": _format_days(payroll.lop_days),
 
@@ -304,6 +319,19 @@ def generate_payslip_pdf(payroll, joining_date=None) -> bytes:
                 page,
                 key,
                 value,
+            )
+
+        # Add a visible warning to draft preview PDFs only.
+        # Official approved/paid payslips remain unchanged.
+        if is_draft_preview:
+            page.insert_textbox(
+                fitz.Rect(40, 805, 555, 835),
+                "DRAFT PREVIEW - NOT AN OFFICIAL PAYSLIP",
+                fontname="helv",
+                fontsize=12,
+                color=(0.8, 0.1, 0.1),
+                align=1,
+                overlay=True,
             )
 
         return doc.tobytes(

@@ -64,8 +64,9 @@ async def get_payroll_for_period(
     employee_id: int,
     year: int,
     month: int,
+    allow_draft: bool = False,
 ) -> Payroll:
-    """Find a finalized payroll record for an employee and period."""
+    """Find a payroll record for an employee and period."""
 
     result = await db.execute(
         select(Payroll).where(
@@ -83,8 +84,14 @@ async def get_payroll_for_period(
             detail="Payslip not available for this period.",
         )
 
-    # Draft payrolls must not be available as official payslips.
-    if payroll.status not in {"approved", "paid"}:
+    # Official payslips are available only after approval or payment.
+    allowed_statuses = {"approved", "paid"}
+
+    # Admin/HR may also download draft previews.
+    if allow_draft:
+        allowed_statuses.add("draft")
+
+    if payroll.status not in allowed_statuses:
         raise HTTPException(
             status_code=404,
             detail="Payslip is not available for this payroll period.",
@@ -96,23 +103,28 @@ async def get_payroll_for_period(
 def generate_pdf(
     payroll: Payroll,
     joining_date=None,
+    is_draft_preview: bool = False,
 ) -> bytes:
-    """Generate a payslip and handle template configuration errors."""
+    """Generate a payslip PDF."""
 
     try:
         return generate_payslip_pdf(
             payroll=payroll,
             joining_date=joining_date,
+            is_draft_preview=is_draft_preview,
         )
 
     except FileNotFoundError:
         raise HTTPException(
             status_code=500,
-            detail="Payslip template or font is not configured on the server.",
+            detail=(
+                "Payslip template or font is not configured "
+                "on the server."
+            ),
         )
 
     except Exception:
-        # Keep internal PDF generation errors out of API responses.
+        # Do not expose internal PDF generation errors.
         raise HTTPException(
             status_code=500,
             detail="Unable to generate payslip. Please try again later.",
@@ -158,6 +170,7 @@ async def download_payslip(
             detail="Employee record not found.",
         )
 
+    # Employees cannot download draft payslips.
     payroll = await get_payroll_for_period(
         db=db,
         employee_id=employee.id,
@@ -189,7 +202,8 @@ async def download_payslip(
     summary="Download employee payslip",
     description=(
         "Admin can download payslips across companies. "
-        "HR can download payslips only for employees in their company."
+        "HR can download payslips only for employees in their company. "
+        "Draft payrolls are downloaded as clearly marked previews."
     ),
 )
 async def download_employee_payslip(
@@ -208,20 +222,30 @@ async def download_employee_payslip(
         employee_id=employee_id,
     )
 
+    # Admin/HR can download draft, approved and paid payrolls.
     payroll = await get_payroll_for_period(
         db=db,
         employee_id=employee.id,
         year=year,
         month=month,
+        allow_draft=True,
     )
+
+    is_draft_preview = payroll.status == "draft"
 
     pdf_bytes = generate_pdf(
         payroll=payroll,
         joining_date=employee.joining_date,
+        is_draft_preview=is_draft_preview,
     )
 
+    # Prefix draft preview filenames so they are not confused
+    # with official payslips.
+    draft_prefix = "DRAFT-" if is_draft_preview else ""
+
     filename = (
-        f"payslip-{employee.employee_code}-{year}-{month:02d}.pdf"
+        f"payslip-{draft_prefix}{employee.employee_code}-"
+        f"{year}-{month:02d}.pdf"
     )
 
     return create_pdf_response(
