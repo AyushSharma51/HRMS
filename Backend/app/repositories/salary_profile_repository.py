@@ -4,8 +4,8 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.payroll import Payroll
 from app.models.salary_profile import SalaryProfile
-
 
 async def create_salary_profile(
     db: AsyncSession,
@@ -137,3 +137,15 @@ async def delete_salary_profile(
 ) -> None:
     await db.delete(profile)
     await db.flush()
+
+async def has_payroll_records(
+    db: AsyncSession,
+    profile_id: int,
+) -> bool:
+    result = await db.execute(
+        select(Payroll.id)
+        .where(Payroll.salary_profile_id == profile_id)
+        .limit(1)
+    )
+
+    return result.scalar_one_or_none() is not None

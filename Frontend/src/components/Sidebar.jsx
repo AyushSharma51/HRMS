@@ -90,7 +90,7 @@ const EMPLOYEE_NAV = [
       { to: "/attendance/my-leave", label: "My Leave" },
     ],
   },
-  { to: "/payslips", icon: Wallet, label: "My payroll" },
+  { to: "/payroll", icon: Wallet, label: "My payroll" },
   { to: "/calendar", icon: CalendarRange, label: "Holiday calendar" },
   { to: "/notices", icon: Megaphone, label: "Notices" },
   { to: "/profile", icon: CircleUserRound, label: "My profile" },

@@ -146,3 +146,26 @@ async def update_salary_profile(
         profile_data,
         current_user,
     )
+# --------------------------------------------------
+# Delete salary profile
+# --------------------------------------------------
+
+@router.delete(
+    "/{profile_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete salary profile",
+    description=(
+        "Delete a salary profile that is not linked to payroll records. "
+        "Only Admin and HR can delete salary profiles."
+    ),
+)
+async def delete_salary_profile(
+    profile_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    await salary_profile_service.delete_salary_profile(
+        db,
+        profile_id,
+        current_user,
+    )
