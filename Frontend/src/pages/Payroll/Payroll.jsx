@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -37,17 +38,22 @@ export default function Payroll() {
   const queryClient = useQueryClient();
 
   const [showGenerateModal, setShowGenerateModal] = useState(false);
+
   const [generateMonth, setGenerateMonth] = useState(
     String(new Date().getMonth() + 1),
   );
+
   const [generateYear, setGenerateYear] = useState(
     String(new Date().getFullYear()),
   );
+
   const [generatePayDate, setGeneratePayDate] = useState(
     new Date().toISOString().slice(0, 10),
   );
+
   const [generationResult, setGenerationResult] = useState(null);
   const [generationError, setGenerationError] = useState("");
+
   const generatePayrollMutation = useMutation({
     mutationFn: async (payload) => {
       console.log("[PAYROLL DEBUG] Mutation started:", payload);
@@ -88,6 +94,10 @@ export default function Payroll() {
   const employeeId = user?.employee_id;
   const isEmployee = currentRole === "employee";
 
+  // ============================================================
+  // FETCH PAYROLL RECORDS
+  // ============================================================
+
   const {
     data: records = [],
     isLoading: loading,
@@ -102,10 +112,6 @@ export default function Payroll() {
         ? await payrollApi.getEmployeePayroll(employeeId)
         : await payrollApi.getPayrolls();
 
-      return toRecords(data).sort(
-        (a, b) => b.year - a.year || b.month - a.month || b.id - a.id,
-      );
-      const data = await payrollApi.getPayrolls();
       return toRecords(data);
     },
 
@@ -113,18 +119,21 @@ export default function Payroll() {
     staleTime: 2 * 60 * 1000,
   });
 
-  // Keep the shared payroll cache in its original API order. Sort only for this view
-  // so other pages using ["payroll", "all"] receive consistent cached data.
+  // Sort locally without changing the shared query cache.
   const sortedRecords = useMemo(
     () =>
       [...records].sort(
-        (a, b) => b.year - a.year || b.month - a.month || b.id - a.id
+        (a, b) => b.year - a.year || b.month - a.month || b.id - a.id,
       ),
-    [records]
+    [records],
   );
 
+  // ============================================================
+  // PAYROLL SUMMARY
+  // ============================================================
+
   const summary = useMemo(() => {
-    if (!records.length) {
+    if (!sortedRecords.length) {
       return {
         latestNet: "—",
         latestPeriod: "—",
@@ -138,19 +147,22 @@ export default function Payroll() {
 
     const byPeriod = new Map();
 
-    for (const r of records) {
-      const key = `${r.year}-${String(r.month).padStart(2, "0")}`;
+    for (const record of sortedRecords) {
+      const key = `${record.year}-${String(record.month).padStart(2, "0")}`;
 
       const existing = byPeriod.get(key) || {
         key,
-        year: r.year,
-        month: r.month,
+        year: record.year,
+        month: record.month,
         net: 0,
         gross: 0,
       };
 
-      existing.net += Number(r.total_net_payable ?? r.total_net_pay ?? 0);
-      existing.gross += Number(r.gross_earnings ?? 0);
+      existing.net += Number(
+        record.total_net_payable ?? record.total_net_pay ?? 0,
+      );
+
+      existing.gross += Number(record.gross_earnings ?? 0);
 
       byPeriod.set(key, existing);
     }
@@ -165,9 +177,10 @@ export default function Payroll() {
     let trendNote = "Based on latest pay run";
 
     if (latest && previous && previous.net > 0) {
-      const pct = (((latest.net - previous.net) / previous.net) * 100).toFixed(
-        1,
-      );
+      const pct = (
+        ((latest.net - previous.net) / previous.net) *
+        100
+      ).toFixed(1);
 
       const up = Number(pct) >= 0;
 
@@ -181,25 +194,34 @@ export default function Payroll() {
     return {
       latestNet: formatINR(latest.net),
       latestPeriod: `${monthName(latest.month, "short")} ${latest.year}`,
+
       prevNet: previous ? formatINR(previous.net) : "—",
+
       prevPeriod: previous
         ? `${monthName(previous.month, "short")} ${previous.year}`
         : "No prior run",
+
       trendNote,
-      slips: periods.slice(0, 6).map((p) => ({
-        id: p.key,
-        m: `${monthName(p.month, "short")} ${p.year}`,
-        net: formatINR(p.net),
+
+      slips: periods.slice(0, 6).map((period) => ({
+        id: period.key,
+        m: `${monthName(period.month, "short")} ${period.year}`,
+        net: formatINR(period.net),
       })),
+
       bars: periods
         .slice(0, 6)
         .reverse()
-        .map((p) => ({
-          label: monthName(p.month, "short"),
-          value: p.net,
+        .map((period) => ({
+          label: monthName(period.month, "short"),
+          value: period.net,
         })),
     };
   }, [sortedRecords]);
+
+  // ============================================================
+  // EXPORT PAYROLL CSV
+  // ============================================================
 
   function exportCsv() {
     if (!sortedRecords.length) return;
@@ -234,10 +256,11 @@ export default function Payroll() {
 
     const csvRows = [
       headers.join(","),
-      ...records.map((r) =>
-        headers.map((h) => JSON.stringify(r[h] ?? "")).join(","),
-      ...sortedRecords.map((r) =>
-        headers.map((h) => JSON.stringify(r[h] ?? "")).join(",")
+
+      ...sortedRecords.map((record) =>
+        headers
+          .map((header) => JSON.stringify(record[header] ?? ""))
+          .join(","),
       ),
     ];
 
@@ -246,19 +269,28 @@ export default function Payroll() {
     });
 
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const link = document.createElement("a");
 
-    a.href = url;
-    a.download = "pay-runs.csv";
-    a.click();
+    link.href = url;
+    link.download = "pay-runs.csv";
+    link.click();
 
     URL.revokeObjectURL(url);
   }
+
+  // ============================================================
+  // PERMISSIONS AND NAVIGATION
+  // ============================================================
+
   const canExport = ["admin", "hr"].includes(currentRole);
   const canManagePayroll = ["admin", "hr"].includes(currentRole);
 
   const onHome = () => navigate("/");
   const onOpenPayslips = () => navigate("/payslips");
+
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <>
@@ -291,28 +323,28 @@ export default function Payroll() {
                   type="button"
                   className="btn"
                   onClick={exportCsv}
-                  disabled={!records.length}
+                  disabled={!sortedRecords.length}
                 >
-                  <Download {...ICON} size={16} /> Export CSV
+                  <Download {...ICON} size={16} />
+                  Export CSV
                 </button>
               )}
 
-              <button type="button" className="btn" onClick={onOpenPayslips}>
-                View payslips <ArrowRight {...ICON} size={16} />
-          <div className="row wrap">
-            {canExport && (
               <button
                 type="button"
                 className="btn"
-                onClick={exportCsv}
-                disabled={!sortedRecords.length}
+                onClick={onOpenPayslips}
               >
-                <Download {...ICON} size={16} /> Export CSV
+                View payslips <ArrowRight {...ICON} size={16} />
               </button>
             </div>
           ) : null
         }
       />
+
+      {/* ========================================================
+          PAYROLL TABS
+      ======================================================== */}
 
       <div
         className="payroll-tabs"
@@ -325,7 +357,9 @@ export default function Payroll() {
           id="payroll-tab-runs"
           aria-selected={activeTab === "pay-runs"}
           aria-controls="payroll-panel-runs"
-          className={`payroll-tab ${activeTab === "pay-runs" ? "active" : ""}`}
+          className={`payroll-tab ${
+            activeTab === "pay-runs" ? "active" : ""
+          }`}
           onClick={() => setActiveTab("pay-runs")}
         >
           Pay Runs
@@ -345,6 +379,10 @@ export default function Payroll() {
           Salary Profiles
         </button>
       </div>
+
+      {/* ========================================================
+          PAY RUNS PANEL
+      ======================================================== */}
 
       {activeTab === "pay-runs" ? (
         <section
@@ -384,6 +422,8 @@ export default function Payroll() {
           </div>
 
           <div className="split">
+            {/* Monthly Payroll Chart */}
+
             <section className="card">
               <div className="card-head">
                 <div>
@@ -394,6 +434,8 @@ export default function Payroll() {
 
               <Bars data={summary.bars} />
             </section>
+
+            {/* Recent Payslips */}
 
             <section className="card">
               <div className="card-head">
@@ -435,6 +477,10 @@ export default function Payroll() {
           </div>
         </section>
       ) : (
+        /* ========================================================
+           SALARY PROFILES PANEL
+        ======================================================== */
+
         <section
           id="payroll-panel-profiles"
           role="tabpanel"
@@ -443,6 +489,10 @@ export default function Payroll() {
           <SalaryProfiles currentRole={currentRole} />
         </section>
       )}
+
+      {/* ========================================================
+          GENERATE PAYROLL MODAL
+      ======================================================== */}
 
       {showGenerateModal && (
         <Modal
@@ -470,9 +520,12 @@ export default function Payroll() {
               <div className="form-grid">
                 <label>
                   Payroll Month
+
                   <select
                     value={generateMonth}
-                    onChange={(event) => setGenerateMonth(event.target.value)}
+                    onChange={(event) =>
+                      setGenerateMonth(event.target.value)
+                    }
                     required
                   >
                     {Array.from({ length: 12 }, (_, index) => {
@@ -491,22 +544,28 @@ export default function Payroll() {
 
                 <label>
                   Payroll Year
+
                   <input
                     type="number"
                     min="2000"
                     max="9999"
                     value={generateYear}
-                    onChange={(event) => setGenerateYear(event.target.value)}
+                    onChange={(event) =>
+                      setGenerateYear(event.target.value)
+                    }
                     required
                   />
                 </label>
 
                 <label className="full">
                   Pay Date
+
                   <input
                     type="date"
                     value={generatePayDate}
-                    onChange={(event) => setGeneratePayDate(event.target.value)}
+                    onChange={(event) =>
+                      setGeneratePayDate(event.target.value)
+                    }
                     required
                   />
                 </label>
@@ -514,11 +573,13 @@ export default function Payroll() {
 
               <div className="payroll-generation-notice">
                 <AlertCircle {...ICON} size={18} />
+
                 <p>
-                  This action generates <strong>draft payroll records</strong>{" "}
-                  for eligible active employees. Existing payroll records for
-                  the selected month will be skipped. Generated records will not
-                  be approved or marked as paid automatically.
+                  This action generates{" "}
+                  <strong>draft payroll records</strong> for eligible active
+                  employees. Existing payroll records for the selected month
+                  will be skipped. Generated records will not be approved or
+                  marked as paid automatically.
                 </p>
               </div>
 
@@ -549,6 +610,7 @@ export default function Payroll() {
                   }
                 >
                   <RefreshCw {...ICON} size={16} />
+
                   {generatePayrollMutation.isPending
                     ? "Generating..."
                     : "Generate Payroll"}
@@ -556,6 +618,10 @@ export default function Payroll() {
               </div>
             </form>
           ) : (
+            /* ====================================================
+               GENERATION RESULTS
+            ==================================================== */
+
             <div className="payroll-generation-results">
               <h3>Payroll Generation Summary</h3>
 
@@ -603,9 +669,11 @@ export default function Payroll() {
 
                       <div>
                         <strong>{result.employee_name}</strong>
+
                         {result.employee_code && (
                           <small>{result.employee_code}</small>
                         )}
+
                         <p>{result.message}</p>
                       </div>
 
