@@ -81,4 +81,25 @@ export const employeeApi = {
       }
     );
   },
+
+  // Employee Documents
+  getDocumentEmployees() {
+    return request("GET", "/api/employee-documents/employees");
+  },
+
+  getEmployeeDocumentTypes() {
+    return request("GET", "/api/employee-documents/types");
+  },
+
+  generateEmployeeDocument(employeeId, documentType, payload, download = false) {
+    return request(
+      "POST",
+      `/api/employee-documents/${employeeId}/${documentType}`,
+      payload,
+      {
+        params: download ? { download: true } : {},
+        responseType: "blob",
+      }
+    );
+  },
 };

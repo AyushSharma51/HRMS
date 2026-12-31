@@ -141,7 +141,11 @@ function AppRoutes() {
         <Route path="employees/org-chart" element={<LazyPage component={OrgChart} />} />
         <Route
           path="employees/documents"
-          element={<LazyPage component={EmployeeDocuments} />}
+          element={
+            <RequireRole allowedRoles={["admin", "hr"]}>
+              <EmployeeDocuments />
+            </RequireRole>
+          }
         />
 
         {/* User Management */}
